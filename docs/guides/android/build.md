@@ -90,6 +90,8 @@ SHIFTREPORT_DEBUG_KEYSTORE=.signing/debug.keystore \
 
 Before distributing, use `apksigner verify --print-certs` on the old and new APKs and compare their certificate SHA-256. The recorded `1.0.4-debug` install uses version code `5`. Use `aapt dump badging` to confirm the new package ID, a version code greater than the installed one, and the absence of `application-debuggable`. Use an in-place update on a disposable project to check that the ward and records remain accessible.
 
+GitHub workflow 10 offers the same optimized APK using the version committed in source and the isolated `debug-signing` job. [Hosted signing and dispatch](git-and-github.md#signing-configuration)
+
 ## Production release signing
 
 Use protected `android/keystore.properties` or nonblank environment inputs; paths absolute/Android-relative. No debug fallback. Keep secrets in private local/CI storage outside Git/logs/history. Production key/artifact unverified; different-signer distribution needs an owner decision.

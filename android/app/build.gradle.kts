@@ -109,14 +109,22 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
         if (providers.gradleProperty("shiftreport.debugUpdate").orNull == "true") {
-            requireNotNull(configuredDebugKeystore) {
-                "Select the original debug signing key with SHIFTREPORT_DEBUG_KEYSTORE or debug.keystore."
+            val unsignedHosted = providers.gradleProperty("shiftreport.unsignedDebugUpdate").orNull == "true"
+            if (unsignedHosted) {
+                require(providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" &&
+                    providers.environmentVariable("RUNNER_ENVIRONMENT").orNull == "github-hosted") {
+                    "Unsigned debug updates are built only by the hosted signing workflow."
+                }
+            } else {
+                requireNotNull(configuredDebugKeystore) {
+                    "Select the original debug signing key with SHIFTREPORT_DEBUG_KEYSTORE or debug.keystore."
+                }
             }
             create("debugUpdate") {
                 initWith(getByName("release"))
                 versionNameSuffix = "-debug"
                 matchingFallbacks += listOf("release")
-                signingConfig = signingConfigs.getByName("debug")
+                signingConfig = if (unsignedHosted) null else signingConfigs.getByName("debug")
             }
         }
     }

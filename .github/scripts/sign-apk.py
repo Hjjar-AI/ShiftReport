@@ -24,7 +24,7 @@ def command(arguments, environment=None):
 
 
 def main(kind):
-    if kind not in ('debug', 'demo', 'release') or os.environ.get('GITHUB_ACTIONS') != 'true':
+    if kind not in ('debug', 'debug-update', 'demo', 'release') or os.environ.get('GITHUB_ACTIONS') != 'true':
         raise ValueError('Explicit hosted signing operation required')
     if os.environ['GITHUB_REF'] != 'refs/heads/' + os.environ['CI_DEFAULT_BRANCH']:
         raise ValueError('Default branch required')
@@ -47,7 +47,7 @@ def main(kind):
         raise ValueError('Build artifact checksum mismatch')
     version = dict(re.findall(r'^([^#\s=]+)=(.*)$', (ROOT / 'android/gradle/app-version.properties').read_text(), re.M))
     code, name = version['versionCode'], version['versionName']
-    packaged_name = name + ('-debug' if kind == 'debug' else '')
+    packaged_name = name + ('-debug' if kind in ('debug', 'debug-update') else '')
     application_id = 'com.hos.rushdpatients.demo' if kind == 'demo' else 'com.hos.rushdpatients'
     if not code.isdecimal() or not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d{8})?', name):
         raise ValueError('Invalid stored version')
@@ -63,6 +63,8 @@ def main(kind):
             raise ValueError('Packaged version/SDK differs from source')
         if ('application-debuggable' in badging) != (kind == 'debug'):
             raise ValueError('Unexpected build type')
+        if kind == 'debug-update' and "launchable-activity: name='com.hos.rushdpatients.MainActivity'" not in badging:
+            raise ValueError('Unexpected clinical launcher')
         if kind == 'demo' and (
                 "launchable-activity: name='com.hos.rushdpatients.DemoActivity'" not in badging
                 or re.search(r"^uses-permission(?:-sdk-\d+)?: name='android\.permission\.(?:INTERNET|ACCESS_NETWORK_STATE)'", badging, re.M)):
@@ -70,6 +72,9 @@ def main(kind):
         command([str(tools / 'zipalign'), '-c', '4', str(apk)], public_environment)
 
     inspect(package)
+    mapping = source / 'mapping/mapping.txt' if kind in ('release', 'debug-update') else None
+    if mapping is not None and (not mapping.is_file() or mapping.is_symlink()):
+        raise ValueError('Missing shrinker mapping')
     destination = ROOT / f'ci-output/signed-{kind}'
     if destination.exists():
         raise ValueError('Preserve existing signed output; do not overwrite')
@@ -93,10 +98,7 @@ def main(kind):
         inspect(signed)
         destination.mkdir()
         shutil.copyfile(signed, destination / signed.name)
-    if kind == 'release':
-        mapping = source / 'mapping/mapping.txt'
-        if not mapping.is_file() or mapping.is_symlink():
-            raise ValueError('Missing release shrinker mapping')
+    if mapping is not None:
         shutil.copyfile(mapping, destination / 'mapping.txt')
     receipt = dict(kind=kind, package=application_id, versionCode=int(code), versionName=name,
                    certificateSha256=expected, apk=signed.name, sourceCommit=os.environ['GITHUB_SHA'],

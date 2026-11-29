@@ -45,7 +45,7 @@ Jobs are restricted to public repositories and standard Ubuntu runners. Reposito
 | 07 Emulator | `capture` (default) checks clinical setup and the standalone demo separately. `instrumentation` and `both` select the existing offline tests, including isolated demo workspace coverage. `api` selects both serial AVDs (default), `23`, or `35`. |
 | 08 Release output | Unsigned minified release inspection, followed by API 35 clinical setup capture using a throwaway signer on a disposable AVD. |
 | 09 Workflow-run cleanup | Manual preview-first cleanup of completed runs, default seven days; all workflows or emulator only. |
-| 10 Signed clinical and demo APKs | Uses the existing debug key in the isolated `debug-signing` job and retains two separately verified artifacts. |
+| 10 Signed clinical and demo APKs | `clinical-and-demo` (default) retains the clinical debug and demo APKs. `optimized-update` retains one non-debuggable clinical APK with Release optimization. Both use the isolated `debug-signing` job and the version committed in the selected source. |
 | 11 Signed production delivery | Separate production signer, unsigned build/inspection followed by isolated signing; artifact-only default. |
 | 12 Build tooling | Two configuration-cache `help` invocations and an assembly dry-run; requires cache reuse and unchanged source version. This still invokes Gradle. |
 | 13 History secrets | Checksum-pinned Gitleaks over fetched Android/shared-configuration history; suites/migrations/schemas and other clients excluded. Count-only public findings; raw reports/logs remain ephemeral. No all-history/unreachable-object guarantee. |
@@ -88,7 +88,7 @@ Set repository variable `SHIFTREPORT_DEBUG_SIGNING_READY=true` or `SHIFTREPORT_R
 
 Delivery builds without private signing inputs. A separate environment-backed signing job downloads only its current run/attempt/source-named artifact, verifies checksums and packaged identity/version, signs using a private temporary keystore, verifies the expected certificate, then removes that temporary key. Signing jobs run neither Gradle nor Gradle caches. Signed bundles contain the APK, public certificate/version/source/run receipt, checksums and release mapping where applicable.
 
-Workflow 10 retains the signed clinical and demo artifacts for download. Match their certificate to the previously distributed clinical APK before sharing. Workflow 11 offers `artifact` (default), `draft`, `prerelease`, and `release`. Only its publication job receives repository write permission. After creation, it verifies the exact GitHub tag and asset digests against the approved source and signed files. A draft without a tag uses its saved commit target. Inspect any uncertain result before retrying.
+For the optimized update in workflow 10, select `delivery=optimized-update` and `confirm=true` on the default branch. Download the `signed-debug-update-…` artifact, which includes the verified APK, signing receipt and shrinker mapping. Set the stored source version code above the version already installed before dispatch. Match the resulting certificate to the previously distributed clinical APK before sharing. Workflow 11 offers `artifact` (default), `draft`, `prerelease`, and `release`. Only its publication job receives repository write permission. After creation, it verifies the exact GitHub tag and asset digests against the approved source and signed files. A draft without a tag uses its saved commit target. Inspect any uncertain result before retrying.
 
 ## Cleanup boundaries
 

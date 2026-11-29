@@ -3,11 +3,20 @@ name: 10 - Delivery - Signed clinical and demo APKs
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Options: false = skip; true = authorize fresh clinical debug and demo APK builds and artifact signing, preserving stored version. Default: false. Keys must be configured first.'
+        description: 'Options: false = skip; true = authorize the selected APK builds and isolated signing with the stored version. Default: false. Keys must be configured first.'
         type: boolean
         default: false
+      delivery:
+        description: 'Options: clinical-and-demo = signed clinical debug and demo APKs; optimized-update = one optimized clinical APK with the debug signer. Default: clinical-and-demo.'
+        type: choice
+        options:
+        - clinical-and-demo
+        - optimized-update
+        default: clinical-and-demo
 permissions:
   contents: read
+env:
+  CI_SIGN_KIND: ${{ inputs.delivery == 'optimized-update' && 'debug-update' || 'debug' }}
 concurrency:
   group: shiftreport-hosted-android
   cancel-in-progress: false
@@ -29,16 +38,19 @@ jobs:
       uses: ./.github/actions/setup-android
     - name: Build using the stored version
       run: |
-        python3 .github/scripts/hosted-android.py debug-apk
-        python3 .github/scripts/hosted-android.py demo-apk
+        python3 .github/scripts/hosted-android.py "$CI_SIGN_KIND-apk"
+        if [ "$CI_SIGN_KIND" = debug ]; then
+          python3 .github/scripts/hosted-android.py demo-apk
+        fi
     - name: Retain this run's signing input
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: signing-input-debug-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
-        path: ci-output/debug-apk/
+        name: signing-input-${{ env.CI_SIGN_KIND }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: ci-output/${{ env.CI_SIGN_KIND }}-apk/
         retention-days: 1
         if-no-files-found: error
     - name: Retain this run's demo signing input
+      if: ${{ inputs.delivery == 'clinical-and-demo' }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: signing-input-demo-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
@@ -49,9 +61,9 @@ jobs:
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: signing-build-log-debug-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        name: signing-build-log-${{ env.CI_SIGN_KIND }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
         path: |
-          ci-output/debug-apk/gradle.log
+          ci-output/${{ env.CI_SIGN_KIND }}-apk/gradle.log
           ci-output/demo-apk/gradle.log
         retention-days: 1
         if-no-files-found: warn
@@ -81,8 +93,10 @@ jobs:
         GH_TOKEN: ${{ github.token }}
         GH_REPO: ${{ github.repository }}
       run: |
-        gh run download "$GITHUB_RUN_ID" --name "signing-input-debug-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output/signing-input
-        gh run download "$GITHUB_RUN_ID" --name "signing-input-demo-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output/signing-input-demo
+        gh run download "$GITHUB_RUN_ID" --name "signing-input-$CI_SIGN_KIND-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output/signing-input
+        if [ "$CI_SIGN_KIND" = debug ]; then
+          gh run download "$GITHUB_RUN_ID" --name "signing-input-demo-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output/signing-input-demo
+        fi
     - name: Sign and verify expected identity
       env:
         CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -92,16 +106,19 @@ jobs:
         SHIFTREPORT_SIGN_KEY_PASSWORD: ${{ secrets.SHIFTREPORT_SIGN_KEY_PASSWORD }}
         SHIFTREPORT_SIGN_CERT_SHA256: ${{ vars.SHIFTREPORT_SIGN_CERT_SHA256 }}
       run: |
-        python3 .github/scripts/sign-apk.py debug
-        python3 .github/scripts/sign-apk.py demo
+        python3 .github/scripts/sign-apk.py "$CI_SIGN_KIND"
+        if [ "$CI_SIGN_KIND" = debug ]; then
+          python3 .github/scripts/sign-apk.py demo
+        fi
     - name: Retain verified public bundle only
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: signed-debug-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
-        path: ci-output/signed-debug/
+        name: signed-${{ env.CI_SIGN_KIND }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: ci-output/signed-${{ env.CI_SIGN_KIND }}/
         retention-days: 1
         if-no-files-found: error
     - name: Retain verified demo bundle
+      if: ${{ inputs.delivery == 'clinical-and-demo' }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: signed-demo-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
