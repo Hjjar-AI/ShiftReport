@@ -76,6 +76,20 @@ keytool -list -keystore .signing/debug.keystore -alias androiddebugkey -storepas
 /path/to/sdk/build-tools/VERSION/apksigner verify --print-certs /path/to/app-debug.apk
 ```
 
+## Optimized update for existing debug installs
+
+Use this one-off variant on the checkout that has the original debug signing key. It builds the clinical package `com.hos.rushdpatients` with Release optimization, resource shrinking and debugging disabled. The `-debug` version suffix identifies the signing track. The normal wrapper reserves the next patch/version code. The APK exports under `Desktop/ShiftReport/debugUpdate/`.
+
+From the repository root:
+
+```bash
+cd android
+SHIFTREPORT_DEBUG_KEYSTORE=.signing/debug.keystore \
+  ./gradlew --offline -Pshiftreport.debugUpdate=true :app:assembleDebugUpdate
+```
+
+Before distributing, use `apksigner verify --print-certs` on the old and new APKs and compare their certificate SHA-256. The recorded `1.0.4-debug` install uses version code `5`. Use `aapt dump badging` to confirm the new package ID, a version code greater than the installed one, and the absence of `application-debuggable`. Use an in-place update on a disposable project to check that the ward and records remain accessible.
+
 ## Production release signing
 
 Use protected `android/keystore.properties` or nonblank environment inputs; paths absolute/Android-relative. No debug fallback. Keep secrets in private local/CI storage outside Git/logs/history. Production key/artifact unverified; different-signer distribution needs an owner decision.

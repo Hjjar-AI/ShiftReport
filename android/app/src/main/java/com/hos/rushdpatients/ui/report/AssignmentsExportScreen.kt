@@ -49,7 +49,7 @@ internal fun AssignmentsExportWorkspace(onBack: () -> Unit, controller: ReportCo
     Scaffold(
         topBar = { AppTopBar(title = text(R.string.assignments_export_title),
             onBack = { if (!state.isBusy) onBack() }) },
-        snackbarHost = { SnackbarHost(snackbar) }
+        snackbarHost = { AppSnackbarHost(snackbar, singleLine = true) }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).readingPaneWidth().verticalScroll(rememberScrollState()).padding(UiSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(UiSpacing.section)) {

@@ -9,20 +9,14 @@ import com.hos.rushdpatients.ui.components.rememberUiStrings
 
 import com.hos.rushdpatients.ui.components.AppChoiceRow
 import androidx.compose.foundation.selection.selectableGroup
-import com.hos.rushdpatients.ui.theme.UiPadding
 import com.hos.rushdpatients.ui.theme.UiSpacing
 import com.hos.rushdpatients.ui.components.AppTextButton
-import com.hos.rushdpatients.ui.components.AppCard
 import com.hos.rushdpatients.ui.components.AppButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -90,25 +84,8 @@ private fun AdminDoctorSelectionDialog(
                     AppText(emptyText)
                 } else {
                     candidates.forEach { doctor ->
-                        val isSelected = selected?.id == doctor.id
-                        AppCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isSelected)
-                                    MaterialTheme.colorScheme.primaryContainer
-                                else
-                                    MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(UiPadding.compact)
-                            ) {
-                                AppChoiceRow(label = label(doctor), selected = isSelected,
-                                    onClick = { selected = doctor }, enabled = !saving)
-                            }
-                        }
+                        AppChoiceRow(label = label(doctor), selected = selected?.id == doctor.id,
+                            onClick = { selected = doctor }, enabled = !saving)
                     }
                 }
             }

@@ -25,7 +25,8 @@ internal fun ProjectJoinSections(
         AppButton(
             onClick = onSelectProvisioning,
             enabled = !state.busy,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            style = if (state.joinFileSelected) AppButtonStyle.OUTLINED else AppButtonStyle.PRIMARY
         ) { AppText(if (state.joinFileSelected) uiText(R.string.ui_project_setup_screen_009) else uiText(R.string.ui_project_setup_screen_010)) }
         if (state.joinFileSelected && !state.importedProvisioning) AppText(uiText(R.string.setup_join_file_selected),
             style = MaterialTheme.typography.bodySmall)
@@ -39,7 +40,8 @@ internal fun ProjectJoinSections(
             onClick = onUnlockProvisioning,
             enabled = !state.busy && state.joinFileSelected &&
                 state.provisioningPassphrase.length >= com.hos.rushdpatients.config.ProjectProvisioningManager.MIN_PASSWORD_LENGTH,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            style = if (state.joinFileSelected) AppButtonStyle.PRIMARY else AppButtonStyle.OUTLINED
         ) { AppText(uiText(R.string.setup_unlock_join_file)) }
         else AppText(uiText(R.string.setup_join_file_unlocked), style = MaterialTheme.typography.bodySmall)
     }

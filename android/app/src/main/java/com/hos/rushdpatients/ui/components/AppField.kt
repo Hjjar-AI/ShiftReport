@@ -23,6 +23,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.layout.onSizeChanged
@@ -132,6 +135,7 @@ internal fun AppFieldDecoration(
     supportingText: (@Composable () -> Unit)?,
     singleLine: Boolean = false,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    showPressIndication: Boolean = false,
     innerTextField: @Composable () -> Unit
 ) {
     val surface = MaterialTheme.colorScheme.surface
@@ -165,7 +169,10 @@ internal fun AppFieldDecoration(
             trailingIcon = trailingIcon, supportingText = supportingText,
             colors = colors, contentPadding = UiPadding.field,
             container = {
-                Box(Modifier.onSizeChanged { containerSize = it }, propagateMinConstraints = true) {
+                val pressIndication = if (showPressIndication) {
+                    Modifier.clip(shape).indication(interactionSource, LocalIndication.current)
+                } else Modifier
+                Box(Modifier.onSizeChanged { containerSize = it }.then(pressIndication), propagateMinConstraints = true) {
                     OutlinedTextFieldDefaults.ContainerBox(
                         enabled = enabled && LocalFieldEnabled.current, isError = isError, interactionSource = interactionSource,
                         colors = colors, shape = shape

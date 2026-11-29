@@ -4,6 +4,7 @@ import com.hos.rushdpatients.ui.components.AppText
 
 import com.hos.rushdpatients.ui.components.AppIcons
 import com.hos.rushdpatients.ui.components.AppAlertDialog
+import com.hos.rushdpatients.ui.components.AppDialogRoot
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.rememberUiStrings
 
@@ -61,25 +62,27 @@ internal fun DateField(
         val state = rememberDatePickerState(
             initialSelectedDateMillis = value?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli()
         )
-        DatePickerDialog(
-            onDismissRequest = { open = false },
-            confirmButton = {
-                AppTextButton(onClick = {
-                    state.selectedDateMillis?.let { millis ->
-                        onValueChange(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+        AppDialogRoot {
+            DatePickerDialog(
+                onDismissRequest = { open = false },
+                confirmButton = {
+                    AppTextButton(onClick = {
+                        state.selectedDateMillis?.let { millis ->
+                            onValueChange(Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate())
+                        }
+                        open = false
+                    }) { AppText(uiText(R.string.ui_patient_form_fields_002)) }
+                },
+                dismissButton = {
+                    Row {
+                        if (onClear != null && value != null) AppTextButton(onClick = {
+                            onClear(); open = false
+                        }) { AppText(uiText(R.string.ui_patient_clear_date)) }
+                        AppTextButton(onClick = { open = false }) { AppText(uiText(R.string.ui_cancel)) }
                     }
-                    open = false
-                }) { AppText(uiText(R.string.ui_patient_form_fields_002)) }
-            },
-            dismissButton = {
-                Row {
-                    if (onClear != null && value != null) AppTextButton(onClick = {
-                        onClear(); open = false
-                    }) { AppText(uiText(R.string.ui_patient_clear_date)) }
-                    AppTextButton(onClick = { open = false }) { AppText(uiText(R.string.ui_cancel)) }
                 }
-            }
-        ) { DatePicker(state = state) }
+            ) { DatePicker(state = state) }
+        }
     }
 }
 

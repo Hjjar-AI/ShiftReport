@@ -42,6 +42,7 @@ fun AppPickerField(
     ) {
         AppFieldDecoration(
             value = value, enabled = active, isError = isError, interactionSource = interactionSource,
+            showPressIndication = true,
             label = { AppText(label) },
             placeholder = if (placeholder == null) null else { { AppText(placeholder) } },
             trailingIcon = { Icon(icon, contentDescription = null) },

@@ -4,6 +4,8 @@
 
 | Date | Changes |
 |---|---|
+| 30 Nov 2026 | Added the opt-in local `debugUpdate` APK with Release optimization and the explicitly selected original debug signer, automatic version reservation and separate export. Extended existing Android instrumented cases for A5 title numbering/links, badge fills, mixed lab content and recycle-bin admission digits. Source checks only. [Build command](../guides/android/build.md#optimized-update-for-existing-debug-installs). |
+| 29 Nov 2026 | Refined Android startup/AMOLED contrast, RTL overlays and touch feedback, adaptive patient fields, admin choices and supervisor review, protected join action hierarchy, report receipts, and recycle/export feedback. A5 cards use a right-edge `12)` sort number, continuation titles, padded clinical headings, direction-aware labs and clinical severity badges. Documented Android as the product reference. Source/resource/whitespace checks only. |
 | 29 Nov 2026 | Bounded Android encrypted backup reads and exports at the existing desktop/web limit. Added short API 23 instrumentation batches and redacted partial timeout evidence, an outgoing Git path guard, production Release tag/asset read-back, installed SDK reuse and opt-in SDK image caching in workflows 07/08. Application and workflow changes are source-checked. |
 | 23 Nov 2026 | Updated setup JVM test cases for the standalone demo split. The existing device tests already exercise isolated demo screens and adapters. Source checks only. |
 | 23 Nov 2026 | Split Android into the existing clinical package and standalone offline demo with shared debug signing. Set the paired version to 1.0.6/code7 and added separate signed GitHub artifacts and emulator captures. Production-source checks only. |

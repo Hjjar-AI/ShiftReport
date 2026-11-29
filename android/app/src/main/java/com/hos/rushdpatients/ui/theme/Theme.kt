@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -28,6 +29,8 @@ private val AppShapes = Shapes(
     medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp),
     extraLarge = RoundedCornerShape(24.dp)
 )
+
+internal val LocalIsAmoled = staticCompositionLocalOf { false }
 
 @Composable
 fun RushdPatientsTheme(
@@ -48,7 +51,10 @@ fun RushdPatientsTheme(
     val scheme = remember(preset, dark, amoled, dynamicColor, context) {
         appColorScheme(preset, dark, amoled, dynamicColor, context)
     }
-    CompositionLocalProvider(LocalClinicalColors provides if (dark) DarkClinicalColors else LightClinicalColors) {
+    CompositionLocalProvider(
+        LocalIsAmoled provides amoled,
+        LocalClinicalColors provides if (dark) DarkClinicalColors else LightClinicalColors
+    ) {
         ProvideUiPreferences(uiPreferences) {
             MaterialTheme(colorScheme = scheme, typography = Typography, shapes = AppShapes, content = content)
         }

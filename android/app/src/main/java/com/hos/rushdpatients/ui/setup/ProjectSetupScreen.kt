@@ -11,6 +11,7 @@ import com.hos.rushdpatients.ui.components.AppNotice
 import com.hos.rushdpatients.ui.theme.UiSpacing
 import com.hos.rushdpatients.ui.components.AppTextButton
 import com.hos.rushdpatients.ui.components.AppButton
+import com.hos.rushdpatients.ui.components.AppButtonStyle
 import com.hos.rushdpatients.ui.components.AppAlertDialog
 import com.hos.rushdpatients.ui.components.AppDialogHeader
 import com.hos.rushdpatients.ui.components.AppDialogConfirmAction
@@ -126,7 +127,9 @@ fun ProjectSetupScreen(
             AppButton(
                 onClick = viewModel::initialize,
                 enabled = !state.busy && (state.mode != ProjectSetupMode.JOIN || state.importedProvisioning),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                style = if (state.mode == ProjectSetupMode.JOIN && !state.importedProvisioning)
+                    AppButtonStyle.OUTLINED else AppButtonStyle.PRIMARY
             ) {
                 AppActionContent(text = when (state.mode) {
                     ProjectSetupMode.JOIN -> uiText(R.string.ui_project_setup_screen_039)

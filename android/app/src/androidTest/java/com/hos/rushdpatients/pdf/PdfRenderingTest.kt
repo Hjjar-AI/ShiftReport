@@ -4,10 +4,12 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.data.model.*
 import com.hos.rushdpatients.domain.report.ReportSummary
 import com.hos.rushdpatients.testutil.IsolatedStorageContext
+import com.hos.rushdpatients.ui.theme.LightClinicalColors
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -29,7 +31,11 @@ class PdfRenderingTest {
             LocalDate.of(2026, 1, 1), emptyList()), emptyMap(), emptyMap(), options, cards,
             File(context.cacheDir, "synthetic.pdf"), documentLabel = "DEMO — بيانات تجريبية")
     }
-    private fun renderAll(file: File, landscape: Boolean, artifactName: String = if (landscape) "classic" else "a5"): Int {
+    private fun renderAll(
+        file: File, landscape: Boolean, artifactName: String = if (landscape) "classic" else "a5",
+        requiredFillColors: Set<Int> = emptySet()
+    ): Int {
+        val remainingFillColors = requiredFillColors.toMutableSet()
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
             assertTrue(renderer.pageCount > 1)
             repeat(renderer.pageCount) { index -> renderer.openPage(index).use { page ->
@@ -40,6 +46,7 @@ class PdfRenderingTest {
                 val pixels = IntArray(bitmap.width * bitmap.height)
                 bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                 assertTrue("Blank PDF page $index", pixels.count { Color.alpha(it) > 0 && (Color.red(it) < 220 || Color.green(it) < 220 || Color.blue(it) < 220) } > 100)
+                remainingFillColors.removeAll { color -> color in pixels }
                 val artifacts = File(context.getExternalFilesDir(null), "verification-artifacts/pdf").apply { mkdirs() }
                 val style = artifactName
                 File(artifacts, "$style-page-${index + 1}.png").outputStream().use {
@@ -48,6 +55,7 @@ class PdfRenderingTest {
                 file.copyTo(File(artifacts, "$style.pdf"), overwrite = true)
                 bitmap.recycle()
             } }
+            assertTrue("Missing clinical badge fill colors: $remainingFillColors", remainingFillColors.isEmpty())
             return renderer.pageCount
         }
     }
@@ -75,10 +83,17 @@ class PdfRenderingTest {
     }
 
     @Test fun a5CardsRenderLightAndPreserveLongClinicalContinuationPages() = runBlocking<Unit> {
-        val row = taskHeavyPatient()
+        val row = taskHeavyPatient().copy(
+            labs = "Na: 140 — نتيجة تجريبية\n138 / 4.1\nالهيموغلوبين Hb: 12.5",
+            badges = listOf(
+                PatientBadge("تنبيه تجريبي", PatientBadgePriority.HIGH),
+                PatientBadge("ملاحظة تجريبية", PatientBadgePriority.MEDIUM)
+            )
+        )
         val options = PdfExportOptions(paperSize = PdfPaperSize.A5, ruleWeight = PdfRuleWeight.THICK, ruleContrast = PdfRuleContrast.STRONG)
         val file = export(true, options, listOf(row))
-        assertTrue(renderAll(file, false, "cards-task-heavy") > 2)
+        val badgeFills = setOf(LightClinicalColors.urgentContainer.toArgb(), LightClinicalColors.warningContainer.toArgb())
+        assertTrue(renderAll(file, false, "cards-task-heavy", requiredFillColors = badgeFills) > 2)
         val notes = PdfPatientContent.buildNotesCell(row)
         row.tasks.forEach { assertTrue(notes.contains(it.description)) }
         assertFalse(notes.contains("أرز"))

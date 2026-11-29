@@ -19,6 +19,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
 /** Checks real dummy PDFs, their emitted annotations and rasterized button borders. */
@@ -98,7 +100,9 @@ class A5FooterNavigationTest {
         assertEquals(expected.bottom, actual.bottom, 0.02f)
     }
 
-    private fun assertButtonBordersAndClearGaps(page: PdfRenderer.Page, slots: List<RectF>) {
+    private fun verifyPageDrawing(
+        page: PdfRenderer.Page, slots: List<RectF>, title: RectF, wrappedNumber: Paint?, numberLabel: String
+    ): BooleanArray? {
         val scale = 3
         val bitmap = Bitmap.createBitmap(page.width * scale, page.height * scale, Bitmap.Config.ARGB_8888)
         try {
@@ -126,14 +130,35 @@ class A5FooterNavigationTest {
                 assertEquals(20f, right.left - left.right, 0.02f)
                 assertFalse("Gap contains a button or link decoration", inkNear((right.left + left.right) / 2f, right.centerY()))
             }
+            assertFalse("Title strip fills the left inset", inkNear(title.left - 2.5f, title.centerY()))
+            assertFalse("Title strip fills the right inset", inkNear(title.right + 2.5f, title.centerY()))
+            assertFalse("Title strip fills the top gap", inkNear(title.centerX(), title.top - 2.5f))
+            if (wrappedNumber == null) return null
+            val lineHeight = wrappedNumber.fontMetrics.bottom - wrappedNumber.fontMetrics.top
+            assertTrue("Fixture must wrap the patient title", title.height() > lineHeight + 4f)
+            // Sample only the number's space on line one, inside the colored strip.
+            val right = title.right - 5f
+            val startX = ceil((right - wrappedNumber.measureText(numberLabel)) * scale).toInt()
+            val endX = floor(right * scale).toInt()
+            val startY = ceil((title.top + 2f) * scale).toInt()
+            val endY = floor((title.top + 2f + lineHeight) * scale).toInt()
+            val width = endX - startX
+            val glyphs = BooleanArray(width * (endY - startY)) { index ->
+                val color = bitmap.getPixel(startX + index % width, startY + index / width)
+                minOf(Color.red(color), Color.green(color), Color.blue(color)) >= 230
+            }
+            assertTrue("Missing number at the right edge of the title", glyphs.count { it } > 10)
+            return glyphs
         } finally { bitmap.recycle() }
     }
 
-    private fun verifyFooter(file: File, patientCount: Int, requireContinuation: Boolean) {
+    private fun verifyFooter(
+        file: File, rows: List<Patient>, requireContinuation: Boolean, wrappedPatientIndex: Int? = null
+    ) {
         val pdf = readLinks(file)
         val indexPage = pdf.order.first()
         val starts = pdf.links.getValue(indexPage).map { it.destination }
-        assertEquals(patientCount, starts.size)
+        assertEquals(rows.size, starts.size)
         val startPositions = starts.map { pdf.order.indexOf(it) }
         assertTrue(startPositions.all { it > 0 })
         assertEquals(startPositions.sorted(), startPositions)
@@ -143,12 +168,18 @@ class A5FooterNavigationTest {
             assertTrue(it.top > 0f && it.bottom <= pageHeight - 1.9f)
         }
         var continuations = 0
+        var wrappedContinuations = 0
+        var firstNumberGlyphs: BooleanArray? = null
+        val numberPaint = wrappedPatientIndex?.let {
+            Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = PdfFonts(context).bold; textSize = 17f }
+        }
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
             assertEquals(pdf.order.size, renderer.pageCount)
             pdf.order.forEachIndexed { pageIndex, id ->
                 if (pageIndex < startPositions.first()) return@forEachIndexed
                 val patient = startPositions.indexOfLast { it <= pageIndex }
-                if (pageIndex != startPositions[patient]) continuations++
+                val continuing = pageIndex != startPositions[patient]
+                if (continuing) continuations++
                 val links = pdf.links.getValue(id)
                 val footer = links.filter { it.rectangle.top > pageHeight - 70f }
                 val expected = mapOf(0 to starts.getOrNull(patient - 1), 1 to indexPage, 2 to starts.getOrNull(patient + 1))
@@ -162,34 +193,57 @@ class A5FooterNavigationTest {
                         assertEquals(target, matching.single().destination)
                     }
                 }
-                // Header links end above the footer, so taller buttons cannot overlap the card header.
-                assertTrue(links.filter { it.rectangle.top <= pageHeight - 70f }.all { it.rectangle.bottom < slots[0].top })
+                val title = links.single { it.rectangle.top <= pageHeight - 70f }
+                val titleInset = 4f * 72f / 25.4f + 5f
+                assertEquals(titleInset, title.rectangle.left, 0.02f)
+                assertEquals(pageWidth - titleInset, title.rectangle.right, 0.02f)
+                assertEquals(12f * 72f / 25.4f + 5f, title.rectangle.top, 0.02f)
+                assertTrue(title.rectangle.bottom < slots[0].top)
+                assertEquals(indexPage, title.destination)
                 renderer.openPage(pageIndex).use { page ->
                     assertEquals(PdfPaperSize.A5.widthPoints, page.width)
                     assertEquals(PdfPaperSize.A5.heightPoints, page.height)
-                    assertButtonBordersAndClearGaps(page, slots)
+                    val glyphs = verifyPageDrawing(page, slots, title.rectangle,
+                        numberPaint.takeIf { patient == wrappedPatientIndex }, "${rows[patient].sortOrder})")
+                    if (glyphs != null) {
+                        if (continuing) {
+                            wrappedContinuations++
+                            assertTrue("Continuation must repeat the first page's number at the same position",
+                                requireNotNull(firstNumberGlyphs).contentEquals(glyphs))
+                        } else {
+                            firstNumberGlyphs = glyphs
+                        }
+                    }
                 }
             }
         }
         if (requireContinuation) assertTrue("Fixture must exercise continuation pages", continuations > 0)
+        if (wrappedPatientIndex != null) {
+            assertTrue("The patient with the wrapped title must continue", wrappedContinuations > 0)
+        }
     }
 
     private fun rows() = (1..3).map { Patient(id = "footer-$it", name = "شاي تجريبي $it", sortOrder = it,
         initialDiagnosis = "تشخيص تجريبي", treatmentPlan = "خطة تجريبية") }
 
     @Test fun enlargedButtonsKeepTwentyPointGapsFullHitAreasAndCorrectPatientDestinations() = runBlocking<Unit> {
-        verifyFooter(export(rows()), patientCount = 3, requireContinuation = false)
+        val rows = rows()
+        verifyFooter(export(rows), rows, requireContinuation = false)
     }
 
     @Test fun continuationPagesKeepEnlargedFooterLinksToAdjacentPatientsAndIndex() = runBlocking<Unit> {
         val rows = rows().mapIndexed { index, patient ->
-            if (index == 1) patient.copy(followUp = (1..100).joinToString("\n") { "متابعة تجريبية $it" }) else patient
+            if (index == 1) patient.copy(
+                name = "شاي بالنعناع والزنجبيل والليمون والبابونج والقرفة واليانسون والزعتر والهيل والقرنفل",
+                sortOrder = 12,
+                followUp = (1..100).joinToString("\n") { "متابعة تجريبية $it" }
+            ) else patient
         }
-        verifyFooter(export(rows), patientCount = 3, requireContinuation = true)
+        verifyFooter(export(rows), rows, requireContinuation = true, wrappedPatientIndex = 1)
     }
 
     @Test fun singlePatientContinuationsKeepOnlyIndexActiveAndBothOtherButtonsVisible() = runBlocking<Unit> {
-        val row = rows().first().copy(followUp = (1..100).joinToString("\n") { "متابعة تجريبية $it" })
-        verifyFooter(export(listOf(row)), patientCount = 1, requireContinuation = true)
+        val rows = listOf(rows().first().copy(followUp = (1..100).joinToString("\n") { "متابعة تجريبية $it" }))
+        verifyFooter(export(rows), rows, requireContinuation = true)
     }
 }

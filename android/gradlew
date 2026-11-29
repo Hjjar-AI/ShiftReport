@@ -151,20 +151,33 @@ shiftreport_packaging=false
 shiftreport_skip_version=false
 shiftreport_code_override=false
 shiftreport_name_override=false
+shiftreport_debug_update_requested=false
+shiftreport_debug_update_enabled=false
 for shiftreport_arg in "$@"; do
     case "$shiftreport_arg" in
         --dry-run|-m|--help|-h|--version|-v|-Pshiftreport.autoVersion=false) shiftreport_skip_version=true ;;
         -Pshiftreport.versionCode=*) shiftreport_code_override=true ;;
         -Pshiftreport.versionName=*) shiftreport_name_override=true ;;
+        -Pshiftreport.debugUpdate=true) shiftreport_debug_update_enabled=true ;;
+        -Pshiftreport.debugUpdate=*) shiftreport_debug_update_enabled=false ;;
         -*) ;;
         *)
             case "${shiftreport_arg##*:}" in
                 assemble|assembleDebug|assembleDemo|assembleRelease|build|buildDebug|buildDemo|buildRelease|bundle|bundleDebug|bundleDemo|bundleRelease|packageDebug|packageDemo|packageRelease|exportDebugApk|exportDemoApk|exportReleaseApk)
                     shiftreport_packaging=true ;;
+                assembleDebugUpdate|buildDebugUpdate|bundleDebugUpdate|packageDebugUpdate|exportDebugUpdateApk)
+                    shiftreport_debug_update_requested=true ;;
             esac
             ;;
     esac
 done
+if [ "$shiftreport_debug_update_requested" = true ]; then
+    if [ "$shiftreport_debug_update_enabled" != true ]; then
+        echo "Opt in to the optimized debug-signed update with -Pshiftreport.debugUpdate=true." >&2
+        exit 1
+    fi
+    shiftreport_packaging=true
+fi
 if [ "$shiftreport_code_override" != "$shiftreport_name_override" ]; then
     echo "Supply both shiftreport.versionCode and shiftreport.versionName, or neither." >&2
     exit 1
@@ -181,6 +194,7 @@ if [ "$shiftreport_packaging" = true ] && [ "$shiftreport_skip_version" = false 
     echo "ShiftReport build: $shiftreport_version_name (code $shiftreport_version_code)" >&2
 fi
 unset shiftreport_packaging shiftreport_skip_version shiftreport_code_override shiftreport_name_override
+unset shiftreport_debug_update_requested shiftreport_debug_update_enabled
 unset shiftreport_arg shiftreport_reserved_version shiftreport_version_code shiftreport_version_name
 
 # Use the maximum available, or set MAX_FD != -1 to use that value.

@@ -37,9 +37,11 @@ import androidx.compose.material.pullrefresh.pullRefresh
 import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import com.hos.rushdpatients.ui.components.uiNumber
 import com.hos.rushdpatients.ui.theme.UiOpacity
+import com.hos.rushdpatients.ui.theme.UiShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -184,6 +186,7 @@ private fun PickDoctorList(
                     modifier = Modifier
                         .fillMaxWidth()
                         .alpha(UiOpacity.content(enabled))
+                        .clip(UiShape.card)
                         .clickable(enabled = enabled, role = Role.Button) { onPick(doctor) }
                 ) {
                     Column(modifier = Modifier.padding(UiSpacing.screen)) {

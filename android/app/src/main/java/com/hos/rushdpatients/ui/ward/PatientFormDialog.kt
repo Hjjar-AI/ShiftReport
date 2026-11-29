@@ -47,6 +47,8 @@ import com.hos.rushdpatients.data.model.Gender
 import com.hos.rushdpatients.data.model.Patient
 import com.hos.rushdpatients.data.model.PatientBadge
 import com.hos.rushdpatients.ui.theme.UiSpacing
+import com.hos.rushdpatients.ui.theme.Tone
+import com.hos.rushdpatients.ui.theme.toneAccent
 import com.hos.rushdpatients.ui.theme.uiListGap
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -377,7 +379,7 @@ internal fun PatientFormDialog(
                     AppText(if (saving) uiText(R.string.ui_patient_form_dialog_033) else if (hasUnsavedChanges)
                         uiText(R.string.ui_patient_form_dialog_034) else uiText(R.string.ui_patient_form_dialog_035),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (hasUnsavedChanges) MaterialTheme.colorScheme.tertiary
+                        color = if (!saving && hasUnsavedChanges) toneAccent(Tone.WARNING)
                             else MaterialTheme.colorScheme.onSurfaceVariant)
                     if (onConfirmAndNext != null) {
                         AppFieldPair(first = { buttonModifier ->

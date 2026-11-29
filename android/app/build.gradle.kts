@@ -108,6 +108,17 @@ android {
             matchingFallbacks += listOf("release")
             signingConfig = signingConfigs.getByName("debug")
         }
+        if (providers.gradleProperty("shiftreport.debugUpdate").orNull == "true") {
+            requireNotNull(configuredDebugKeystore) {
+                "Select the original debug signing key with SHIFTREPORT_DEBUG_KEYSTORE or debug.keystore."
+            }
+            create("debugUpdate") {
+                initWith(getByName("release"))
+                versionNameSuffix = "-debug"
+                matchingFallbacks += listOf("release")
+                signingConfig = signingConfigs.getByName("debug")
+            }
+        }
     }
 
     compileOptions {

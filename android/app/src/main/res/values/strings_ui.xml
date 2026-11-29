@@ -656,6 +656,8 @@
     <string name="ui_pin_unlock_screen_002" formatted="false">"فتح"</string>
     <string name="ui_pin_unlock_screen_003" formatted="false">"فتح بالبصمة"</string>
     <string name="ui_team_management_dialog_001" formatted="false">"دون فريق"</string>
+    <string name="doctor_supervisor_unavailable">مشرف غير متاح</string>
+    <string name="doctor_supervisor_assignment_changed">تغيّر تعيين المشرف</string>
     <string name="ui_team_management_dialog_002" formatted="false">"إدارة الفرق معاً"</string>
     <string name="ui_team_management_dialog_003" formatted="false">"تعيينات المرضى والتغطية الفردية تبقى كما هي. راجع جميع تغييرات العضوية قبل الحفظ والنشر."</string>
     <string name="ui_team_management_dialog_004" formatted="false">"دون مقيمين"</string>

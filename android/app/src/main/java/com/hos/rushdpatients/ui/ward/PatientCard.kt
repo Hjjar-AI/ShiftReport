@@ -2,6 +2,8 @@ package com.hos.rushdpatients.ui.ward
 
 import com.hos.rushdpatients.ui.components.statusEdge
 import com.hos.rushdpatients.ui.theme.UiOpacity
+import com.hos.rushdpatients.ui.theme.LocalIsAmoled
+import com.hos.rushdpatients.ui.theme.UiShape
 import com.hos.rushdpatients.ui.components.AppText
 
 import com.hos.rushdpatients.ui.components.AppMenuItem
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.LayoutDirection
@@ -119,7 +122,7 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
     val cardColor by animateColorAsState(
         targetValue = if (recentlyEdited) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.lerp(
             MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface,
-            if (MaterialTheme.colorScheme.surface == Color.Black) UiOpacity.amoledLift else 0f),
+            if (LocalIsAmoled.current) UiOpacity.amoledLift else 0f),
         animationSpec = tween(com.hos.rushdpatients.ui.theme.LocalUiStyle.current.highlightMillis), label = "patientReturnHighlight"
     )
     val expansionMillis = if (!animateExpansion) 0 else if (expanded)
@@ -132,6 +135,7 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
     AppCard(
         modifier = modifier
             .fillMaxWidth()
+            .clip(UiShape.card)
             .semantics { this.selected = selected }
             .combinedClickable(enabled = showViewControls, role = androidx.compose.ui.semantics.Role.Button,
                 onClick = onClick,
@@ -186,7 +190,11 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
                     AppChip(uiPlural(R.plurals.patient_tasks_pending, taskCounts.pending), com.hos.rushdpatients.ui.theme.toneColors(com.hos.rushdpatients.ui.theme.Tone.PENDING))
                 }
                 if (expanded && patient.hasCompanion) {
-                    AppChip(text = uiText(R.string.ui_patient_card_021), colors = ContainerColors(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface))
+                    AppChip(
+                        text = uiText(R.string.ui_patient_card_021),
+                        colors = ContainerColors(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface),
+                        outlined = true
+                    )
                 }
             }
 

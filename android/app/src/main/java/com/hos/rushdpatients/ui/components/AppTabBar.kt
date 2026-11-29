@@ -48,7 +48,7 @@ fun AppTabBar(items: List<AppTabItem>, selectedIndex: Int, onSelect: (Int) -> Un
                     val indicator by animateColorAsState(
                         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
                         animationSpec = tween(com.hos.rushdpatients.ui.theme.LocalUiStyle.current.indicatorMillis), label = "navigationIndicator")
-                    val color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                    val color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                     Box(Modifier.weight(1f).heightIn(min = UiSpacing.touchTarget)
                         .clip(MaterialTheme.shapes.medium)
                         .background(indicator)

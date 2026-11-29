@@ -9,6 +9,7 @@ import com.hos.rushdpatients.ui.components.rememberUiStrings
 
 import com.hos.rushdpatients.ui.components.uiNumber
 import com.hos.rushdpatients.ui.components.AppFieldPair
+import com.hos.rushdpatients.ui.components.AppAdaptiveRow
 import com.hos.rushdpatients.ui.components.AppToggleRow
 import com.hos.rushdpatients.ui.components.AppTextField
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -116,26 +116,29 @@ internal fun PatientDemographicFields(
                 )
             }
         )
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
-            FlowRow(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
-                AppText(uiText(R.string.ui_patient_demographic_fields_010),
-                    modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium)
-                AppFilterChip(
-                    enabled = !saving,
-                    selected = gender == Gender.MALE,
-                    onClick = { onGenderChanged(Gender.MALE) },
-                    label = { AppText(uiText(R.string.ui_male)) }
-                )
-                AppFilterChip(
-                    enabled = !saving,
-                    selected = gender == Gender.FEMALE,
-                    onClick = { onGenderChanged(Gender.FEMALE) },
-                    label = { AppText(uiText(R.string.ui_female)) }
-                )
+        AppAdaptiveRow(itemCount = 2, minimumRowWidth = UiLayout.patientFieldPairMinWidth,
+            verticalAlignment = Alignment.CenterVertically) { index, cellModifier ->
+            if (index == 0) {
+                FlowRow(modifier = cellModifier, horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
+                    AppText(uiText(R.string.ui_patient_demographic_fields_010),
+                        modifier = Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelMedium)
+                    AppFilterChip(
+                        enabled = !saving,
+                        selected = gender == Gender.MALE,
+                        onClick = { onGenderChanged(Gender.MALE) },
+                        label = { AppText(uiText(R.string.ui_male)) }
+                    )
+                    AppFilterChip(
+                        enabled = !saving,
+                        selected = gender == Gender.FEMALE,
+                        onClick = { onGenderChanged(Gender.FEMALE) },
+                        label = { AppText(uiText(R.string.ui_female)) }
+                    )
+                }
+            } else {
+                AppToggleRow(title = uiText(R.string.ui_patient_demographic_fields_013), checked = hasCompanion,
+                    onCheckedChange = onCompanionChanged, enabled = !saving, modifier = cellModifier)
             }
-            AppToggleRow(title = uiText(R.string.ui_patient_demographic_fields_013), checked = hasCompanion,
-                onCheckedChange = onCompanionChanged, enabled = !saving, modifier = Modifier.weight(.85f))
         }
     }
 

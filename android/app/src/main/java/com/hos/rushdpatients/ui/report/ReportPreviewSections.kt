@@ -83,20 +83,22 @@ internal fun ReportSendingReview(state: ReportUiState, generalSelected: Boolean,
                 }
                 if (state.incompletePatientIds.isEmpty()) AppNotice(uiText(R.string.report_readiness_ready), kind = NoticeKind.SUCCESS)
                 if (state.incompletePatientIds.isNotEmpty()) {
+                    val warningColors = noticeColors(NoticeKind.WARNING)
                     AppSection(
                         title = uiText(R.string.ui_report_preview_screen_046),
-                        titleColor = noticeColors(NoticeKind.WARNING).content,
+                        titleColor = warningColors.content,
                         colors = CardDefaults.cardColors(
-                            containerColor = noticeColors(NoticeKind.WARNING).container
+                            containerColor = warningColors.container,
+                            contentColor = warningColors.content
                         )
                     ) {
                         AppTextButton(onClick = { state.shift?.id?.let { onReviewPatients(it, state.incompletePatientIds) } }, enabled = !busy) {
-                            AppText(uiText(R.string.readiness_incomplete_patients, uiNumber(state.incompletePatientIds.size)), color = noticeColors(NoticeKind.WARNING).content)
+                            AppText(uiText(R.string.readiness_incomplete_patients, uiNumber(state.incompletePatientIds.size)), color = warningColors.content)
                         }
                         AppText(
                             uiText(R.string.ui_report_preview_screen_047),
                             style = MaterialTheme.typography.labelSmall,
-                            color = noticeColors(NoticeKind.WARNING).content
+                            color = warningColors.content
                         )
                     }
                 }

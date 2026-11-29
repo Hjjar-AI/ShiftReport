@@ -3,6 +3,11 @@ package com.hos.rushdpatients.ui.ward
 import com.hos.rushdpatients.ui.components.AppText
 
 import com.hos.rushdpatients.ui.components.AppAlertDialog
+import com.hos.rushdpatients.ui.components.AppLoadingSize
+import com.hos.rushdpatients.ui.components.AppLoadingState
+import com.hos.rushdpatients.ui.components.AppNotice
+import com.hos.rushdpatients.ui.components.NoticeKind
+import com.hos.rushdpatients.ui.components.uiNumber
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.rememberUiStrings
 
@@ -47,10 +52,10 @@ internal fun PatientRecycleBinDialog(
                 if (automaticCleanup) AppText(uiText(R.string.recycle_bin_retention),
                     style = MaterialTheme.typography.bodySmall)
                 if (loading) {
-                    AppText(uiText(R.string.recycle_bin_loading))
+                    AppLoadingState(uiText(R.string.recycle_bin_loading), size = AppLoadingSize.SECTION)
                 } else if (loadFailed) {
-                    AppText(uiText(R.string.recycle_bin_load_failed))
-                    if (onRetry != null) AppTextButton(onClick = onRetry) { AppText(uiText(R.string.ui_retry)) }
+                    AppNotice(uiText(R.string.recycle_bin_load_failed), kind = NoticeKind.ERROR,
+                        actionLabel = onRetry?.let { uiText(R.string.ui_retry) }, onAction = onRetry)
                 } else if (patients.isEmpty()) {
                     AppText(uiText(R.string.ui_ward_review_dialogs_010),
                         modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Start)
@@ -65,8 +70,9 @@ internal fun PatientRecycleBinDialog(
                                 Column(Modifier.weight(1f)) {
                                     AppText(patient.displayName, style = MaterialTheme.typography.bodyMedium)
                                     AppText(
-                                        patient.admittanceNumber,
-                                        style = MaterialTheme.typography.labelSmall
+                                        uiNumber(patient.admittanceNumber),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                                 if (!readOnly) {

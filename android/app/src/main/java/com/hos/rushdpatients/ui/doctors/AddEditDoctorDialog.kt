@@ -203,18 +203,30 @@ fun AddEditDoctorDialog(
         val saved = latest
         val differences = saved?.let {
             val savedInput = doctorInput(it)
+            fun supervisorLabel(id: String?): String = if (id == null) {
+                uiText(R.string.ui_team_management_dialog_001)
+            } else {
+                doctors.firstOrNull { doctor ->
+                    doctor.id == id && !doctor.isDeleted && doctor.clinicalRole == ClinicalRole.SUPERVISOR
+                }?.fullName ?: uiText(R.string.doctor_supervisor_unavailable)
+            }
             val draftValues = listOf(draft.firstName, draft.lastName,
                 if (draft.gender == Gender.MALE) uiText(R.string.ui_male) else uiText(R.string.ui_female), draft.clinicalRole.uiLabel(uiText),
-                draft.telegramId?.toString().orEmpty(),
-                doctors.firstOrNull { it.id == draft.teamSupervisorId }?.fullName ?: draft.teamSupervisorId.orEmpty())
+                draft.telegramId?.toString().orEmpty())
             val savedValues = listOf(savedInput.firstName, savedInput.lastName,
                 if (savedInput.gender == Gender.MALE) uiText(R.string.ui_male) else uiText(R.string.ui_female), savedInput.clinicalRole.uiLabel(uiText),
-                savedInput.telegramId?.toString().orEmpty(),
-                doctors.firstOrNull { it.id == savedInput.teamSupervisorId }?.fullName ?: savedInput.teamSupervisorId.orEmpty())
-            val labels = listOf(uiText(R.string.ui_add_edit_doctor_dialog_003), uiText(R.string.ui_add_edit_doctor_dialog_004), uiText(R.string.ui_patient_demographic_fields_010), uiText(R.string.ui_add_edit_doctor_dialog_015), uiText(R.string.ui_add_edit_doctor_dialog_017), uiText(R.string.ui_add_edit_doctor_dialog_007))
+                savedInput.telegramId?.toString().orEmpty())
+            val labels = listOf(uiText(R.string.ui_add_edit_doctor_dialog_003), uiText(R.string.ui_add_edit_doctor_dialog_004), uiText(R.string.ui_patient_demographic_fields_010), uiText(R.string.ui_add_edit_doctor_dialog_015), uiText(R.string.ui_add_edit_doctor_dialog_017))
             buildList {
                 labels.indices.forEach { index ->
                     if (draftValues[index] != savedValues[index]) add(Triple(labels[index], draftValues[index], savedValues[index]))
+                }
+                if (draft.teamSupervisorId != savedInput.teamSupervisorId) {
+                    val draftSupervisor = supervisorLabel(draft.teamSupervisorId)
+                    val savedSupervisor = supervisorLabel(savedInput.teamSupervisorId)
+                    val label = if (draftSupervisor == savedSupervisor) R.string.doctor_supervisor_assignment_changed
+                        else R.string.ui_add_edit_doctor_dialog_007
+                    add(Triple(uiText(label), draftSupervisor, savedSupervisor))
                 }
                 val previous = rejectedBaseline
                 if (previous?.rank != it.rank || previous.isPermanentAdmin != it.isPermanentAdmin) {

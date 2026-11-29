@@ -2,17 +2,24 @@ package com.hos.rushdpatients.ui.report
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.domain.report.DeliveryResolution
 import com.hos.rushdpatients.domain.report.DeliveryStatus
 import com.hos.rushdpatients.domain.report.ReportDeliveryRecord
 import com.hos.rushdpatients.ui.components.*
 import com.hos.rushdpatients.ui.theme.UiSpacing
+import com.hos.rushdpatients.ui.theme.Tone
+import com.hos.rushdpatients.ui.theme.toneColors
+import java.time.Instant
 
 /** Receipt decisions and their exact-artifact checks remain with the workspace/controller. */
 @Composable
@@ -40,17 +47,30 @@ internal fun ReportDeliveryLogContent(
     AppText(uiText(R.string.ui_report_preview_screen_082))
     if (records.isEmpty()) AppText(uiText(R.string.ui_report_preview_screen_083))
     records.asReversed().forEach { row ->
-        val label = when (row.status) { DeliveryStatus.UNKNOWN_COPY_ALLOWED -> uiText(R.string.delivery_uncertain_copy_allowed); DeliveryStatus.UNKNOWN -> uiText(R.string.ui_report_preview_screen_084); DeliveryStatus.SENT -> uiText(R.string.ui_report_preview_screen_085); else -> uiText(R.string.ui_report_preview_screen_086) }
-        AppText("${row.label} • ${row.format} • $label")
-        AppText(java.time.Instant.ofEpochMilli(row.at).atZone(java.time.ZoneId.systemDefault())
-            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),
-            style = MaterialTheme.typography.bodySmall)
-        if (row.status == DeliveryStatus.UNKNOWN || row.status == DeliveryStatus.UNKNOWN_COPY_ALLOWED) {
-            DeliveryQuestion(row, !busy, onResolveDelivery)
-        } else if (row.status == DeliveryStatus.SENT) {
-            AppText(uiText(R.string.ui_report_preview_screen_092), style = MaterialTheme.typography.bodySmall)
-            AppOutlinedButton(onClick = { onAllowCopy(row) }, enabled = !busy) {
-                AppText(uiText(R.string.ui_report_preview_screen_089))
+        val (label, tone) = when (row.status) {
+            DeliveryStatus.UNKNOWN_COPY_ALLOWED -> R.string.delivery_uncertain_copy_allowed to Tone.WARNING
+            DeliveryStatus.UNKNOWN -> R.string.ui_report_preview_screen_084 to Tone.WARNING
+            DeliveryStatus.SENT -> R.string.ui_report_preview_screen_085 to Tone.SUCCESS
+            DeliveryStatus.NOT_SENT -> R.string.ui_report_preview_screen_086 to Tone.URGENT
+        }
+        AppCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(UiSpacing.small), verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
+                AppText("${row.label} • ${row.format}")
+                AppChip(text = uiText(label), colors = toneColors(tone))
+                AppText(uiDateTime(Instant.ofEpochMilli(row.at), "yyyy-MM-dd HH:mm:ss"),
+                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Right,
+                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
+                when (row.status) {
+                    DeliveryStatus.UNKNOWN, DeliveryStatus.UNKNOWN_COPY_ALLOWED ->
+                        DeliveryQuestion(row, !busy, onResolveDelivery)
+                    DeliveryStatus.SENT -> {
+                        AppText(uiText(R.string.ui_report_preview_screen_092), style = MaterialTheme.typography.bodySmall)
+                        AppOutlinedButton(onClick = { onAllowCopy(row) }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                            AppText(uiText(R.string.ui_report_preview_screen_089))
+                        }
+                    }
+                    DeliveryStatus.NOT_SENT -> Unit
+                }
             }
         }
     }
@@ -78,9 +98,18 @@ internal fun DeliveryQuestion(row: ReportDeliveryRecord, enabled: Boolean,
     resolve: (ReportDeliveryRecord, DeliveryResolution) -> Unit) {
     val uiText = rememberUiStrings()
     AppText(uiText(R.string.delivery_inline_question))
-    com.hos.rushdpatients.ui.components.AppButton(style = com.hos.rushdpatients.ui.components.AppButtonStyle.TONAL, onClick = { resolve(row, DeliveryResolution.RECEIVED) }, enabled = enabled) { AppText(uiText(R.string.delivery_received_explicit)) }
-    com.hos.rushdpatients.ui.components.AppButton(style = com.hos.rushdpatients.ui.components.AppButtonStyle.TONAL, onClick = { resolve(row, DeliveryResolution.NOT_RECEIVED) }, enabled = enabled) { AppText(uiText(R.string.delivery_not_received_explicit)) }
+    AppButton(style = AppButtonStyle.TONAL, modifier = Modifier.fillMaxWidth(),
+        onClick = { resolve(row, DeliveryResolution.RECEIVED) }, enabled = enabled) {
+        AppText(uiText(R.string.delivery_received_explicit))
+    }
+    AppButton(style = AppButtonStyle.TONAL, modifier = Modifier.fillMaxWidth(),
+        onClick = { resolve(row, DeliveryResolution.NOT_RECEIVED) }, enabled = enabled) {
+        AppText(uiText(R.string.delivery_not_received_explicit))
+    }
     if (row.status == DeliveryStatus.UNKNOWN) {
-        com.hos.rushdpatients.ui.components.AppButton(style = com.hos.rushdpatients.ui.components.AppButtonStyle.TONAL, onClick = { resolve(row, DeliveryResolution.ALLOW_COPY) }, enabled = enabled) { AppText(uiText(R.string.delivery_allow_copy_explicit)) }
+        AppButton(style = AppButtonStyle.TONAL, modifier = Modifier.fillMaxWidth(),
+            onClick = { resolve(row, DeliveryResolution.ALLOW_COPY) }, enabled = enabled) {
+            AppText(uiText(R.string.delivery_allow_copy_explicit))
+        }
     }
 }

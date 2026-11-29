@@ -39,9 +39,11 @@ class RecycleBinInteractionTest {
         var restores = 0
         var dismisses = 0
         compose.setContent { MaterialTheme {
-            PatientRecycleBinDialog(listOf(Patient(id = "tea", name = "شاي")), readOnly,
+            PatientRecycleBinDialog(listOf(Patient(id = "tea", name = "شاي", admittanceNumber = "١٢٣")), readOnly,
                 { restores++; readOnly = true }, { dismisses++ })
         } }
+        compose.onNodeWithText("123").assertIsDisplayed()
+        compose.onNodeWithText("١٢٣").assertDoesNotExist()
         compose.onNodeWithText(text(R.string.ui_restore)).performClick()
         compose.runOnIdle { assertEquals(1, restores) }
         compose.onNodeWithText(text(R.string.ui_restore)).assertDoesNotExist()

@@ -7,11 +7,14 @@ import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.text.BidiFormatter
 import android.text.TextDirectionHeuristics
+import androidx.compose.ui.graphics.toArgb
 import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.data.model.Patient
+import com.hos.rushdpatients.data.model.PatientBadgePriority
 import com.hos.rushdpatients.domain.task.PatientTasks
 import com.hos.rushdpatients.domain.report.ReportSummary
 import com.hos.rushdpatients.domain.report.ReportRosterLabel
+import com.hos.rushdpatients.ui.theme.LightClinicalColors
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileOutputStream
@@ -35,6 +38,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
     private val cardBottom: Float get() = height - if (isIndexPage) bottomMargin else
         maxOf(bottomMargin, PdfTextWrapper.lineHeight(navigation) + 2 * navigationPadding + 2 * navigationInset)
     private val bidi = BidiFormatter.getInstance()
+    private val clinicalBidi = BidiFormatter.getInstance(true)
     private val body = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 14f
         typeface = fonts.regular
@@ -45,8 +49,9 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
         textSize = 14.5f
     }
     private val name = Paint(heading).apply { textSize = 17f; textAlign = Paint.Align.CENTER }
+    private val cardNumber = Paint(name).apply { textAlign = Paint.Align.RIGHT }
+    private val panelHeading = Paint(heading).apply { textSize = 15f }
     private val navigation = Paint(heading).apply { textSize = 12f; textAlign = Paint.Align.CENTER }
-    private val urgentHeading = Paint(heading)
     private val footer = Paint(body).apply { textSize = 8.5f; textAlign = Paint.Align.CENTER }
     private val bottom: Float get() = cardBottom - padding
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -70,7 +75,10 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
     private data class IndexEntry(val page: Int, val rect: RectF)
     private data class CardPage(val patientIndex: Int, val page: Int, val rects: List<RectF>)
     private data class BadgeCell(val width: Float, val lines: List<String>, val foreground: Int, val background: Int, val border: Int)
-    private data class Section(val title: String, val text: String, val keepTogether: Boolean = false, val alwaysShow: Boolean = false)
+    private data class Section(
+        val title: String, val text: String, val keepTogether: Boolean = false,
+        val alwaysShow: Boolean = false, val labResults: Boolean = false
+    )
 
     suspend fun export(
         patients: List<Patient>, doctors: List<Doctor>, summary: ReportSummary,
@@ -99,9 +107,10 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
         palette = PdfPalette.resolve(options)
         body.color = palette.text
         heading.color = palette.titleHeader
-        urgentHeading.color = 0xFF8B1E1E.toInt()
+        panelHeading.color = palette.titleHeader
         navigation.color = palette.text
         name.color = Color.WHITE
+        cardNumber.color = name.color
         outline.color = palette.border
         val entries = mutableListOf<IndexEntry>()
         val destinations = mutableListOf<Anchor>()
@@ -130,8 +139,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                 // Fill each RTL column downward before advancing to the next column.
                 repeat(count) { offset ->
                     val patient = patients[firstPatient + offset]
-                    // RTL mirrors this separator to the selected visible opening parenthesis.
-                    val text = "${patient.sortOrder}) ${patient.displayName}"
+                    val text = "${patientNumber(patient)} ${patient.displayName}"
                     val basePaint = Paint(heading).apply { textSize = 15f }
                     val availableWidth = tileWidth - 2 * tilePadding
                     val availableHeight = rowHeight - 2 * tilePadding
@@ -166,28 +174,37 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
             patients.forEachIndexed { index, patient ->
                 coroutineContext.ensureActive()
                 val entry = entries[index]
-                fun cardHeader() {
-                    val lines = PdfTextWrapper.wrap(patient.displayName, name, right - left)
-                    val h = lines.size * PdfTextWrapper.lineHeight(name) + 2 * titlePadding
-                    check(y + h + gap + 2 * PdfTextWrapper.lineHeight(heading) <= bottom) {
+                val number = clinicalRtl(patientNumber(patient))
+                val numberRight = right - padding
+                val nameLeft = left + padding
+                val nameRight = numberRight - cardNumber.measureText(number) - gap
+                val nameCenter = (nameLeft + nameRight) / 2f
+                val nameLineHeight = PdfTextWrapper.lineHeight(name)
+                val firstTitle = PdfTextWrapper.wrap(patient.displayName, name, nameRight - nameLeft)
+                val continuationTitle by lazy {
+                    PdfTextWrapper.wrap("${patient.displayName} (تتمة)", name, nameRight - nameLeft)
+                }
+                fun titleHeight(lines: List<String>) = lines.size * nameLineHeight + 2 * titlePadding
+                fun cardHeader(continuing: Boolean = true) {
+                    val lines = if (continuing) continuationTitle else firstTitle
+                    val band = RectF(left, y, right, y + titleHeight(lines))
+                    check(band.bottom + gap + 2 * PdfTextWrapper.lineHeight(heading) <= bottom) {
                         "اسم المريض أطول من مساحة البطاقة"
                     }
-                    val top = y
                     fill.color = palette.titleHeader
-                    canvas.drawRect(margin, y, width - margin, y + h, fill)
-                    y += titlePadding
-                    lines.forEach { line ->
-                        canvas.drawText(directed(line), width / 2f, y - name.fontMetrics.top, name)
-                        y += PdfTextWrapper.lineHeight(name)
+                    canvas.drawRoundRect(band, 3f, 3f, fill)
+                    val firstBaseline = band.top + titlePadding - name.fontMetrics.top
+                    canvas.drawText(number, numberRight, firstBaseline, cardNumber)
+                    lines.forEachIndexed { lineIndex, line ->
+                        canvas.drawText(clinicalRtl(line), nameCenter, firstBaseline + lineIndex * nameLineHeight, name)
                     }
-                    y = top + h
-                    links += PdfInternalLinks.Link(pageIndex, RectF(margin, top, width - margin, y), entry.page, entry.rect.top, fitPage = true)
-                    y += gap
+                    links += PdfInternalLinks.Link(pageIndex, band, entry.page, entry.rect.top, fitPage = true)
+                    y = band.bottom + gap
                     cardPages += CardPage(index, pageIndex, drawNavigation(index, patients.size))
                 }
                 newPage(documentLabel, index = false)
                 destinations += Anchor(pageIndex, topMargin)
-                cardHeader()
+                cardHeader(continuing = false)
                 // RTL introduction: patient identity, admission, responsible team.
                 val columnGap = 6f
                 val columnWidth = (right - left - 2 * columnGap) / 3f
@@ -288,7 +305,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                                 canvas.drawRoundRect(rect, 5f, 5f, background)
                                 canvas.drawRoundRect(rect, 5f, 5f, border)
                                 lines.forEachIndexed { lineIndex, line ->
-                                    canvas.drawText(directed(line), end - badgeXPadding,
+                                    canvas.drawText(clinicalRtl(line), end - badgeXPadding,
                                         y + (height - lines.size * badgeLineHeight) / 2f + lineIndex * badgeLineHeight - textPaint.fontMetrics.top, textPaint)
                                 }
                             }
@@ -302,16 +319,25 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                 var badgeRow = mutableListOf<BadgeCell>()
                 var usedWidth = 0f
                 visibleBadges.forEach { badge ->
-                    val high = badge.priority == com.hos.rushdpatients.data.model.PatientBadgePriority.HIGH
-                    val label = badge.text + if (high) " • عالية" else ""
-                    val cellWidth = minOf(maximumBadgeWidth, label.lineSequence().maxOf { badgePaint.measureText(directed(it)) } + 2 * badgeXPadding)
+                    val priority = badge.priority
+                    val (foreground, background, border) = when (priority) {
+                        PatientBadgePriority.HIGH -> with(LightClinicalColors) {
+                            Triple(onUrgentContainer.toArgb(), urgentContainer.toArgb(), urgent.toArgb())
+                        }
+                        PatientBadgePriority.MEDIUM -> with(LightClinicalColors) {
+                            Triple(onWarningContainer.toArgb(), warningContainer.toArgb(), warning.toArgb())
+                        }
+                        PatientBadgePriority.LOW, null -> Triple(palette.text, palette.summary, palette.border)
+                    }
+                    val severity = priority?.takeUnless { it == PatientBadgePriority.LOW }?.arabicLabel
+                    val label = if (severity != null) "${badge.text} • $severity" else badge.text
+                    val cellWidth = minOf(maximumBadgeWidth,
+                        label.lineSequence().maxOf { badgePaint.measureText(clinicalRtl(it)) } + 2 * badgeXPadding)
                     if (badgeRow.isNotEmpty() && usedWidth + badgeGap + cellWidth > right - left + 0.01f) {
                         drawBadgeRow(badgeRow); badgeRow = mutableListOf(); usedWidth = 0f
                     }
                     badgeRow += BadgeCell(cellWidth, PdfTextWrapper.wrap(label, badgePaint, cellWidth - 2 * badgeXPadding),
-                        if (high) urgentHeading.color else palette.text,
-                        if (high) 0xFFFDE8E8.toInt() else palette.summary,
-                        if (high) urgentHeading.color else palette.border)
+                        foreground, background, border)
                     usedWidth += (if (badgeRow.size > 1) badgeGap else 0f) + cellWidth
                 }
                 if (badgeRow.isNotEmpty()) drawBadgeRow(badgeRow)
@@ -323,15 +349,20 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                 ) + patient.effectiveLabGroups.map { group ->
                     val label = com.hos.rushdpatients.data.model.PatientLabGroups.heading(group)
                     Section(listOf("التحاليل", label).filter(String::isNotBlank).joinToString(" • "),
-                        group.results, keepTogether = true, alwaysShow = label.isNotBlank())
+                        group.results, keepTogether = true, alwaysShow = label.isNotBlank(), labResults = true)
                 }
                 val orderedSections = sections + taskSection
                 val visibleSections = orderedSections.filter { it.alwaysShow || it.text.isNotBlank() }
                 suspend fun drawPanelColumns(panels: List<Section>) {
                     val cellWidth = (right - left - sectionColumnGap) / 2f
                     val panelBody = Paint(body).apply { color = Color.BLACK }
+                    val leftAlignedBody = Paint(panelBody).apply { textAlign = Paint.Align.LEFT }
                     val panelLineHeight = PdfTextWrapper.lineHeight(panelBody)
                     val panelGap = 3f
+                    val labelXPadding = 3f
+                    val labelYPadding = 1.5f
+                    val labelLineHeight = PdfTextWrapper.lineHeight(panelHeading)
+                    val freshTop = topMargin + padding + titleHeight(continuationTitle) + gap
                     val columnY = floatArrayOf(y, y)
                     var column = 0
                     val panelRule = Paint(outline).apply { color = 0xFF7E8B9C.toInt(); strokeWidth = .5f }
@@ -341,11 +372,10 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                         var first = true
                         while (first || offset < lines.size) {
                             coroutineContext.ensureActive()
-                            val labels = PdfTextWrapper.wrap(section.title + if (offset > 0) " (تابع)" else "", heading, cellWidth)
-                            val labelHeight = labels.size * PdfTextWrapper.lineHeight(heading)
+                            val label = section.title + if (offset > 0) " (تابع)" else ""
+                            val labels = PdfTextWrapper.wrap(label, panelHeading, cellWidth - 2 * labelXPadding)
+                            val labelHeight = labels.size * labelLineHeight + 2 * labelYPadding
                             val minimum = panelGap + labelHeight + if (offset < lines.size) panelLineHeight else 0f
-                            val freshTop = topMargin + padding +
-                                PdfTextWrapper.wrap(patient.displayName, name, right - left).size * PdfTextWrapper.lineHeight(name) + 2 * titlePadding + gap
                             val fullHeight = panelGap + labelHeight + (lines.size - offset) * panelLineHeight + panelGap
                             val required = if (first && section.keepTogether && fullHeight <= bottom - freshTop) fullHeight else minimum
                             // Read down the right column, then the left; never backfill earlier columns.
@@ -362,18 +392,27 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                                 "عنوان القسم أطول من مساحة البطاقة"
                             }
                             val end = right - column * (cellWidth + sectionColumnGap)
-                            canvas.drawLine(end - cellWidth + 2f, columnY[column], end - 2f, columnY[column], panelRule)
+                            val start = end - cellWidth
+                            canvas.drawLine(start + 2f, columnY[column], end - 2f, columnY[column], panelRule)
                             fill.color = palette.teamSubheader
-                            canvas.drawRect(end - cellWidth, top, end, top + labelHeight, fill)
-                            labels.forEachIndexed { index, label ->
-                                canvas.drawText(directed(label), end, top + index * PdfTextWrapper.lineHeight(heading) - heading.fontMetrics.top, heading)
+                            canvas.drawRoundRect(start, top, end, top + labelHeight, 2.5f, 2.5f, fill)
+                            labels.forEachIndexed { index, line ->
+                                canvas.drawText(clinicalRtl(line), end - labelXPadding,
+                                    top + labelYPadding + index * labelLineHeight - panelHeading.fontMetrics.top, panelHeading)
                             }
                             val capacity = ((bottom - top - labelHeight) / panelLineHeight).toInt().coerceAtLeast(0)
                             val take = minOf(capacity, lines.size - offset)
                             check(offset == lines.size || take > 0) { "لا توجد مساحة لعرض المحتوى" }
                             repeat(take) { index ->
-                                canvas.drawText(directed(lines[offset + index]), end,
-                                    top + labelHeight + index * panelLineHeight - panelBody.fontMetrics.top, panelBody)
+                                val line = lines[offset + index]
+                                val leftAlign = section.labResults &&
+                                    !TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(line, 0, line.length)
+                                canvas.drawText(
+                                    if (leftAlign) "\u200E$line" else clinicalRtl(line),
+                                    if (leftAlign) start else end,
+                                    top + labelHeight + index * panelLineHeight - panelBody.fontMetrics.top,
+                                    if (leftAlign) leftAlignedBody else panelBody
+                                )
                             }
                             offset += take
                             columnY[column] = top + labelHeight + take * panelLineHeight + panelGap
@@ -504,4 +543,11 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
     }
 
     private fun directed(text: String): String = bidi.unicodeWrap(text, TextDirectionHeuristics.FIRSTSTRONG_LTR)
+
+    // Canvas needs an explicit paragraph mark for text without a strong RTL character.
+    private fun clinicalRtl(text: String): String =
+        "\u200F" + clinicalBidi.unicodeWrap(text, TextDirectionHeuristics.FIRSTSTRONG_RTL)
+
+    // The logical closing parenthesis mirrors to an opening parenthesis in RTL.
+    private fun patientNumber(patient: Patient): String = "${patient.sortOrder})"
 }

@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.RushdPatients" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.RushdPatients" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:layoutDirection">rtl</item>
         <item name="android:windowBackground">@color/startup_background</item>
+        <item name="android:colorAccent">#0D5663</item>
     </style>
 </resources>

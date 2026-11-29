@@ -65,7 +65,7 @@ internal fun appColorScheme(preset: AppThemePreset, dark: Boolean, amoled: Boole
             outline = if (amoled) Color(0xFF9AAAB2) else Color(0xFFA1AFB6),
             outlineVariant = if (amoled) Color(0xFF4D626C) else Color(0xFF61747F),
             inverseSurface = Color(0xFFE8EDF4), inverseOnSurface = Color(0xFF253238),
-            inversePrimary = a.primary, surfaceTint = if (amoled) Color.Black else a.darkPrimary,
+            inversePrimary = a.primary, surfaceTint = a.darkPrimary,
             error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
             errorContainer = Color(0xFF93000A), onErrorContainer = Color(0xFFFFDAD6),
             scrim = Color.Black

@@ -18,6 +18,9 @@ Unselected; choose IDs/subsets. [Completed](../status/changelog.md) · [Behavior
 | O21 | Optional compact desktop mouse controls. |
 | O22 | Dock desktop details/dashboard beside patients on wide windows. |
 | O23 | Automated screenshot matrix; production previews are expanded. |
+| O24 | Optional keyboard Next and Done for doctor editing, project creation, and patient badge entry. Keep Save, Join, and Add badge explicit. |
+
+The broader mixed-direction cleanup for displayed file sizes, dates, signed IDs, and team-reassignment names is deferred until a display problem is reproduced.
 
 Flask scope confirmed by owner3November2026: no biometric unlock or legacy Excel/VBA import/export; Android can handle the one-time legacy import. Reports are PDF-only, retaining CSV data synchronization. Mixed text/PDF delivery is excluded.
 
