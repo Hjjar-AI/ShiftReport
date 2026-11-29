@@ -23,7 +23,9 @@ The optional source-only pre-push hook is active in the implementation checkout 
 git config --local core.hooksPath .githooks
 ```
 
-The hook consumes push references, skips deletion-only pushes, and checks the **working tree**, not the exact commits being pushed. It performs no builds, tests or network operations. A clean working tree check cannot establish secret-free Git history. Keep source checks and reviewed diffs alongside the optional history scanner.
+The hook skips deletion-only pushes, checks paths added or changed in outgoing commits for private files, then runs the working-tree checker. It reads filenames across clients without opening their contents and preserves the two named synthetic Android fixtures. For new refs, a read-only lookup of destination refs establishes which commits are already reachable there. Keep the filename guard alongside reviewed diffs and the optional contents-based history scanner.
+
+Repository ruleset definitions protect the default branch against force pushes and deletion and protect `android-v…-code-…` release tags against updates and deletion. Direct pushes and tag creation remain allowed. The tag pattern leaves `debug-*` eligible for the existing preview cleanup. [Default branch](../../../.github/repository-settings/default-branch.json) · [Production tags](../../../.github/repository-settings/production-tags.json)
 
 ## Manual workflows
 
@@ -52,6 +54,8 @@ Jobs are restricted to public repositories and standard Ubuntu runners. Reposito
 
 Every Gradle operation preserves the existing source version with `-Pshiftreport.autoVersion=false`, explicit hosted build/cache/export directories, one worker and resource/process preflight. The shared workstation is not reconfigured. Toolchain pins remain Gradle 8.7, the existing Android/Kotlin plugins, SDK/build tools 34 and Java target 17; hosted execution selects JDK 21.
 
+Hosted setup checks SDK package metadata and the required platform/build-tool files before asking `sdkmanager` to install missing packages. Workflows 07 and 08 accept `cache_image=true` to cache only the selected API's `default;x86_64` SDK system-image directory. The cache key is exact for the runner OS, architecture and API. It writes only on the default branch and each run still starts with a fresh AVD. The standard Gradle cache remains in use.
+
 The hosted-only init script disables release signing until the isolated signing job and excludes the live-bootstrap JVM class without editing app/test sources. Wrapper and application version files are preserved. Builds fail if the recorded version bytes change. Fresh reports come from the redirected module output, not stale checkout-local `app/build` folders.
 
 Artifact names include source commit, run and attempt; retention is one day. Export needed APKs, mappings and evidence before expiry or cleanup. Actions pins and scanner checksums are adopted source pins, not evidence that their downloads executed successfully in this repository.
@@ -62,7 +66,7 @@ Workflow 07 uses only owned ephemeral AVDs at `emulator-5554`. It verifies hoste
 
 Capture checks the clinical launcher for Join/Create with Join selected, then independently launches the standalone demo and captures the ward at normal and large text sizes. Each capture retains its own PNGs, short video and provenance. Release capture checks clinical setup and observes process survival for 30 seconds.
 
-Instrumentation uses seven reviewed classes enumerated in `.github/instrumentation-selection.json`: project cipher, protected provisioning, password hashing, the two demo classes, Android PBKDF2 compatibility and report-selection components. The inventory contains 59 explicitly selected methods per API (118 invocations across API23/35, 59 unique methods). Missing, unexpected, skipped or failed cases fail the phase. Neither instrumentation nor this selection covers physical biometrics, interactive document providers, live Telegram, database/migration suites or all application behavior. The owner-authorized focused test expansion adds new cases and repairs stale fixtures; these source selections are not executed results. Network radios are requested off and read back; this is not packet-level isolation proof. No competing UiAutomator observation runs during instrumentation.
+Instrumentation uses seven reviewed classes enumerated in `.github/instrumentation-selection.json`: project cipher, protected provisioning, password hashing, the two demo classes, Android PBKDF2 compatibility and report-selection components. The inventory contains 59 explicitly selected methods per API (118 case invocations across API 23/35, 59 unique methods). API 23 uses sequential batches of up to four methods with direct ADB shell commands. API 35 uses one invocation. Timeout evidence retains recognized case records from partial stdout and stderr with arbitrary output withheld. Missing, unexpected, skipped or failed cases fail the phase. The selection excludes physical biometrics, interactive document providers, live Telegram and database/migration suites. Network radios are requested off and read back. No competing UiAutomator observation runs during instrumentation.
 
 ## Signing configuration
 
@@ -84,7 +88,7 @@ Set repository variable `SHIFTREPORT_DEBUG_SIGNING_READY=true` or `SHIFTREPORT_R
 
 Delivery builds without private signing inputs. A separate environment-backed signing job downloads only its current run/attempt/source-named artifact, verifies checksums and packaged identity/version, signs using a private temporary keystore, verifies the expected certificate, then removes that temporary key. Signing jobs run neither Gradle nor Gradle caches. Signed bundles contain the APK, public certificate/version/source/run receipt, checksums and release mapping where applicable.
 
-Workflow 10 retains the signed clinical and demo artifacts for download. Match their certificate to the previously distributed clinical APK before sharing. Workflow 11 offers `artifact` (default), `draft`, `prerelease`, and `release`. Only its publication job receives repository write permission. Existing Releases/tags are preserved. Production tags bind source version/code. Inspect any uncertain publication outcome before retrying.
+Workflow 10 retains the signed clinical and demo artifacts for download. Match their certificate to the previously distributed clinical APK before sharing. Workflow 11 offers `artifact` (default), `draft`, `prerelease`, and `release`. Only its publication job receives repository write permission. After creation, it verifies the exact GitHub tag and asset digests against the approved source and signed files. A draft without a tag uses its saved commit target. Inspect any uncertain result before retrying.
 
 ## Cleanup boundaries
 

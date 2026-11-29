@@ -10,7 +10,7 @@ data class ShiftCsvSnapshot(
 
 /** Current publications contain exactly one ward in the bundle envelope. */
 object CsvBundleCodec {
-    private const val HEADER = "# rushdShiftBundle=1"
+    internal const val HEADER = "# rushdShiftBundle=1"
     private const val BOUNDARY = "#==RUSHD_SHIFT_BOUNDARY_7F3A9C=="
 
     fun encode(shifts: List<ShiftCsvSnapshot>): String {

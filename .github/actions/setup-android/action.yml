@@ -18,6 +18,4 @@ runs:
         cache-read-only: ${{ github.ref_name != github.event.repository.default_branch }}
     - name: Ensure pinned Android SDK packages
       shell: bash
-      run: |
-        set -euo pipefail
-        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0"
+      run: bash .github/scripts/ensure-android-sdk.sh platform-and-build-tools

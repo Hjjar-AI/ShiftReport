@@ -4,6 +4,7 @@
 
 | Date | Changes |
 |---|---|
+| 29 Nov 2026 | Bounded Android encrypted backup reads and exports at the existing desktop/web limit. Added short API 23 instrumentation batches and redacted partial timeout evidence, an outgoing Git path guard, production Release tag/asset read-back, installed SDK reuse and opt-in SDK image caching in workflows 07/08. Application and workflow changes are source-checked. |
 | 23 Nov 2026 | Updated setup JVM test cases for the standalone demo split. The existing device tests already exercise isolated demo screens and adapters. Source checks only. |
 | 23 Nov 2026 | Split Android into the existing clinical package and standalone offline demo with shared debug signing. Set the paired version to 1.0.6/code7 and added separate signed GitHub artifacts and emulator captures. Production-source checks only. |
 | 17 Nov 2026 | Removed all seven reported unused Kotlin warning sites left by custom-narration retirement: unused string/color/count locals and obsolete pane-title arguments through adaptive/fullscreen wrappers. Visible form/team/task/Guide titles, patient counts/colors and pane geometry retained. Source/call-site/resource/whitespace checks only; no build/test rerun or warning suppression. Prior hosted pass applies to its recorded source. |

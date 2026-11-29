@@ -6,9 +6,9 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -20,6 +20,82 @@ def load_capture():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def record_instrumentation(stdout, stderr, expected, transcript):
+    current = {}
+    outcomes = {}
+    valid = True
+    finished = False
+    for label, output in (('stdout', stdout), ('stderr', stderr)):
+        transcript.write(f'{label}: {len(output)} bytes\n')
+        for line in output.decode('utf-8', errors='replace').splitlines():
+            if line.startswith('INSTRUMENTATION_STATUS: '):
+                key, sep, value = line.removeprefix('INSTRUMENTATION_STATUS: ').partition('=')
+                if sep and key in ('class', 'test'):
+                    current[key] = value
+            elif match := re.fullmatch(r'INSTRUMENTATION_STATUS_CODE: (-?\d{1,4})', line):
+                code = int(match[1])
+                case = (current.get('class'), current.get('test'))
+                if case in expected:
+                    transcript.write(f'{case[0]}#{case[1]} status={code}\n')
+                if code in (0, -1, -2, -3, -4) and all(case):
+                    if case in outcomes or case not in expected:
+                        valid = False
+                    else:
+                        outcomes[case] = code
+                current = {}
+            elif line == 'INSTRUMENTATION_CODE: -1':
+                transcript.write(line + '\n')
+                finished = True
+            elif line.startswith('INSTRUMENTATION_FAILED'):
+                transcript.write('INSTRUMENTATION_FAILED (details withheld)\n')
+                valid = False
+        current = {}
+    return outcomes, valid and finished
+
+
+def run_instrumentation(capture, selection, target, report):
+    legacy = report['api'] == '23'
+    cases = [(cls, method) for cls, methods in selection.items() for method in methods]
+    # API 23 adbd has a shorter shell-service command limit. Avoid passing the
+    # full selector via stdin, which timed out without a completion receipt.
+    batches = [cases[index:index + 4] for index in range(0, len(cases), 4)] if legacy else [cases]
+    report['batches'] = []
+    outcomes = {}
+    deadline = time.monotonic() + 1800
+    with (OUTPUT / 'instrumentation.txt').open('w', encoding='utf-8') as transcript:
+        for number, batch in enumerate(batches, 1):
+            command = ['am', 'instrument', '-w', '-r', '-e', 'class',
+                       ','.join(f'{cls}#{method}' for cls, method in batch), target]
+            if legacy and len(' '.join(command).encode('ascii')) > 768:
+                raise capture.EvidenceError('API 23 instrumentation selector exceeds the reviewed command budget')
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise capture.EvidenceError('Instrumentation time budget exhausted before the next batch')
+            transcript.write(f'Batch {number}/{len(batches)}, selected={len(batch)}\n')
+            transcript.flush()
+            timed_out = False
+            try:
+                result = capture.adb('shell', *command, check=False,
+                                     timeout=min(240, remaining) if legacy else remaining)
+                stdout, stderr, exit_code = result.stdout, result.stderr, result.returncode
+            except subprocess.TimeoutExpired as error:
+                stdout, stderr, exit_code = error.stdout or b'', error.stderr or b'', None
+                timed_out = True
+            found, finished = record_instrumentation(stdout, stderr, set(batch), transcript)
+            outcomes.update(found)
+            report['results'] = [dict(className=cls, method=method, status=code)
+                                 for (cls, method), code in sorted(outcomes.items())]
+            complete = not timed_out and exit_code == 0 and finished and found.keys() == set(batch)
+            report['batches'].append(dict(number=number, selected=len(batch), observed=len(found),
+                                          timedOut=timed_out, completed=complete, exitCode=exit_code))
+            if timed_out:
+                raise capture.EvidenceError(f'Instrumentation batch {number} timed out; partial results retained')
+            if not complete:
+                raise capture.EvidenceError(f'Instrumentation batch {number} failed or returned incomplete results')
+    if any(code != 0 for code in outcomes.values()):
+        raise capture.EvidenceError('Instrumentation reported failed or skipped cases')
 
 
 def instrument(capture):
@@ -107,38 +183,7 @@ def instrument(capture):
             if capture.adb('shell', 'settings', 'get', 'global', key).stdout.strip() != b'0':
                 raise capture.EvidenceError('Network radios not confirmed off')
         # No UiAutomator process competes with this instrumentation invocation.
-        command = ['am', 'instrument', '-w', '-r', '-e', 'class',
-                   ','.join(f'{cls}#{method}' for cls, methods in selection.items() for method in methods),
-                   test_package + '/' + runner.get(ns + 'name')]
-        if os.environ['CI_EXPECTED_API'] == '23':
-            # Legacy adbd rejects the full explicit selection as a shell service
-            # command. Send it to sh through stdin, retaining one invocation and
-            # the same exact selection/result checks as newer devices.
-            result = capture.adb('shell', 'sh', input=(shlex.join(command) + '\n').encode(),
-                                 check=False, timeout=1800)
-        else:
-            result = capture.adb('shell', *command, check=False, timeout=1800)
-        raw = (result.stdout + result.stderr).decode('utf-8', errors='replace')
-        (OUTPUT / 'instrumentation.txt').write_text(raw)
-        current = {}
-        outcomes = {}
-        for line in raw.splitlines():
-            if line.startswith('INSTRUMENTATION_STATUS: '):
-                key, sep, value = line.removeprefix('INSTRUMENTATION_STATUS: ').partition('=')
-                if sep:
-                    current[key] = value
-            elif line.startswith('INSTRUMENTATION_STATUS_CODE: '):
-                code = int(line.split(': ', 1)[1])
-                if code in (0, -1, -2, -3, -4) and 'class' in current and 'test' in current:
-                    case = (current['class'], current['test'])
-                    if case in outcomes:
-                        raise capture.EvidenceError('Duplicate instrumentation result')
-                    outcomes[case] = code
-                current = {}
-        report['results'] = [dict(className=c, method=m, status=code) for (c, m), code in sorted(outcomes.items())]
-        if (result.returncode or set(outcomes) != expected or any(code != 0 for code in outcomes.values())
-                or 'INSTRUMENTATION_CODE: -1' not in raw or 'INSTRUMENTATION_FAILED' in raw):
-            raise capture.EvidenceError('Instrumentation failed/skipped/incomplete; no pass claimed')
+        run_instrumentation(capture, selection, test_package + '/' + runner.get(ns + 'name'), report)
     except Exception as error:
         report['failure'] = capture.failure_reason(error)
         # Screenshot/logcat do not use UiAutomator while instrumentation may still be active.

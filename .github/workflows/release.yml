@@ -6,6 +6,10 @@ name: 08 - Verify - Release output and startup
         description: 'Options: false = skip; true = authorize release build/inspection and fresh API 35 clinical setup capture with a throwaway signer. Default: false. Stored version preserved; no production signing or publication.'
         type: boolean
         default: false
+      cache_image:
+        description: 'Options: false = use normal SDK provisioning; true = reuse the API 35 SDK system image cache. Default: false.'
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -54,7 +58,7 @@ jobs:
         distribution: temurin
         java-version: '21'
     - name: Ensure signing/inspection tools
-      run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;34.0.0"'
+      run: bash .github/scripts/ensure-android-sdk.sh build-tools
     - name: Download this run and attempt inspection artifact
       env:
         GH_TOKEN: ${{ github.token }}
@@ -67,6 +71,11 @@ jobs:
         echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
         sudo udevadm control --reload-rules
         sudo udevadm trigger --name-match=kvm
+    - name: Cache the SDK system image
+      if: ${{ inputs.cache_image }}
+      uses: ./.github/actions/cache-system-image
+      with:
+        api-level: '35'
     - name: Capture inspected minified release startup on the owned AVD
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:

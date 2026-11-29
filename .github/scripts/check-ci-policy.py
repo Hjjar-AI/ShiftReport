@@ -62,6 +62,13 @@ def main():
                 need(inputs.get('cache-provider') == 'basic', f'{context}: basic cache required')
                 need(inputs.get('cache-read-only') == '${{ github.ref_name != github.event.repository.default_branch }}',
                      f'{context}: cache writes restricted to default branch')
+            if name == 'actions/cache':
+                need(context == './.github/actions/cache-system-image'
+                     and step.get('if') == "${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}"
+                     and set(inputs) == {'path', 'key'}
+                     and inputs.get('path') == '${{ steps.image.outputs.path }}'
+                     and inputs.get('key') == 'shiftreport-system-image-v1-${{ runner.os }}-${{ runner.arch }}-api${{ inputs.api-level }}-default-x86_64',
+                     f'{context}: exact SDK image cache restricted to the default branch')
 
     paths = sorted((ROOT / '.github/workflows').glob('*.yml'))
     numbers = [load_yaml(path)['name'].split(' ', 1)[0] for path in paths]
@@ -159,6 +166,15 @@ def main():
                      and runners[0].get('env', {}).get('CI_CAPTURE_KIND') == 'release'
                      and runners[0].get('with', {}).get('emulator-port') == 5554,
                      f'{name}: inspected-release dependency and owned release AVD required')
+            if name == 'emulator.yml' or (name == 'release.yml' and job_id == 'startup'):
+                cache_input = data['on']['workflow_dispatch']['inputs'].get('cache_image', {})
+                cache_steps = [step for step in job['steps']
+                               if step.get('uses') == './.github/actions/cache-system-image']
+                api_level = '${{ matrix.api }}' if name == 'emulator.yml' else '35'
+                need(cache_input.get('type') == 'boolean' and cache_input.get('default') is False
+                     and len(cache_steps) == 1 and cache_steps[0].get('if') == '${{ inputs.cache_image }}'
+                     and cache_steps[0].get('with') == {'api-level': api_level},
+                     f'{name}: exact per-API SDK image cache must be opt-in')
             if any(step.get('uses') == './.github/actions/setup-android' for step in job['steps']):
                 need(data['concurrency']['group'] == 'shiftreport-hosted-android',
                      f'{name}: serialize hosted Android work across workflows')

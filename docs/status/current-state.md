@@ -53,6 +53,8 @@ New coverage includes protected-rejoin provenance/password wiping; recovery hand
 
 ## Git and hosted Android tooling
 
+29 November 2026: GitHub API read-back confirmed active rulesets [28350532 for the default branch](https://github.com/Hjjar-AI/ShiftReport/rules/28350532) and [28350534 for production tags](https://github.com/Hjjar-AI/ShiftReport/rules/28350534), with no bypass actors. The default branch is `main`. The pre-push path guard, Release read-back, SDK reuse, optional image cache and API 23 instrumentation transport changes have source checks. Remaining hosted verification is in the [handoff](testing-handoff.md).
+
 15 November 2026: adopted root-level repository tools and 16 manual workflow definitions for the nested Android project, based on Mukhtabir/Aqaqeer. Added source-only integrity/pre-push checks, formatting/review/security guidance, weekly Actions-only update proposals, shared hosted setup, explicit compile/offline-test/lint/scanner/build selections, demo/crypto emulator selections, isolated signing/publication and preview-first cleanup. Local hook is activated. Existing configured debug alias/store/private-key credentials verified using Android defaults without exporting/modifying the key or uploading secrets. Source versions, wrapper, application/test files and shared workstation configuration are unchanged. [Operations and configuration](../guides/android/git-and-github.md) owns usage; [handoff](testing-handoff.md) owns remaining execution. Source/YAML/policy/shell/whitespace checks are distinct from unexecuted hosted builds/tests/scanners/signing/device behavior.
 
 ## Data and synchronization
@@ -68,6 +70,8 @@ One continuous ward; explicit IDs and stored dates survive. Android09:30 local t
 4 November patient CSV visibility fix: confirmed import now selects the imported ward in the same transaction and marks it pending regardless of its stored date, including unchanged reimports. Preview/success text explains that the list becomes visible on Home without automatic publication; retired previous-shift/read-only wording is removed. Existing row ownership checks and stored dates remain. Read-only phone diagnostics found two completed34-patient imports (all unchanged) of the23October CSV, explaining the absence of a parser error; the earlier implementation never selected that ward. Owner-reported debug compile/package passed; install/runtime confirmation remains in the handoff.
 
 ## Security and recovery
+
+Android encrypted backup export fits the desktop/web 8 MiB bundle limit. Restore uses their encrypted-file limit of 8 MiB plus 64 bytes, stops reading on the first excess byte, and authenticates and validates in-limit input before opening the record-replacement transaction. The `.rpb` encoding is unchanged. This limit is a source change awaiting Android execution.
 
 Android screenshots are allowed: MainActivity no longer sets FLAG_SECURE. The existing lock/privacy-screen behavior remains. Source check only; screenshot capture on a device has not been verified after this change.
 
