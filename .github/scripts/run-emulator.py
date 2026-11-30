@@ -113,7 +113,6 @@ def run_instrumentation(capture, selection, target, report):
 
 
 def instrument(capture):
-    capture.owned_device()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     selection = json.loads((ROOT / '.github/instrumentation-selection.json').read_text())
     allowed = {
@@ -138,9 +137,13 @@ def instrument(capture):
     installed = {}
     report = dict(source=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
                   attempt=os.environ['GITHUB_RUN_ATTEMPT'], api=os.environ['CI_EXPECTED_API'],
-                  expected=len(expected), results=[], cleanupErrors=[])
+                  expected=len(expected), results=[], cleanupErrors=[], phase='owned AVD verification')
+    ownership_verified = False
     started = None
     try:
+        capture.owned_device()
+        ownership_verified = True
+        report['phase'] = 'verify APK inputs and instrumentation manifest'
         application = [capture.verified_build_apk('debug')]
         tests = [capture.verified_build_apk('instrumentation')]
         manifest = subprocess.run([str(analyzer), 'manifest', 'print', str(tests[0])],
@@ -180,12 +183,16 @@ def instrument(capture):
             if probe.returncode not in (0, 1) or probe.stdout.strip() or probe.stderr.strip():
                 raise capture.EvidenceError('Existing package or ambiguous probe; refusing replacement')
             started = package
+            report['phase'] = 'install verified APK: ' + package
             capture.adb('install', '-t', str(apk), timeout=90)
+            report['phase'] = 'inspect installed package identity: ' + package
             installed[package] = capture.identity(package)
+            report['phase'] = 'read installed APK path: ' + package
             path = capture.adb('shell', 'pm', 'path', package).stdout.decode().strip()
             if not path.startswith('package:/data/app/') or '\n' in path:
                 raise capture.EvidenceError('Unexpected installed APK path')
             copy = Path(os.environ['RUNNER_TEMP']) / (package + '.installed.apk')
+            report['phase'] = 'verify installed APK bytes: ' + package
             capture.adb('pull', path.removeprefix('package:'), str(copy))
             if hashlib.sha256(copy.read_bytes()).digest() != hashlib.sha256(apk.read_bytes()).digest():
                 raise capture.EvidenceError('Installed APK bytes differ')
@@ -200,11 +207,12 @@ def instrument(capture):
     except Exception as error:
         report['failure'] = capture.failure_reason(error)
         # Screenshot/logcat do not use UiAutomator while instrumentation may still be active.
-        try:
-            (OUTPUT / 'failure.png').write_bytes(capture.adb('exec-out', 'screencap', '-p').stdout)
-            (OUTPUT / 'failure-logcat.txt').write_bytes(capture.adb('logcat', '-d', '-t', '1000', check=False).stdout)
-        except Exception:
-            report['cleanupErrors'].append('Failure capture unavailable')
+        if ownership_verified:
+            try:
+                (OUTPUT / 'failure.png').write_bytes(capture.adb('exec-out', 'screencap', '-p').stdout)
+                (OUTPUT / 'failure-logcat.txt').write_bytes(capture.adb('logcat', '-d', '-t', '1000', check=False).stdout)
+            except Exception:
+                report['cleanupErrors'].append('Failure capture unavailable')
         raise
     finally:
         if started:

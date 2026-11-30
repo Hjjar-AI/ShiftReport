@@ -157,7 +157,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     // Core / Compose: matched lint checks support the K2 analysis used by AGP 8.13.
-    val composeBomVersion = "2024.06.00"
+    val composeBomVersion = "2025.02.00"
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.7.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.7.0")

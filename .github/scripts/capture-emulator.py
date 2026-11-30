@@ -18,8 +18,33 @@ PACKAGE = 'com.hos.rushdpatients'
 
 
 def adb(*arguments, check=True, timeout=30, input=None):
-    return subprocess.run(['adb', '-s', SERIAL, *arguments], capture_output=True,
-                          timeout=timeout, check=check, input=input)
+    # Classify only reviewed verbs/errors; paths and arbitrary device output may
+    # contain private values and must never enter a public failure summary.
+    operation = arguments[0] if arguments and arguments[0] in (
+        'shell', 'exec-out', 'emu', 'install', 'pull', 'uninstall', 'logcat', 'get-state') else 'other'
+    if operation == 'shell' and len(arguments) > 1 and arguments[1] in (
+            'getprop', 'pm', 'am', 'dumpsys', 'settings', 'svc', 'input', 'uiautomator'):
+        operation += '/' + arguments[1]
+    try:
+        result = subprocess.run(['adb', '-s', SERIAL, *arguments], capture_output=True,
+                                timeout=timeout, check=False, input=input)
+    except subprocess.TimeoutExpired as error:
+        if not check:
+            raise  # Instrumentation retains partial terminal results on timeout.
+        raise EvidenceError('ADB ' + operation + ' timed out') from error
+    if check and result.returncode:
+        diagnostic = result.stderr.lower()
+        reason = next((name for token, name in (
+            (b'device offline', 'device offline'),
+            (b'device not found', 'device not found'),
+            (b'no devices/emulators found', 'device not found'),
+            (b'closed', 'transport closed'),
+            (b'protocol fault', 'transport protocol error'),
+            (b'permission denied', 'permission denied'),
+            (b'no such file or directory', 'file missing'),
+        ) if token in diagnostic), 'details withheld')
+        raise EvidenceError(f'ADB {operation} failed (exit {result.returncode}; {reason})')
+    return result
 
 
 class EvidenceError(RuntimeError):
@@ -52,6 +77,35 @@ def sole_running_owner(details):
     return '0'
 
 
+def settled_transport(observations):
+    # Read-only readiness probes before ownership checks/mutations. Never retry
+    # installation, instrumentation, or a failed case; never restart the server.
+    deadline = time.monotonic() + 20
+    observations['transport'] = []
+    settled = 0
+    while time.monotonic() < deadline:
+        sample = {}
+        observations['transport'].append(sample)
+        for field, command, expected in (
+                ('state', ('get-state',), b'device'),
+                ('boot', ('shell', 'getprop', 'sys.boot_completed'), b'1')):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise EvidenceError('Owned emulator transport/boot did not settle within 20 seconds')
+            try:
+                result = adb(*command, check=False, timeout=min(5, remaining))
+                sample[field + 'ExitCode'] = result.returncode
+                sample[field + 'Ready'] = result.returncode == 0 and result.stdout.strip() == expected
+            except subprocess.TimeoutExpired:
+                sample.update({field + 'ExitCode': None, field + 'Ready': False})
+        ready = sample['stateReady'] and sample['bootReady']
+        settled = settled + 1 if ready else 0
+        if settled == 2:
+            return
+        time.sleep(min(0.5, max(0, deadline - time.monotonic())))
+    raise EvidenceError('Owned emulator transport/boot did not settle within 20 seconds')
+
+
 def owned_device(output=OUTPUT):
     if (os.environ.get('GITHUB_ACTIONS') != 'true'
             or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted'):
@@ -60,6 +114,7 @@ def owned_device(output=OUTPUT):
     observations = dict(serial=SERIAL, expectedApi=os.environ['CI_EXPECTED_API'],
                         expectedAvd=os.environ['CI_AVD_NAME'])
     try:
+        settled_transport(observations)
         observations['qemu'] = adb('shell', 'getprop', 'ro.kernel.qemu').stdout.decode().strip()
         observations['api'] = adb('shell', 'getprop', 'ro.build.version.sdk').stdout.decode().strip()
         avd = adb('emu', 'avd', 'name').stdout.decode().splitlines()
@@ -228,10 +283,11 @@ def font_observation(report):
     if report['api'] == '23':
         # Android 6 prints its effective global Configuration in this dump.
         # Retain only the font number, never the activity/process dump itself.
-        result = adb('shell', 'dumpsys', 'activity', 'activities', check=False, timeout=5)
+        result = adb('shell', 'dumpsys', 'activity', 'processes', check=False, timeout=5)
         scales = set(re.findall(rb'^\s*mConfiguration: \{([0-9]+(?:\.[0-9]+)?)\s',
                                 result.stdout, re.M))
         observation.update(configurationExitCode=result.returncode,
+                           configurationValues=len(scales),
                            effectiveScale=float(next(iter(scales))) if len(scales) == 1 else None)
     return observation
 
@@ -353,10 +409,12 @@ def main(kind=None):
     package = PACKAGE + '.demo' if kind == 'demo' else PACKAGE
     activity = PACKAGE + ('.DemoActivity' if kind == 'demo' else '.MainActivity')
     output = OUTPUT / kind
-    owned_device(output)
+    output.mkdir(parents=True, exist_ok=True)
     report = dict(api=os.environ['CI_EXPECTED_API'], avd=os.environ['CI_AVD_NAME'], serial=SERIAL,
                   package=package, sourceCommit=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
-                  attempt=os.environ['GITHUB_RUN_ATTEMPT'], kind=kind, phase='prepare', captures=[], cleanupErrors=[])
+                  attempt=os.environ['GITHUB_RUN_ATTEMPT'], kind=kind,
+                  phase='owned AVD verification', captures=[], cleanupErrors=[])
+    ownership_verified = False
     installed = None
     installation_started = False
     recorder = None
@@ -364,6 +422,9 @@ def main(kind=None):
     signing_workspace = None
     remote = f'/sdcard/shiftreport-ci-{kind}-{os.environ["GITHUB_RUN_ID"]}-{os.environ["GITHUB_RUN_ATTEMPT"]}.mp4'
     try:
+        owned_device(output)
+        ownership_verified = True
+        report['phase'] = 'prepare verified APK'
         probe = adb('shell', 'pm', 'path', package, check=False)
         if probe.returncode not in (0, 1) or probe.stdout.strip() or probe.stderr.strip():
             raise EvidenceError('Existing package found; refusing replacement or data clearing')
@@ -404,14 +465,18 @@ def main(kind=None):
                 raise EvidenceError('Unexpected application package')
             if executable == 'aapt' and ('application-debuggable' in result) != (kind == 'debug'):
                 raise EvidenceError('Unexpected packaged build type')
+        report['phase'] = 'install verified APK'
         installation_started = True
         adb('install', '-t', str(apk), timeout=90)
+        report['phase'] = 'inspect installed package identity'
         installed = identity(package)
         report['installation'] = installed
+        report['phase'] = 'read installed APK path'
         installed_path = adb('shell', 'pm', 'path', package).stdout.decode().strip()
         if not installed_path.startswith('package:/data/app/') or '\n' in installed_path:
             raise EvidenceError('Unexpected installed APK path')
         copy = Path(os.environ['RUNNER_TEMP']) / 'shiftreport-installed.apk'
+        report['phase'] = 'verify installed APK bytes'
         adb('pull', installed_path.removeprefix('package:'), str(copy))
         if hashlib.sha256(copy.read_bytes()).hexdigest() != report['apkSha256']:
             raise EvidenceError('Installed APK differs from verified artifact')
@@ -490,12 +555,13 @@ def main(kind=None):
         report['phase'] = 'capture completed'
     except Exception as error:
         report['failure'] = failure_reason(error)
-        try:
-            screenshot(output, 'failure')
-            log = adb('logcat', '-d', '-t', '1500', check=False)
-            (output / 'failure-logcat.txt').write_bytes(log.stdout + log.stderr)
-        except Exception:
-            report['cleanupErrors'].append('Failure capture unavailable')
+        if ownership_verified:
+            try:
+                screenshot(output, 'failure')
+                log = adb('logcat', '-d', '-t', '1500', check=False)
+                (output / 'failure-logcat.txt').write_bytes(log.stdout + log.stderr)
+            except Exception:
+                report['cleanupErrors'].append('Failure capture unavailable')
         raise
     finally:
         if recorder is not None:
