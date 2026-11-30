@@ -1,6 +1,7 @@
 package com.hos.rushdpatients.ui.ward
 
 import com.hos.rushdpatients.ui.components.statusEdge
+import com.hos.rushdpatients.ui.theme.ContainerColors
 import com.hos.rushdpatients.ui.theme.UiOpacity
 import com.hos.rushdpatients.ui.theme.LocalIsAmoled
 import com.hos.rushdpatients.ui.theme.UiShape

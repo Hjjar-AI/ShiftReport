@@ -36,10 +36,13 @@ Active clients are `android/` and `web/`; `iphone/` contains an initial dummy-on
 
 ## Hosted Android Actions evidence
 
-Owner-run evidence is scoped to the recorded source. Repeated case IDs add no unique coverage. The four 30 November artifacts were reviewed from retained logs, XML, signing receipts and SARIF under ignored `local/verification/github-run-<id>/`.
+Owner-run evidence is scoped to the recorded source. Repeated case IDs add no unique coverage. Earlier 30 November results used retained logs, XML, signing receipts and SARIF under ignored `local/verification/github-run-<id>/`. The follow-up runs on `15e234d` have run metadata and Gradle logs under `local/verification/github-ci-15e234d/`.
 
 | Run / source | Confirmed result / limit |
 |---|---|
+| [00 /46337620812](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46337620812), [01 /46337633254](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46337633254), `15e234d` | Workflow syntax and repository integrity passed. |
+| [03 /46337663824](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46337663824), [04 /46337708621](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46337708621), [05 /46337883845](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46337883845), [07 /46337810783](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46337810783), `15e234d` | Android jobs stopped in production Kotlin compilation because `PatientCard.kt` lacked the `ContainerColors` import. The Actions and Python CodeQL jobs passed. Both two-worker compile jobs passed resource preflight, with a lowest available RAM sample of 12,939 MiB. The source now imports the existing theme type. The JVM suite, production lint, Java/Kotlin analysis and emulator phases await a resolving run. |
+| [07 /46337859436](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46337859436), `15e234d` | API 23 stopped at the same compile error. API 35 was still building at the last check. |
 | [03 /46312963482](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46312963482), `82a79a9` | `all`: debug and release compilation passed. The JVM task executed and reported 1,278 unique cases across 99 XML suites with zero failures, errors or skips. |
 | [10 /46313059390](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46313059390), `82a79a9` | Verified both downloaded APK signatures against the recorded `1.0.4-debug` certificate and their signing receipts. Clinical is `1.0.6-debug`/code7, package `com.hos.rushdpatients`. Demo is `1.0.6`/code7, package `com.hos.rushdpatients.demo`. Both manifests disable backup. This run produced the standard clinical and demo APKs. |
 | [04 /46314158493](https://github.com/Hjjar-AI/ShiftReport/actions/runs/46314158493), `82a79a9` | Production lint failed with two errors and 449 warnings, including 404 unused resources and 21 dependency notices. The source corrections for the Downloads API guard and rollback string formatting await a resolving lint run. |
