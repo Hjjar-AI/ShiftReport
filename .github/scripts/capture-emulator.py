@@ -253,10 +253,11 @@ def main(kind=None):
             raw, _ = wait_for(package, labels('ui_project_setup_screen_039'))
             visible = {node.get('text') for node in ET.fromstring(raw).iter('node')
                        if node.get('package') == package}
+            # These retired choices must stay absent; they have no production resources.
+            retired_demo_labels = {'تجربة التطبيق', 'بدء التجربة'}
             if (not visible.intersection(labels('ui_project_setup_choices_003'))
                     or not visible.intersection(labels('ui_project_setup_choices_005'))
-                    or visible.intersection(labels('ui_project_setup_choices_001') |
-                                            labels('ui_project_setup_screen_038'))):
+                    or visible.intersection(retired_demo_labels)):
                 raise EvidenceError('Expected only clinical Join/Create choices with Join selected')
             (output / 'setup.xml').write_bytes(raw)
             screenshot(output, 'setup')

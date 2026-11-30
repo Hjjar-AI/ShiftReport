@@ -82,8 +82,9 @@ class BootstrapSeederTest {
         assertEquals(Gender.FEMALE, doctor.gender); assertEquals(ClinicalRole.SUPERVISOR, doctor.clinicalRole)
         assertTrue(doctor.isPermanentAdmin); assertTrue(doctor.isAdmin)
         assertTrue(doctor.extraOptions.none { it.startsWith("pin:") })
-        assertEquals(temporary.root.canonicalFile, requireNotNull(uploaded).parentFile.canonicalFile)
-        assertFalse(requireNotNull(uploaded).exists())
+        val uploadedFile = requireNotNull(uploaded)
+        assertEquals(temporary.root.canonicalFile, requireNotNull(uploadedFile.parentFile).canonicalFile)
+        assertFalse(uploadedFile.exists())
         coVerifyOrder { telegram.getChatMetadata(-100); telegram.sendDocument(any(), any(), any(), any(), any(), any(), any()); telegram.getChatMetadata(-100); telegram.pinMessage(-100, 43, true) }
     }
     @Test fun projectChangeDuringUploadPreventsPinningUploadedRegistry() = runBlocking<Unit> {
