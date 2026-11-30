@@ -1,5 +1,9 @@
 name: Set up ShiftReport Android tooling
 description: Pinned JDK and cached Gradle with isolated hosted outputs and SDK 34
+inputs:
+  instrumentation-cache:
+    description: Prefer and save dependencies for Android test compilation
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -11,11 +15,41 @@ runs:
       with:
         distribution: temurin
         java-version: '21'
-    - name: Set up Gradle cache and validate wrapper
+    - name: Set up Gradle and validate wrapper
       uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
       with:
-        cache-provider: basic
-        cache-read-only: ${{ github.ref_name != github.event.repository.default_branch }}
+        cache-provider: external
+        validate-wrappers: true
+    - name: Restore the pinned Gradle distribution
+      id: restore-wrapper
+      uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ~/.gradle/wrapper/dists
+        key: shiftreport-gradle-wrapper-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+    - name: Provision Gradle on a default-branch cache miss
+      id: provision-wrapper
+      if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.restore-wrapper.outputs.cache-hit != 'true' }}
+      shell: bash
+      run: python3 .github/scripts/hosted-android.py provision-wrapper
+    - name: Cache the verified Gradle distribution
+      if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.provision-wrapper.outcome == 'success' }}
+      uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25
+      with:
+        path: ~/.gradle/wrapper/dists
+        key: ${{ steps.restore-wrapper.outputs.cache-primary-key }}
+    - name: Restore and retain downloaded Gradle dependencies
+      if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25
+      env:
+        TAR_OPTIONS: '--exclude=*.lock --exclude=gc.properties'
+      with:
+        path: |
+          ~/.gradle/caches/modules-2/files-2.1
+          ~/.gradle/caches/modules-2/metadata-2.*
+        key: shiftreport-gradle-dependencies-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.instrumentation-cache == 'true' && 'instrumentation' || 'general' }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index }}
+        restore-keys: |
+          ${{ inputs.instrumentation-cache == 'true' && format('shiftreport-gradle-dependencies-v1-{0}-{1}-instrumentation-', runner.os, runner.arch) || '' }}
+          shiftreport-gradle-dependencies-v1-${{ runner.os }}-${{ runner.arch }}-general-
     - name: Ensure pinned Android SDK packages
       shell: bash
       run: bash .github/scripts/ensure-android-sdk.sh platform-and-build-tools

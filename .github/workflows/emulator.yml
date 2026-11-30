@@ -29,7 +29,7 @@ name: 07 - Verify - Emulator with visual evidence
 permissions:
   contents: read
 concurrency:
-  group: shiftreport-hosted-android
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   emulator:
@@ -50,6 +50,8 @@ jobs:
       run: mkdir -p ci-output/emulator
     - name: Set up Android tooling
       uses: ./.github/actions/setup-android
+      with:
+        instrumentation-cache: ${{ inputs.operation != 'capture' && 'true' || 'false' }}
     - name: Build the current application without reserving a version
       run: python3 .github/scripts/hosted-android.py debug-apk
     - name: Build the standalone demo for visual capture

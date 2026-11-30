@@ -9,7 +9,7 @@ name: 12 - Checks - Build tooling
 permissions:
   contents: read
 concurrency:
-  group: shiftreport-hosted-android
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   tooling:

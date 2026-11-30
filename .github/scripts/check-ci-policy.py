@@ -11,7 +11,22 @@ PIN = re.compile(r'[\w.-]+/[\w.-]+(?:/[\w./-]+)?@[0-9a-f]{40}')
 PUBLIC = '${{ github.event.repository.private == false }}'
 CONFIRMED = "${{ inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}"
 SIGNING_FILES = {'sign-debug.yml', 'sign-release.yml'}
+DELIVERY_FILES = {*SIGNING_FILES, 'cleanup-debug.yml'}
 PUBLICATION_CONFIRMED = CONFIRMED[:-3] + " && inputs.publication != 'artifact' }}"
+DEFAULT_REF = "github.ref == format('refs/heads/{0}', github.event.repository.default_branch)"
+DEFAULT_BRANCH = '${{ ' + DEFAULT_REF + ' }}'
+ANDROID_SETUP = './.github/actions/setup-android'
+WRAPPER_CACHE = "shiftreport-gradle-wrapper-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}"
+DEPENDENCY_PREFIX = 'shiftreport-gradle-dependencies-v1-${{ runner.os }}-${{ runner.arch }}-'
+DEPENDENCY_KEY = (DEPENDENCY_PREFIX + "${{ inputs.instrumentation-cache == 'true' && 'instrumentation' || 'general' }}"
+                  '-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}-${{ strategy.job-index }}')
+DEPENDENCY_RESTORE = ("${{ inputs.instrumentation-cache == 'true' && "
+                      "format('shiftreport-gradle-dependencies-v1-{0}-{1}-instrumentation-', runner.os, runner.arch) || '' }}\n"
+                      + DEPENDENCY_PREFIX + 'general-\n')
+VERIFICATION_MATRIX = ('${{ fromJSON(inputs.operation == \'all\' && \'["compile-debug","compile-release","jvm"]\' '
+                       '|| inputs.operation == \'compile-debug\' && \'["compile-debug"]\' '
+                       '|| inputs.operation == \'compile-release\' && \'["compile-release"]\' '
+                       '|| inputs.operation == \'jvm\' && \'["jvm"]\' || \'invalid-operation\') }}')
 
 
 def main():
@@ -35,6 +50,10 @@ def main():
                  f'{context}: secrets may only enter the approved signing-step environment')
             if 'run' in step:
                 need('${{' not in step['run'], f'{context}: pass expressions through env')
+                if context == ANDROID_SETUP and step.get('id') == 'provision-wrapper':
+                    need(step['run'] == 'python3 .github/scripts/hosted-android.py provision-wrapper'
+                         and step.get('if') == '${{ ' + DEFAULT_REF + " && steps.restore-wrapper.outputs.cache-hit != 'true' }}",
+                         f'{context}: provision the pinned wrapper on a trusted cache miss')
                 continue
             action = step['uses']
             inputs = step.get('with', {})
@@ -59,16 +78,29 @@ def main():
                 need(all(marker in artifact_name for marker in ('github.run_id', 'github.run_attempt', 'github.sha')),
                      f'{context}: artifact source/run/attempt identity required')
             if name == 'gradle/actions/setup-gradle':
-                need(inputs.get('cache-provider') == 'basic', f'{context}: basic cache required')
-                need(inputs.get('cache-read-only') == '${{ github.ref_name != github.event.repository.default_branch }}',
-                     f'{context}: cache writes restricted to default branch')
+                need(context == ANDROID_SETUP and inputs == {'cache-provider': 'external', 'validate-wrappers': True},
+                     f'{context}: wrapper validation and explicit Gradle caches required')
+            if name == 'actions/cache/restore':
+                need(context == ANDROID_SETUP and step.get('id') == 'restore-wrapper'
+                     and inputs == {'path': '~/.gradle/wrapper/dists', 'key': WRAPPER_CACHE},
+                     f'{context}: restore only the exact pinned Gradle distribution')
+            if name == 'actions/cache/save':
+                need(context == ANDROID_SETUP
+                     and step.get('if') == '${{ ' + DEFAULT_REF + " && steps.provision-wrapper.outcome == 'success' }}"
+                     and inputs == {'path': '~/.gradle/wrapper/dists', 'key': '${{ steps.restore-wrapper.outputs.cache-primary-key }}'},
+                     f'{context}: save the provisioned wrapper only on the default branch')
             if name == 'actions/cache':
-                need(context == './.github/actions/cache-system-image'
-                     and step.get('if') == "${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}"
-                     and set(inputs) == {'path', 'key'}
-                     and inputs.get('path') == '${{ steps.image.outputs.path }}'
-                     and inputs.get('key') == 'shiftreport-system-image-v1-${{ runner.os }}-${{ runner.arch }}-api${{ inputs.api-level }}-default-x86_64',
-                     f'{context}: exact SDK image cache restricted to the default branch')
+                need(step.get('if') == DEFAULT_BRANCH, f'{context}: cache writes restricted to default branch')
+                if context == ANDROID_SETUP:
+                    need(inputs == {'path': '~/.gradle/caches/modules-2/files-2.1\n~/.gradle/caches/modules-2/metadata-2.*\n',
+                                    'key': DEPENDENCY_KEY, 'restore-keys': DEPENDENCY_RESTORE}
+                         and step.get('env') == {'TAR_OPTIONS': '--exclude=*.lock --exclude=gc.properties'},
+                         f'{context}: cache only downloaded Gradle dependencies with scoped restore keys')
+                else:
+                    need(context == './.github/actions/cache-system-image'
+                         and inputs == {'path': '${{ steps.image.outputs.path }}',
+                                        'key': 'shiftreport-system-image-v1-${{ runner.os }}-${{ runner.arch }}-api${{ inputs.api-level }}-default-x86_64'},
+                         f'{context}: exact SDK image cache required')
 
     paths = sorted((ROOT / '.github/workflows').glob('*.yml'))
     numbers = [load_yaml(path)['name'].split(' ', 1)[0] for path in paths]
@@ -80,7 +112,13 @@ def main():
         need('secrets.' not in str(data.get('env', {})), f'{name}: workflow environment secrets prohibited')
         need(set(data['on']) == {'workflow_dispatch'}, f'{name}: only manual dispatch allowed')
         need(data['permissions'] == {'contents': 'read'}, f'{name}: read-only workflow token required')
-        need(data['concurrency']['cancel-in-progress'] is False, f'{name}: non-cancelling concurrency required')
+        group = '${{ github.workflow }}-${{ github.ref }}'
+        if name in DELIVERY_FILES:
+            group = 'shiftreport-hosted-android'
+        elif name == 'cleanup-evidence.yml':
+            group = 'cleanup-ci-evidence'
+        need(data['concurrency'] == {'group': group, 'cancel-in-progress': False},
+             f'{name}: expected non-cancelling concurrency group')
         if name != 'repository.yml':
             confirm = data['on']['workflow_dispatch']['inputs']['confirm']
             need(confirm['type'] == 'boolean' and confirm['default'] is False,
@@ -130,6 +168,24 @@ def main():
                 need(publication['default'] == 'artifact'
                      and publication['options'] == ['artifact', 'draft', 'prerelease', 'release'],
                      f'{name}: explicit publication choices with artifact default required')
+            if name == 'verification.yml':
+                compile_workers = data['on']['workflow_dispatch']['inputs'].get('compile_workers', {})
+                need(compile_workers.get('type') == 'choice' and compile_workers.get('default') == '2'
+                     and compile_workers.get('options') == ['1', '2'],
+                     f'{name}: compile worker selection must default to two and offer one as a fallback')
+                need(job.get('strategy') == {'fail-fast': False, 'max-parallel': 2,
+                                             'matrix': {'operation': VERIFICATION_MATRIX}},
+                     f'{name}: parallel verification must preserve the exact selected operations')
+                worker_steps = [step for step in job['steps'] if 'CI_COMPILE_WORKERS' in step.get('env', {})]
+                need(len(worker_steps) == 1
+                     and worker_steps[0]['env'] == {'CI_OPERATION': '${{ matrix.operation }}',
+                                                    'CI_COMPILE_WORKERS': "${{ matrix.operation != 'jvm' && inputs.compile_workers || '1' }}"}
+                     and worker_steps[0]['run'] == 'python3 .github/scripts/hosted-android.py "$CI_OPERATION"',
+                     f'{name}: compile worker selection must go through the hosted Android helper')
+                artifacts = [step['with'] for step in job['steps'] if step.get('uses', '').startswith('actions/upload-artifact@')]
+                need(len(artifacts) == 1 and '${{ matrix.operation }}' in artifacts[0].get('name', '')
+                     and artifacts[0].get('path') == 'ci-output/${{ matrix.operation }}/',
+                     f'{name}: independent operations require distinct artifacts')
             if name == 'emulator.yml':
                 strategy = job.get('strategy', {})
                 need(strategy.get('max-parallel') == 1 and strategy.get('fail-fast') is False
@@ -149,17 +205,15 @@ def main():
                      and inputs['older_than_days']['default'] == 7
                      and inputs['scope']['options'] == ['all-workflows', 'emulator'],
                      f'{name}: preview/retention/scope defaults required')
-                need(job['steps'][0].get('with', {}).get('ref') == '${{ github.event.repository.default_branch }}'
-                     and data['concurrency']['group'] == 'cleanup-ci-evidence',
-                     f'{name}: trusted default-branch tooling and cleanup serialization required')
+                need(job['steps'][0].get('with', {}).get('ref') == '${{ github.event.repository.default_branch }}',
+                     f'{name}: trusted default-branch tooling required')
             if name == 'cleanup-debug.yml':
                 inputs = data['on']['workflow_dispatch']['inputs']
                 need(inputs['preview']['default'] is True and inputs['keep']['default'] >= 5
                      and inputs['older_than_days']['default'] == 30,
                      f'{name}: conservative preview/retention defaults required')
-                need(data['concurrency']['group'] == 'shiftreport-hosted-android'
-                     and job['steps'][0]['with'].get('ref') == '${{ github.event.repository.default_branch }}',
-                     f'{name}: serialize delivery/cleanup and use trusted default-branch tooling')
+                need(job['steps'][0]['with'].get('ref') == '${{ github.event.repository.default_branch }}',
+                     f'{name}: trusted default-branch tooling required')
             if name == 'release.yml' and job_id == 'startup':
                 runners = [step for step in job['steps'] if step.get('uses', '').startswith('reactivecircus/android-emulator-runner@')]
                 need(job.get('needs') == 'check' and len(runners) == 1
@@ -175,9 +229,13 @@ def main():
                      and len(cache_steps) == 1 and cache_steps[0].get('if') == '${{ inputs.cache_image }}'
                      and cache_steps[0].get('with') == {'api-level': api_level},
                      f'{name}: exact per-API SDK image cache must be opt-in')
-            if any(step.get('uses') == './.github/actions/setup-android' for step in job['steps']):
-                need(data['concurrency']['group'] == 'shiftreport-hosted-android',
-                     f'{name}: serialize hosted Android work across workflows')
+            setup = [step for step in job['steps'] if step.get('uses') == ANDROID_SETUP]
+            if name == 'emulator.yml':
+                need(len(setup) == 1 and setup[0].get('with') == {
+                    'instrumentation-cache': "${{ inputs.operation != 'capture' && 'true' || 'false' }}"},
+                    f'{name}: prefer instrumentation dependencies only when building the instrumentation APK')
+            else:
+                need(all(not step.get('with') for step in setup), f'{name}: use the shared Gradle dependency cache')
             steps(job['steps'], f'{name}/{job_id}')
     for error in errors:
         print(error)

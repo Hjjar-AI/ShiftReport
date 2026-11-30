@@ -9,9 +9,13 @@ import re
 import shutil
 import subprocess
 import sys
+from threading import Event, Thread
+from time import monotonic, sleep
 
 ROOT = Path(__file__).resolve().parents[2]
 ANDROID = ROOT / 'android'
+COMPILE_OPERATIONS = {'compile-debug', 'compile-release'}
+COMPILE_HEAP_MIB = 4096
 OPERATIONS = {
     'compile-debug': [':app:compileDebugSources'],
     'compile-release': [':app:compileReleaseSources'],
@@ -27,6 +31,10 @@ OPERATIONS = {
     'dependencies': ['-I', str(ROOT / '.github/dependency-inventory.init.gradle'), ':app:ciDependencyInventory'],
     'codeql': ['--no-build-cache', '--rerun-tasks', ':app:compileDebugSources'],
 }
+
+
+class HostedPreflightError(ValueError):
+    """A preflight failure with a message safe for the workflow log."""
 
 
 def require_hosted():
@@ -57,13 +65,25 @@ def prepare():
         stream.write('SHIFTREPORT_LIVE_BOOTSTRAP_CONFIG=\n')
 
 
-def preflight():
-    require_hosted()
+def memory_status():
     memory = Path('/proc/meminfo').read_text()
-    available = int(re.search(r'^MemAvailable:\s+(\d+)', memory, re.M)[1])
-    swap_free = int(re.search(r'^SwapFree:\s+(\d+)', memory, re.M)[1])
-    if available < 4 * 1024 * 1024:
-        raise ValueError('Less than 4 GiB available RAM for the 2 GiB Gradle heap plus compiler/native overhead')
+    fields = dict(re.findall(r'^(MemAvailable|SwapFree):\s+(\d+)', memory, re.M))
+    return int(fields['MemAvailable']) // 1024, int(fields['SwapFree']) // 1024
+
+
+def preflight(workers=1, *, compile_only=False):
+    require_hosted()
+    available, swap_free = memory_status()
+    cpus = len(os.sched_getaffinity(0))
+    minimum = 4096
+    if compile_only:
+        minimum = 10240 if workers == 2 else 8192
+    print(f'Hosted preflight: {cpus} logical CPUs, {available} MiB RAM available, '
+          f'{swap_free} MiB swap free, Gradle worker limit {workers}.', flush=True)
+    if available < minimum:
+        raise HostedPreflightError(f'{workers} Gradle workers require at least {minimum} MiB available RAM')
+    if workers == 2 and cpus < 4:
+        raise HostedPreflightError('Two Gradle workers require at least four available logical CPUs')
     for entry in Path('/proc').iterdir():
         if not entry.name.isdecimal():
             continue
@@ -72,32 +92,101 @@ def preflight():
         except FileNotFoundError:
             continue
         except PermissionError as error:
-            raise ValueError('Process visibility is insufficient for build preflight') from error
+            raise HostedPreflightError('Process visibility is insufficient for build preflight') from error
         if any(marker in command for marker in (
             b'org.gradle.launcher.GradleMain', b'GradleWrapperMain', b'GradleWorkerMain',
             b'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler', b'com.intellij.idea.Main',
         )):
-            raise ValueError('Competing build/compiler/IDE observed; defer this operation')
-    print(f'Hosted preflight: RAM available {available // 1024} MiB; swap free {swap_free // 1024} MiB; heap 2048 MiB; one worker.')
+            raise HostedPreflightError('Competing build/compiler/IDE observed; defer this operation')
+    return cpus, available, swap_free
 
 
-def base_command():
+def base_command(workers=1):
     temporary = require_hosted()
     namespace = temporary / 'shiftreport-hosted'
     if (Path(os.environ['CI_PROJECT_CACHE']).resolve() != namespace / 'project-cache'
             or Path(os.environ['CI_APP_BUILD']).resolve() != namespace / 'build/app'):
         raise ValueError('Unexpected hosted output namespace')
     return [str(ANDROID / 'gradlew'), '--project-cache-dir', str(namespace / 'project-cache'),
-            '--no-daemon', '--no-parallel', '--max-workers=1', '--console=plain',
+            '--no-daemon', '--no-parallel', f'--max-workers={workers}', '--console=plain',
             '-Pshiftreport.autoVersion=false', f'-Pshiftreport.buildRoot={namespace / "build"}',
             f'-Pshiftreport.apkExportDir={namespace / "exports"}',
             '-Pkotlin.compiler.execution.strategy=in-process',
             '-I', str(ROOT / '.github/hosted.init.gradle')]
 
 
-def run(operation):
+def provision_wrapper():
     command = base_command()
     preflight()
+    subprocess.run([*command, '--version'], cwd=ANDROID, check=True, timeout=300)
+
+
+def run_compile(command, options, directory, workers, resources):
+    cpus, available, swap_free = resources
+    stats = dict(gradleHeapMiB=COMPILE_HEAP_MIB, gradleWorkerLimit=workers,
+                 runnerLogicalCpus=cpus, startAvailableRamMiB=available,
+                 startFreeSwapMiB=swap_free, minimumSampledAvailableRamMiB=available,
+                 minimumSampledFreeSwapMiB=swap_free, memorySampleCount=1, samplingInterrupted=False)
+    stop = Event()
+
+    def sample_memory():
+        while not stop.wait(1):
+            try:
+                available, swap_free = memory_status()
+            except (KeyError, OSError, ValueError):
+                stats['samplingInterrupted'] = True
+                return
+            stats['minimumSampledAvailableRamMiB'] = min(stats['minimumSampledAvailableRamMiB'], available)
+            stats['minimumSampledFreeSwapMiB'] = min(stats['minimumSampledFreeSwapMiB'], swap_free)
+            stats['memorySampleCount'] += 1
+
+    started = monotonic()
+    sampler = Thread(target=sample_memory)
+    sampler.start()
+    try:
+        return subprocess.run(command, **options)
+    finally:
+        elapsed = monotonic() - started
+        stop.set()
+        sampler.join()
+        stats['gradleElapsedSeconds'] = round(elapsed, 2)
+        (directory / 'runner-resources.json').write_text(json.dumps(stats, indent=2) + '\n', encoding='utf-8')
+        print(f'Gradle elapsed {elapsed:.2f} s with worker limit {workers}. '
+              f'Lowest sampled available runner RAM: {stats["minimumSampledAvailableRamMiB"]} MiB.', flush=True)
+
+
+def dependency_rate_limited(output):
+    sections = re.findall(r'^\* What went wrong:\n(.*?)(?=^\* (?:Try|Exception is)|^={5,}|\Z)',
+                          output, re.M | re.S)
+    if not sections or re.search(r'^e: |error: |There were failing tests', output, re.M):
+        return False
+    for section in sections:
+        lines = [line for line in section.splitlines() if line.strip()]
+        if len(lines) < 2 or not lines[0].startswith('Execution failed for task '):
+            return False
+        causes = [re.fullmatch(r'( *)> (.+)', line) for line in lines[1:]]
+        if any(cause is None for cause in causes) or causes[0][1]:
+            return False
+        for index, cause in enumerate(causes):
+            indent, message = cause.groups()
+            if not indent and not message.startswith('Could not resolve '):
+                return False
+            has_child = index + 1 < len(causes) and len(causes[index + 1][1]) > len(indent)
+            if not has_child and 'Received status code 429 from server:' not in message:
+                return False
+    return True
+
+
+def run(operation):
+    compile_only = operation in COMPILE_OPERATIONS
+    requested_workers = os.environ.get('CI_COMPILE_WORKERS', '1')
+    if requested_workers not in ('1', '2') or (requested_workers == '2' and not compile_only):
+        raise HostedPreflightError('Select 1 worker, or 2 workers with compile-debug or compile-release')
+    workers = int(requested_workers)
+    command = base_command(workers)
+    if compile_only:
+        command.append(f'-Dorg.gradle.jvmargs=-Xmx{COMPILE_HEAP_MIB}m -Dfile.encoding=UTF-8')
+    command.extend(['--no-configuration-cache', *OPERATIONS[operation]])
     directory = ROOT / 'ci-output' / operation
     directory.mkdir(parents=True, exist_ok=True)
     version = ANDROID / 'gradle/app-version.properties'
@@ -105,11 +194,30 @@ def run(operation):
     build = Path(os.environ['CI_APP_BUILD'])
     environment = {key: value for key, value in os.environ.items()
                    if not key.startswith(('SHIFTREPORT_SIGN_', 'SHIFTREPORT_LIVE_'))}
+    deadline = monotonic() + (2100 if compile_only else 3000)
+    log = directory / 'gradle.log'
     try:
-        with (directory / 'gradle.log').open('w', encoding='utf-8') as stream:
-            result = subprocess.run([*command, '--no-configuration-cache', *OPERATIONS[operation]],
-                                    cwd=ANDROID, env=environment, stdout=stream,
-                                    stderr=subprocess.STDOUT, timeout=3000)
+        for attempt in range(1, 4 if compile_only else 2):
+            resources = preflight(workers, compile_only=compile_only)
+            if version.read_bytes() != before:
+                raise ValueError('Stored version changed before Gradle')
+            with log.open('w', encoding='utf-8') as stream:
+                options = dict(cwd=ANDROID, env=environment, stdout=stream,
+                               stderr=subprocess.STDOUT, timeout=deadline - monotonic())
+                if compile_only:
+                    result = run_compile(command, options, directory, workers, resources)
+                else:
+                    result = subprocess.run(command, **options)
+            if version.read_bytes() != before:
+                raise ValueError('Stored version changed unexpectedly; preserve evidence and investigate')
+            delay = 120 * attempt
+            if (not compile_only or result.returncode <= 0 or attempt == 3 or monotonic() + delay >= deadline
+                    or not dependency_rate_limited(log.read_text(encoding='utf-8', errors='replace'))):
+                break
+            log.rename(directory / f'gradle.attempt-{attempt}.log')
+            (directory / 'runner-resources.json').rename(directory / f'runner-resources.attempt-{attempt}.json')
+            print(f'Dependency HTTP 429; retry {attempt + 1}/3 in {delay} s.', flush=True)
+            sleep(delay)
     finally:
         for name in ('reports', 'test-results'):
             if name == 'test-results' and operation not in ('jvm', 'all'):
@@ -164,9 +272,13 @@ if __name__ == '__main__':
         selected = sys.argv[1]
         if selected == 'prepare':
             prepare()
+        elif selected == 'provision-wrapper':
+            provision_wrapper()
         elif selected in OPERATIONS:
             sys.exit(run(selected))
         else:
             raise ValueError('Unknown hosted operation')
+    except HostedPreflightError as error:
+        sys.exit(f'Hosted preflight stopped: {error}.')
     except Exception:
         sys.exit('Hosted operation incomplete; see scoped diagnostics. No pass claimed.')
