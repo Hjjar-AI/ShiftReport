@@ -94,8 +94,10 @@ class ProjectProvisioningManager @Inject constructor(
 
     /** Publish complete JSON directly to device Downloads, bypassing third-party picker writers. */
     suspend fun saveStagedToDownloads(id: String): SavedJoinExport = withContext(dispatchers.io) {
-        require(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            "استخدم مشاركة الملف أو اختيار مكان الحفظ على هذا الجهاز"
+        val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        } else {
+            throw IllegalArgumentException("استخدم مشاركة الملف أو اختيار مكان الحفظ على هذا الجهاز")
         }
         val source = pendingFile(id)
         check(source.isFile) { "انتهت جلسة التصدير؛ أعد إنشاء ملف الانضمام" }
@@ -109,7 +111,7 @@ class ProjectProvisioningManager @Inject constructor(
             put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/ShiftReport")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        val uri = resolver.insert(collection, values)
             ?: error("تعذر إنشاء ملف الانضمام في التنزيلات؛ استخدم مشاركة الملف")
         try {
             writeDocument(uri, document)

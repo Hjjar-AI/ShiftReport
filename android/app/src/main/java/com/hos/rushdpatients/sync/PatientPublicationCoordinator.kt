@@ -247,7 +247,9 @@ internal class PatientPublicationCoordinator(
             requireRollbackAssignments(source, csv)
             CsvRollbackReview(snapshot, csv, actor.id, actor.telegramId,
                 context.getString(R.string.patients_rollback_review_notice) +
-                    shifts.joinToString("\n") { context.getString(R.string.patients_snapshot_inventory, it.shiftDate, it.patients.size) })
+                    shifts.joinToString("\n") {
+                        context.getString(R.string.patients_snapshot_inventory, it.shiftDate.toString(), it.patients.size.toString())
+                    })
         }
     }
 

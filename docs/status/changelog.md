@@ -4,6 +4,7 @@
 
 | Date | Changes |
 |---|---|
+| 30 Nov 2026 | Fixed the two production lint errors from workflow 04: guard the Android 10 Downloads collection with an explicit SDK branch and pass string arguments to the rollback inventory formatter. Source and whitespace checks only. [Hosted evidence](current-state.md#hosted-android-actions-evidence). |
 | 30 Nov 2026 | Added an optimized clinical update option to workflow 10. The hosted build uses the committed version and produces an unsigned optimized APK for the isolated debug signing job, which checks the package, launcher, version, debuggability and certificate before retaining the APK and shrinker mapping. Source only. |
 | 30 Nov 2026 | Added the opt-in local `debugUpdate` APK with Release optimization and the explicitly selected original debug signer, automatic version reservation and separate export. Extended existing Android instrumented cases for A5 title numbering/links, badge fills, mixed lab content and recycle-bin admission digits. Source checks only. [Build command](../guides/android/build.md#optimized-update-for-existing-debug-installs). |
 | 29 Nov 2026 | Refined Android startup/AMOLED contrast, RTL overlays and touch feedback, adaptive patient fields, admin choices and supervisor review, protected join action hierarchy, report receipts, and recycle/export feedback. A5 cards use a right-edge `12)` sort number, continuation titles, padded clinical headings, direction-aware labs and clinical severity badges. Documented Android as the product reference. Source/resource/whitespace checks only. |
