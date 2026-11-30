@@ -9,7 +9,7 @@ import androidx.compose.ui.semantics.semantics
 import com.hos.rushdpatients.ui.theme.UiSpacing
 
 @Composable
-fun AppDialogHeader(title: String, supportingText: String? = null, modifier: Modifier = Modifier) {
+fun AppDialogHeader(title: String, modifier: Modifier = Modifier, supportingText: String? = null) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
         AppText(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         supportingText?.let { AppText(it, style = MaterialTheme.typography.bodySmall,

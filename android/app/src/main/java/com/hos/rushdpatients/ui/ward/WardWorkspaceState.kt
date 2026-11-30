@@ -7,7 +7,7 @@ import com.hos.rushdpatients.ui.theme.UiLayout
 
 @Suppress("UNCHECKED_CAST")
 internal class WardWorkspaceState {
-    var listFraction by mutableStateOf(UiLayout.defaultListFraction)
+    var listFraction by mutableFloatStateOf(UiLayout.defaultListFraction)
     var showSearch by mutableStateOf(false)
     var requestSearchFocus by mutableStateOf(false)
     var collapsedGroups by mutableStateOf(emptyList<String>())

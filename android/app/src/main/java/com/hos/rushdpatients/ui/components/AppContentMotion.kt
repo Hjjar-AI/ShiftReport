@@ -2,10 +2,10 @@ package com.hos.rushdpatients.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -17,12 +17,11 @@ import com.hos.rushdpatients.ui.theme.UiMotion
 enum class ContentEntrance { FADE, DETAILS, REPORT_STEP }
 
 /** Animate the current content in place, without composing an outgoing form or action twice. */
-@Composable
 fun Modifier.appContentEntrance(
     target: Any?,
     entrance: ContentEntrance = ContentEntrance.FADE,
     stepOrder: Int = 0
-): Modifier {
+): Modifier = composed {
     val reduced = LocalUiPreferences.current.reducedMotion
     val previousOrder = remember { intArrayOf(stepOrder) }
     val forward = remember(target, stepOrder) {
@@ -43,7 +42,7 @@ fun Modifier.appContentEntrance(
             if (entrance == ContentEntrance.REPORT_STEP) UiMotion.reportStepMillis else UiMotion.contentFadeMillis
         ))
     }
-    return graphicsLayer {
+    graphicsLayer {
         val fraction = if (reduced) 1f else progress.value
         alpha = fraction
         translationY = if (entrance == ContentEntrance.DETAILS) distance * (1f - fraction) else 0f

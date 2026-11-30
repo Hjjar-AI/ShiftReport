@@ -33,9 +33,9 @@ internal fun WardSupportingPane(
     online: Boolean,
     isAdmin: Boolean,
     onActivity: () -> Unit,
+    modifier: Modifier = Modifier,
     showSynchronization: Boolean = true,
-    onOpenSyncCenter: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+    onOpenSyncCenter: (() -> Unit)? = null
 ) {
     val uiText = rememberUiStrings()
     val warnings = com.hos.rushdpatients.ui.components.readinessWarnings(uiText, state.patients)

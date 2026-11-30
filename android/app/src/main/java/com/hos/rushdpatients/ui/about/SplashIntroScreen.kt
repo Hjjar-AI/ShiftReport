@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,18 +82,18 @@ internal fun SplashIntroScreen(
             Column(horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(UiSpacing.screen)) {
                 AppBrandMark(modifier = Modifier.width(wordmarkWidth)
-                    .then(splashEntrance(entered, order = 0, horizontal = true)).semantics { heading() })
+                    .splashEntrance(entered, order = 0, horizontal = true).semantics { heading() })
                 val subtitle = stringResource(R.string.about_splash_subtitle)
                 if (subtitle.isNotBlank()) AppText(subtitle, style = MaterialTheme.typography.titleMedium,
                     color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
-                    modifier = splashEntrance(entered, order = 2))
+                    modifier = Modifier.splashEntrance(entered, order = 2))
             }
-            Surface(modifier = Modifier.fillMaxWidth().then(splashEntrance(entered, order = 3)), shape = MaterialTheme.shapes.large,
+            Surface(modifier = Modifier.fillMaxWidth().splashEntrance(entered, order = 3), shape = MaterialTheme.shapes.large,
                 color = colors.surface, border = BorderStroke(LocalUiStyle.current.normalBorder, colors.outlineVariant)) {
                 SplashCreditSection(stringResource(R.string.about_supervisor_role),
                     listOf(stringResource(R.string.about_supervisor_name)), 0, entered)
             }
-            Surface(modifier = Modifier.fillMaxWidth().then(splashEntrance(entered, order = 4)), shape = MaterialTheme.shapes.large,
+            Surface(modifier = Modifier.fillMaxWidth().splashEntrance(entered, order = 4), shape = MaterialTheme.shapes.large,
                 color = colors.surface, border = BorderStroke(LocalUiStyle.current.normalBorder, colors.outlineVariant)) {
                 Column {
                     SplashCreditSection(stringResource(R.string.about_splash_technical_role), stringArrayResource(R.array.about_technical_contributors).toList(), 1, entered)
@@ -108,8 +109,7 @@ internal fun SplashIntroScreen(
 }
 
 /** One entrance per splash instance; layers preserve layout, scrolling and touch targets. */
-@Composable
-private fun splashEntrance(entered: Boolean, order: Int, horizontal: Boolean = false): Modifier {
+private fun Modifier.splashEntrance(entered: Boolean, order: Int, horizontal: Boolean = false): Modifier = composed {
     val reducedMotion = LocalUiPreferences.current.reducedMotion
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     val target = if (entered || reducedMotion) 1f else 0f
@@ -124,7 +124,7 @@ private fun splashEntrance(entered: Boolean, order: Int, horizontal: Boolean = f
         (if (horizontal) UiSpacing.pageSection else UiSpacing.medium).toPx()
     }
 
-    return Modifier.graphicsLayer {
+    graphicsLayer {
         val fraction = if (reducedMotion) 1f else progress
         alpha = if (reducedMotion) UiOpacity.enabled else opacity
         translationX = if (horizontal) direction * travel * (1f - fraction) else 0f
@@ -135,7 +135,7 @@ private fun splashEntrance(entered: Boolean, order: Int, horizontal: Boolean = f
 @Composable
 private fun SplashCreditSection(role: String, names: List<String>, order: Int, entered: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Column(modifier = Modifier.fillMaxWidth().then(splashEntrance(entered, order = order + 3)).semantics(mergeDescendants = true) {}
+    Column(modifier = Modifier.fillMaxWidth().splashEntrance(entered, order = order + 3).semantics(mergeDescendants = true) {}
         .background(if (order == 0) colors.primary.copy(alpha = UiOpacity.splashCreditTint) else Color.Transparent)
         .padding(uiContentPadding(PaddingValues(horizontal = UiSpacing.largeSection, vertical = UiSpacing.section))),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(uiContentGap())) {

@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.domain.auth
 
+import android.content.Context
 import com.hos.rushdpatients.config.Topics
 import com.hos.rushdpatients.config.ProjectConfigStore
 import com.hos.rushdpatients.data.model.ClinicalRole
@@ -9,6 +10,7 @@ import com.hos.rushdpatients.domain.doctor.DoctorNaming
 import com.hos.rushdpatients.network.telegram.TelegramClient
 import com.hos.rushdpatients.network.telegram.dto.TgMessage
 import com.hos.rushdpatients.sync.DoctorsRegistryCodec
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -23,7 +25,8 @@ class BootstrapSeeder @Inject constructor(
     private val telegram: TelegramClient,
     private val topics: Topics,
     private val json: kotlinx.serialization.json.Json,
-    private val projectConfigStore: ProjectConfigStore
+    private val projectConfigStore: ProjectConfigStore,
+    @ApplicationContext private val context: Context
 ) {
 
     sealed interface Result {
@@ -69,7 +72,7 @@ class BootstrapSeeder @Inject constructor(
             )
 
             val text = DoctorsRegistryCodec.encode(listOf(doctor))
-            val file = File.createTempFile("bootstrap_registry_", ".txt")
+            val file = File.createTempFile("bootstrap_registry_", ".txt", context.cacheDir)
             val msg = try {
                 file.writeText(text, Charsets.UTF_8)
                 telegram.sendDocument(

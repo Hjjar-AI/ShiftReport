@@ -124,7 +124,7 @@ abstract class ProductionUiFixture {
             root = get(store) { RootViewModel(text, client.sessions, client.settings, BiometricHelper(client.context),
                 client.audit, client.doctors, LocalPinLoginManager(client.doctors, client.settings, PasswordHasher(), client.dispatchers, client.db), client.projects) }
             setup = get(store) { ProjectSetupViewModel(text, client.context, client.projects, client.telegram, bootstrap,
-                BootstrapSeeder(client.telegram, client.topics, server.json, client.projects), client.sessions, client.settings,
+                BootstrapSeeder(client.telegram, client.topics, server.json, client.projects, client.context), client.sessions, client.settings,
                 ProjectProvisioningManager(client.context, client.dispatchers)) }
             login = get(store) { LoginViewModel(text, client.context, client.doctors, client.sessions, bootstrap,
                 telegramLogin, localPins, client.audit, client.doctorSync, pinRecovery, client.projects) }

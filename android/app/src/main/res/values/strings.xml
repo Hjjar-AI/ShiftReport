@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">مناوب</string>
-    <plurals name="patient_badges">
-        <item quantity="zero">لا شارات</item>
-        <item quantity="one">شارة واحدة</item>
-        <item quantity="two">شارتان</item>
-        <item quantity="few">%1$s شارات</item>
-        <item quantity="many">%1$s شارة</item>
-        <item quantity="other">%1$s شارة</item>
-    </plurals>
     <plurals name="patient_badges_more">
         <item quantity="zero">لا شارات أخرى</item>
         <item quantity="one">شارة أخرى</item>
@@ -25,14 +17,6 @@
         <item quantity="many">%1$s مهمة معلّقة</item>
         <item quantity="other">%1$s مهمة معلّقة</item>
     </plurals>
-    <plurals name="patient_tasks_overdue">
-        <item quantity="zero">لا مهام متأخرة</item>
-        <item quantity="one">مهمة متأخرة</item>
-        <item quantity="two">مهمتان متأخرتان</item>
-        <item quantity="few">%1$s مهام متأخرة</item>
-        <item quantity="many">%1$s مهمة متأخرة</item>
-        <item quantity="other">%1$s مهمة متأخرة</item>
-    </plurals>
     <plurals name="ward_task_count">
         <item quantity="zero">لا مهام</item>
         <item quantity="one">مهمة واحدة</item>
@@ -43,8 +27,6 @@
     </plurals>
     <string name="ui_task_completed">اكتملت المهمة</string>
     <string name="ui_task_undo">تراجع</string>
-    <string name="ui_fetch_pull_hint">اسحب لطلب جلب البيانات</string>
-    <string name="ui_fetch_pull_release">اترك لمراجعة الجلب</string>
     <string name="ui_settings_search">بحث في الإعدادات</string>
     <string name="ui_settings_search_empty">لا توجد إعدادات مطابقة</string>
     <string name="readiness_incomplete_patients">%1$s مريض ببيانات ناقصة — مراجعة</string>

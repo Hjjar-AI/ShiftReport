@@ -16,7 +16,7 @@ import kotlinx.coroutines.launch
 /** Card actions retain ward ownership and the existing Undo and repository guards. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun WardPatientItem(patient: Patient, cardModifier: Modifier, state: WardUiState,
+internal fun WardPatientItem(patient: Patient, modifier: Modifier, state: WardUiState,
     viewModel: WardController, workspace: WardWorkspaceState, allCardsExpanded: Boolean,
     expandedIds: Set<String>, collapsedIds: Set<String>, doctorNames: Map<String, String>,
     snackbarHost: SnackbarHostState, scope: kotlinx.coroutines.CoroutineScope) {
@@ -26,7 +26,7 @@ internal fun WardPatientItem(patient: Patient, cardModifier: Modifier, state: Wa
     val animatedPatientId = workspace.animatedPatientId
     val recentlyEditedId = workspace.recentlyEditedId
     PatientCard(
-        modifier = cardModifier,
+        modifier = modifier,
         state = PatientCardState(patient = patient,
             expanded = if (allCardsExpanded) patient.id !in collapsedIds else patient.id in expandedIds,
             animateExpansion = animatedPatientId == patient.id,

@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.domain.auth
 
+import android.content.Context
 import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.network.telegram.*
 import com.hos.rushdpatients.sync.DoctorsRegistryCodec
@@ -13,11 +14,14 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 
 /** Explicit owner-selected disposable group only; skipped in ordinary offline runs. */
 class LiveBootstrapOverrideTest {
+    @get:Rule val temporary = TemporaryFolder()
     @Test fun reviewedOverrideAndChangedPinAgainstLiveTelegram() = runBlocking<Unit> {
         val configPath = System.getenv("SHIFTREPORT_LIVE_BOOTSTRAP_CONFIG")
         assumeTrue("Live disposable-group config was not explicitly supplied", !configPath.isNullOrBlank())
@@ -38,7 +42,8 @@ class LiveBootstrapOverrideTest {
         val http = OkHttpClient()
         val client = TelegramClient(BotTokenProvider(projects), cipher,
             Json { ignoreUnknownKeys = true }, DefaultDispatcherProvider(), TelegramRateLimiter(), http)
-        val seeder = BootstrapSeeder(client, Topics(projects), Json, projects)
+        val context = mockk<Context> { every { cacheDir } returns temporary.root }
+        val seeder = BootstrapSeeder(client, Topics(projects), Json, projects, context)
         val created = mutableListOf<Long>()
         val receipt = File(requireNotNull(configPath)).resolveSibling("live-bootstrap-receipt.txt")
         fun record(line: String) { receipt.appendText(line + "\n") }

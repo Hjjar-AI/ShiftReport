@@ -90,10 +90,16 @@ class ProjectProvisioningManagerTest {
         val first = manager().prepareExport(config, password)
         val second = manager().prepareExport(config, password)
         assertFalse(first.contentEquals(second))
+        val target = File(requireNotNull(destination().path))
+        // Both writes must replace a longer file, independently of random JSON escaping.
+        target.writeBytes(ByteArray(first.size * 4))
         manager().writeExport(destination(), first)
         assertEquals(config.chatId, manager().importConfig(destination(), password).chatId)
+        val firstDocument = target.readBytes()
+        target.appendBytes(ByteArray(firstDocument.size))
         manager().writeExport(destination(), second)
         assertEquals(config.chatId, manager().importConfig(destination(), password).chatId)
+        assertFalse(firstDocument.contentEquals(target.readBytes()))
     }
     @Test fun discardedStagingDoesNotDeleteAnotherPendingExport() = runBlocking<Unit> {
         val encrypted = manager().prepareExport(config, password)

@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.domain.auth
 
+import android.content.Context
 import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.data.model.*
 import com.hos.rushdpatients.network.telegram.TelegramClient
@@ -10,19 +11,24 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.IOException
 
 class BootstrapSeederTest {
+    @get:Rule val temporary = TemporaryFolder()
+    private val context = mockk<Context>()
     private val telegram = mockk<TelegramClient>()
     private val projects = mockk<ProjectConfigStore>()
     private val topics = mockk<Topics> { every { chatId } returns -100 }
     private var config = ProjectConfig(chatId = -100, initialAdmin = InitialAdminConfig("د. أرز شجرة", 123, "F", "SUPERVISOR"))
     private var uploaded: File? = null
     private var registry: List<Doctor> = emptyList()
-    private fun seeder() = BootstrapSeeder(telegram, topics, kotlinx.serialization.json.Json, projects)
+    private fun seeder() = BootstrapSeeder(telegram, topics, kotlinx.serialization.json.Json, projects, context)
     @Before fun emptyProject() {
+        every { context.cacheDir } returns temporary.root
         every { projects.current() } answers { config }
         coEvery { telegram.getChatMetadata(-100) } returns TgChat(-100, "supergroup")
         coEvery { telegram.sendDocument(any(), any(), any(), any(), any(), any(), any()) } coAnswers {
@@ -76,6 +82,7 @@ class BootstrapSeederTest {
         assertEquals(Gender.FEMALE, doctor.gender); assertEquals(ClinicalRole.SUPERVISOR, doctor.clinicalRole)
         assertTrue(doctor.isPermanentAdmin); assertTrue(doctor.isAdmin)
         assertTrue(doctor.extraOptions.none { it.startsWith("pin:") })
+        assertEquals(temporary.root.canonicalFile, requireNotNull(uploaded).parentFile.canonicalFile)
         assertFalse(requireNotNull(uploaded).exists())
         coVerifyOrder { telegram.getChatMetadata(-100); telegram.sendDocument(any(), any(), any(), any(), any(), any(), any()); telegram.getChatMetadata(-100); telegram.pinMessage(-100, 43, true) }
     }

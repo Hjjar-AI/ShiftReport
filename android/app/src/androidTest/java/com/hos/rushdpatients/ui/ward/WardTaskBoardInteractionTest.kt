@@ -68,13 +68,13 @@ class WardTaskBoardInteractionTest {
     @Test fun legacyTaskOwnersDoNotFilterChecklist() {
         val other = pending.copy(id = "other", description = "فحص القهوة", ownerDoctorId = null)
         show(listOf(patient.copy(tasks = listOf(pending, other))))
-        compose.onNodeWithText(label(R.string.ui_ward_task_board_005)).assertDoesNotExist()
+        compose.onNodeWithText("مهامي").assertDoesNotExist()
         compose.onNodeWithText(pending.description).assertExists()
         compose.onNodeWithText(other.description).assertExists()
     }
     @Test fun noSessionDoesNotOfferPersonalOwnershipFilter() {
         show()
-        compose.onNodeWithText(label(R.string.ui_ward_task_board_005)).assertDoesNotExist()
+        compose.onNodeWithText("مهامي").assertDoesNotExist()
     }
     @Test fun emptyBoardOffersCloseWithoutAnyCompletionAction() {
         show(emptyList())

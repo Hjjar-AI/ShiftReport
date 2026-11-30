@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -13,10 +14,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.hos.rushdpatients.ui.theme.UiSpacing
 
 /** Direction is resolved once for back/forward/send symbols, independently of their labels. */
-@Composable
-fun Modifier.directionalIcon(): Modifier = scale(
-    scaleX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f
-)
+fun Modifier.directionalIcon(): Modifier = composed {
+    scale(scaleX = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f)
+}
 
 /** The same Arabic label names the action for TalkBack and its long-press tooltip. */
 @OptIn(ExperimentalMaterial3Api::class)

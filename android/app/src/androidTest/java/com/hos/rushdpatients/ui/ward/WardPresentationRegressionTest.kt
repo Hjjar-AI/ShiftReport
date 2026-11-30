@@ -61,8 +61,8 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         val save = compose.onNodeWithText(label(R.string.ui_sort_sheet_009))
         openOptions.performClick()
         compose.onNodeWithText(label(R.string.ui_ward_patient_list_controls_010)).assertIsDisplayed()
-        compose.onNodeWithText(label(R.string.ui_ward_patient_list_controls_009)).assertDoesNotExist()
-        compose.onNodeWithText(label(R.string.ui_ward_patient_list_controls_011)).assertDoesNotExist()
+        compose.onNodeWithText("التصفية").assertDoesNotExist()
+        compose.onNodeWithText("البطاقات").assertDoesNotExist()
         save.assertIsNotEnabled()
         val displacement = gender.fetchSemanticsNode().boundsInRoot.center.y - name.fetchSemanticsNode().boundsInRoot.center.y
         assertTrue(displacement < 0)

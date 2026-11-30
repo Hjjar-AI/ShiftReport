@@ -1,5 +1,4 @@
 <resources>
-    <string name="login_refresh_action">تحديث قائمة الأطباء</string>
     <string name="login_pull_refresh_hint">اسحب للأسفل لتحديث قائمة الأطباء بعد نشر المدير للتغييرات.</string>
     <string name="login_refresh_success">تم تحديث قائمة الأطباء</string>
     <string name="login_refresh_failed">تعذر تحديث قائمة الأطباء؛ بقيت القائمة المحفوظة متاحة.</string>

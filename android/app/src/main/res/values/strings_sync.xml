@@ -10,7 +10,6 @@
     <string name="doctors_registry_caption" formatted="false">"سجل الأطباء"</string>
     <string name="doctors_upload_file_id_missing" formatted="false">"لم يعُد تليجرام بمعرّف ملف سجل الأطباء"</string>
     <string name="doctors_admin_changed_upload" formatted="false">"تغيّر المدير أثناء الرفع"</string>
-    <string name="doctors_registry_changed_upload" formatted="false">"وصل سجل أطباء أحدث أثناء الرفع؛ اجلبه قبل إعادة تطبيق تعديلاتك"</string>
     <string name="doctors_publication_superseded" formatted="false">"وصل نشر أحدث لسجل الأطباء بالتزامن؛ اجلبه قبل إعادة تطبيق تعديلاتك"</string>
     <string name="doctors_registry_absent" formatted="false">"لا يوجد سجل أطباء بعد"</string>
     <string name="doctors_registry_changed_download" formatted="false">"تغيّر سجل الأطباء أثناء التنزيل؛ أعد جلب النسخة الكاملة"</string>

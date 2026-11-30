@@ -87,11 +87,11 @@ private typealias PaneRegion = FoldSafeRegion
 @Composable
 internal fun WardAdaptivePanes(
     enableSplit: Boolean,
-    allowMediumSupport: Boolean = false,
     foldingFeature: FoldingFeature?,
     listFraction: Float,
     onListFractionChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    allowMediumSupport: Boolean = false,
     supportingTitle: String = androidx.compose.ui.res.stringResource(R.string.ui_ward_adaptive_panes_002),
     primary: @Composable (Boolean) -> Unit,
     supporting: @Composable () -> Unit = {},

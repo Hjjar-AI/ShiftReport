@@ -92,9 +92,9 @@ internal fun MultilineField(
     onValueChange: (String) -> Unit,
     label: String,
     textStyle: TextStyle,
+    modifier: Modifier = Modifier,
     isError: Boolean = false,
     placeholder: String? = null,
-    modifier: Modifier = Modifier,
     errorMessage: String? = null
 ) {
     AppTextField(
@@ -113,11 +113,11 @@ internal fun MultilineField(
 @Composable
 internal fun DoctorDropdown(
     label: String,
-    undefinedLabel: String = androidx.compose.ui.res.stringResource(R.string.ui_unspecified),
     selectedId: String?,
     doctors: List<Doctor>,
     onSelected: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    undefinedLabel: String = androidx.compose.ui.res.stringResource(R.string.ui_unspecified),
     enabled: Boolean = LocalFieldEnabled.current,
     isError: Boolean = false,
     supportingText: String? = null,

@@ -1,6 +1,7 @@
 package com.hos.rushdpatients.config
 
 import android.content.ContentValues
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -15,6 +16,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.FileNotFoundException
 import java.security.SecureRandom
 import java.util.UUID
 import javax.crypto.Cipher
@@ -180,8 +182,20 @@ class ProjectProvisioningManager @Inject constructor(
 
     private fun writeDocument(uri: Uri, document: ByteArray) {
         check(document.isNotEmpty()) { "تعذر تجهيز محتوى ملف الانضمام" }
-        // CreateDocument returns a new file; providers need only support plain write mode.
-        context.contentResolver.openOutputStream(uri, "w")?.use {
+        val resolver = context.contentResolver
+        // Explicit truncation also replaces a longer previous export completely.
+        // Some document providers support only plain write mode for newly created files.
+        // Keep that fallback limited to opening the stream; byte verification remains mandatory.
+        val stream = try {
+            resolver.openOutputStream(uri, "wt")
+        } catch (error: FileNotFoundException) {
+            if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw error
+            resolver.openOutputStream(uri, "w")
+        } catch (error: IllegalArgumentException) {
+            if (uri.scheme != ContentResolver.SCHEME_CONTENT) throw error
+            resolver.openOutputStream(uri, "w")
+        }
+        stream?.use {
             it.write(document)
             it.flush()
         } ?: error("تعذر إنشاء ملف الانضمام")

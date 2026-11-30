@@ -35,12 +35,12 @@ class HandoverDashboardInteractionTest {
     }
     @Test fun activityCenterIsAbsentForNonAdmin() {
         show()
-        compose.onNodeWithText(label(R.string.ui_ward_activity_screen_003)).assertDoesNotExist()
+        compose.onNodeWithText("مركز النشاط").assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, activity) }
     }
     @Test fun retiredClinicalActivityIsAbsentForAdminToo() {
         show(admin = true)
-        compose.onNodeWithText(label(R.string.ui_ward_activity_screen_003)).assertDoesNotExist()
+        compose.onNodeWithText("مركز النشاط").assertDoesNotExist()
         compose.runOnIdle { assertEquals(0, activity); assertEquals(0, fetches); assertNull(selected) }
     }
     @Test fun localPresentationCanHideSynchronizationAction() {
@@ -55,7 +55,7 @@ class HandoverDashboardInteractionTest {
     }
     @Test fun retiredOverdueMetricIsAbsent() {
         show()
-        compose.onNodeWithText(label(R.string.ui_handover_dashboard_007)).assertDoesNotExist()
+        compose.onNodeWithText("المهام المتأخرة (ضمن المعلّقة)").assertDoesNotExist()
         compose.runOnIdle { assertNull(selected); assertEquals(0, fetches) }
     }
     @Test fun pendingTaskMetricOpensPendingTasksRatherThanPublishing() {

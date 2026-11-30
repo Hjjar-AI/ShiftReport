@@ -24,10 +24,10 @@ import androidx.compose.ui.semantics.semantics
 @Composable
 fun EmptyState(
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     actionEnabled: Boolean = true,
     secondaryActions: @Composable ColumnScope.() -> Unit = {}

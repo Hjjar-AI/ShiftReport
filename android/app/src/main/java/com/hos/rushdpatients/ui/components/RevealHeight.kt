@@ -20,9 +20,10 @@ fun Modifier.revealHeight(fraction: Float, collapsed: Boolean): Modifier =
         }
         .then(if (collapsed) Modifier.clearAndSetSemantics {}.onPreviewKeyEvent { true }.pointerInput(Unit) {
             // A closing card must not accept a last-moment clinical action.
-            awaitPointerEventScope {
+            awaitPointerEventScope<Unit> {
                 while (true) {
                     awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                 }
             }
+            Unit
         } else Modifier)
