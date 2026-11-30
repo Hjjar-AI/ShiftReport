@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.setValue
 
-internal enum class WardOverlay { SUPPORT, FILTERS, TASKS, RECYCLE, FETCH_LATEST }
+internal enum class WardOverlay { SUPPORT, VIEW_OPTIONS, TASKS, RECYCLE, FETCH_LATEST }
 
 /** Secondary sheets/confirmations also share one exclusive state. */
 internal class WardOverlayState {
@@ -16,9 +16,9 @@ internal class WardOverlayState {
     var showSupportingSheet: Boolean
         get() = current == WardOverlay.SUPPORT
         set(value) = set(value, WardOverlay.SUPPORT)
-    var showFilters: Boolean
-        get() = current == WardOverlay.FILTERS
-        set(value) = set(value, WardOverlay.FILTERS)
+    var showViewOptions: Boolean
+        get() = current == WardOverlay.VIEW_OPTIONS
+        set(value) = set(value, WardOverlay.VIEW_OPTIONS)
     var showWardTasks: Boolean
         get() = current == WardOverlay.TASKS
         set(value) = set(value, WardOverlay.TASKS)

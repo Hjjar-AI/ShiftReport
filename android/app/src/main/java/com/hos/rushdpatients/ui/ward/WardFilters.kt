@@ -8,6 +8,12 @@ import androidx.compose.runtime.setValue
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.UiStrings
 
+internal data class WardFilterOptions(
+    val searchQuery: String = "", val viewMode: WardViewMode = WardViewMode.ALL, val priorityOnly: Boolean = false,
+    val warningsOnly: Boolean = false, val unassignedOnly: Boolean = false, val urgentOnly: Boolean = false,
+    val newAdmissionsOnly: Boolean = false, val taskFilter: WardTaskFilter? = null
+)
+
 /** One saveable owner for view-only filters; stored patient sorting remains separate. */
 @Stable
 internal class WardFilters(initial: WardFilterOptions = WardFilterOptions()) {

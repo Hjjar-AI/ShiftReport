@@ -280,6 +280,8 @@ class SettingsViewModel @Inject constructor(
 
     fun setFontScale(value: AppFontScale) = preferences.setFontScale(value)
 
+    fun setPatientDetailsExpanded(expanded: Boolean) = preferences.setPatientDetailsExpanded(expanded)
+
 
 
 

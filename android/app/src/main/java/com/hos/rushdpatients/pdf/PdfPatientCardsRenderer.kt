@@ -77,7 +77,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
     private data class BadgeCell(val width: Float, val lines: List<String>, val foreground: Int, val background: Int, val border: Int)
     private data class Section(
         val title: String, val text: String, val keepTogether: Boolean = false,
-        val alwaysShow: Boolean = false, val labResults: Boolean = false
+        val alwaysShow: Boolean = false, val alignByTextDirection: Boolean = false
     )
 
     suspend fun export(
@@ -176,13 +176,13 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                 val entry = entries[index]
                 val number = clinicalRtl(patientNumber(patient))
                 val numberRight = right - padding
-                val nameLeft = left + padding
-                val nameRight = numberRight - cardNumber.measureText(number) - gap
-                val nameCenter = (nameLeft + nameRight) / 2f
+                val nameSideInset = padding + cardNumber.measureText(number) + gap
+                val nameWidth = right - left - 2 * nameSideInset
+                val nameCenter = (left + right) / 2f
                 val nameLineHeight = PdfTextWrapper.lineHeight(name)
-                val firstTitle = PdfTextWrapper.wrap(patient.displayName, name, nameRight - nameLeft)
+                val firstTitle = PdfTextWrapper.wrap(patient.displayName, name, nameWidth)
                 val continuationTitle by lazy {
-                    PdfTextWrapper.wrap("${patient.displayName} (تتمة)", name, nameRight - nameLeft)
+                    PdfTextWrapper.wrap("${patient.displayName} (تتمة)", name, nameWidth)
                 }
                 fun titleHeight(lines: List<String>) = lines.size * nameLineHeight + 2 * titlePadding
                 fun cardHeader(continuing: Boolean = true) {
@@ -344,12 +344,12 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                 val taskSection = Section("المهام (${tasks.size})", taskText, keepTogether = true)
                 val sections = listOf(
                     Section("التشخيص • ${patient.diagnosisType.arabicLabel}", patient.initialDiagnosis, alwaysShow = true),
-                    Section(PdfStrings.HEADER_TREATMENT, patient.treatmentPlan),
+                    Section(PdfStrings.HEADER_TREATMENT, patient.treatmentPlan, alignByTextDirection = true),
                     Section("المتابعة", patient.followUp)
                 ) + patient.effectiveLabGroups.map { group ->
                     val label = com.hos.rushdpatients.data.model.PatientLabGroups.heading(group)
                     Section(listOf("التحاليل", label).filter(String::isNotBlank).joinToString(" • "),
-                        group.results, keepTogether = true, alwaysShow = label.isNotBlank(), labResults = true)
+                        group.results, keepTogether = true, alwaysShow = label.isNotBlank(), alignByTextDirection = true)
                 }
                 val orderedSections = sections + taskSection
                 val visibleSections = orderedSections.filter { it.alwaysShow || it.text.isNotBlank() }
@@ -405,7 +405,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                             check(offset == lines.size || take > 0) { "لا توجد مساحة لعرض المحتوى" }
                             repeat(take) { index ->
                                 val line = lines[offset + index]
-                                val leftAlign = section.labResults &&
+                                val leftAlign = section.alignByTextDirection &&
                                     !TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(line, 0, line.length)
                                 canvas.drawText(
                                     if (leftAlign) "\u200E$line" else clinicalRtl(line),

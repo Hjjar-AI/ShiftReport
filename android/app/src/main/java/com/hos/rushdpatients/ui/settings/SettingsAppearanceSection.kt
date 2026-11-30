@@ -13,6 +13,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import com.hos.rushdpatients.ui.components.AppPalettePicker
+import com.hos.rushdpatients.ui.components.AppToggleRow
 import com.hos.rushdpatients.ui.theme.AppAppearance
 import com.hos.rushdpatients.ui.theme.AppFontScale
 import com.hos.rushdpatients.ui.theme.AppThemePreset
@@ -24,7 +25,8 @@ internal fun SettingsAppearanceSection(
     onAppearance: (AppAppearance) -> Unit,
     onTheme: (AppThemePreset) -> Unit,
     onFont: (AppFontScale) -> Unit,
-    onUiPreferences: (com.hos.rushdpatients.ui.theme.UiPreferences) -> Unit
+    onUiPreferences: (com.hos.rushdpatients.ui.theme.UiPreferences) -> Unit,
+    onPatientDetailsExpanded: (Boolean) -> Unit
 ) {
     val uiText = rememberUiStrings()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
@@ -37,5 +39,10 @@ internal fun SettingsAppearanceSection(
             onSelect = onFont, label = { it.arabicLabel(uiText) },
             title = uiText(R.string.ui_settings_appearance_section_003))
         SettingsUiControls(state.uiPreferences, onUiPreferences)
+        AppToggleRow(
+            title = uiText(R.string.settings_expand_patient_cards),
+            checked = state.patientDetailsExpanded,
+            onCheckedChange = onPatientDetailsExpanded
+        )
     }
 }

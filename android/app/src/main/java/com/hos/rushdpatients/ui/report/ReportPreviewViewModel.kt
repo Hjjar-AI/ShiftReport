@@ -447,6 +447,10 @@ class ReportPreviewViewModel @Inject constructor(
             var deliveryConfirmed = false
             try {
                 reviewedSendingActor()
+                val liveShift = requireNotNull(shiftRepository.getById(reviewed.shift.id)) {
+                    uiText(R.string.ui_ward_shift_operations_005)
+                }
+                ReportReview.requireSameSort(reviewed.shift, liveShift)
                 val pdfRoutes = buildSet {
                     if (includeGeneral && current.reportAsPdf) add("general")
                     selected.forEach { add("supervisor:${it.doctorId}") }

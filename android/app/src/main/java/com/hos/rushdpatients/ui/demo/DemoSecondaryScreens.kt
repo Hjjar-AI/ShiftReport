@@ -19,7 +19,7 @@ internal fun DemoPreferencesContent(
     appearance: AppAppearance, onAppearance: (AppAppearance) -> Unit,
     accent: AppThemePreset, onAccent: (AppThemePreset) -> Unit,
     font: AppFontScale, onFont: (AppFontScale) -> Unit,
-    expanded: Boolean, compact: Boolean,
+    expanded: Boolean, onPatientDetailsExpanded: (Boolean) -> Unit, compact: Boolean,
     uiPreferences: com.hos.rushdpatients.ui.theme.UiPreferences,
     onUiPreferences: (com.hos.rushdpatients.ui.theme.UiPreferences) -> Unit,
     modifier: Modifier = Modifier
@@ -33,7 +33,8 @@ internal fun DemoPreferencesContent(
                 SettingsAppearanceSection(SettingsUiState(appearance = appearance, appTheme = accent, uiPreferences = uiPreferences,
                     fontScale = font, patientDetailsExpanded = expanded,
                     patientCompactDensity = compact),
-                    onAppearance = onAppearance, onTheme = onAccent, onFont = onFont, onUiPreferences = onUiPreferences)
+                    onAppearance = onAppearance, onTheme = onAccent, onFont = onFont,
+                    onUiPreferences = onUiPreferences, onPatientDetailsExpanded = onPatientDetailsExpanded)
             }
         }
     }

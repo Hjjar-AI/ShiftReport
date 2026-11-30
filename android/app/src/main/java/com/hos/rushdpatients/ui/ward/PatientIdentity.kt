@@ -24,23 +24,32 @@ import com.hos.rushdpatients.util.ShiftDate
 import java.time.LocalDate
 import com.hos.rushdpatients.data.model.Patient
 import com.hos.rushdpatients.ui.components.uiNumber
+import com.hos.rushdpatients.ui.theme.UiLayout
 import com.hos.rushdpatients.ui.theme.UiSize
 import com.hos.rushdpatients.ui.theme.UiSpacing
+import com.hos.rushdpatients.ui.theme.uiLayoutScale
 
 internal object PatientIdentityText {
-    fun admission(uiText: UiStrings, patient: Patient) = uiText(R.string.ui_patient_identity_003, uiNumber(patient.admittanceNumber))
-    fun personal(uiText: UiStrings, patient: Patient, dayLabel: LocalDate = ShiftDate.current()): String = buildString {
-        append(if (patient.gender == Gender.MALE) uiText(R.string.ui_male) else uiText(R.string.ui_female))
-        patient.ageOn(dayLabel)?.let { append(uiText(R.string.ui_patient_identity_004, uiNumber(it))) }
-    }
-    fun admissionDetails(uiText: UiStrings, patient: Patient, dayLabel: LocalDate = ShiftDate.current()): String = buildList {
-        if (patient.admittanceNumber.isNotBlank()) add(uiText(R.string.ui_patient_identity_005, uiNumber(patient.admittanceNumber)))
-        patient.admittanceDate?.let { date ->
-            add(uiText(R.string.ui_patient_identity_006, uiNumber(date)))
-            patient.admittanceDaysOn(dayLabel)?.let { add(uiText(R.string.ui_patient_identity_007, uiNumber(it))) }
+    fun details(
+        uiText: UiStrings, patient: Patient, dayLabel: LocalDate = ShiftDate.current(),
+        showAdmissionHistory: Boolean = true
+    ): String = buildList {
+        add(buildString {
+            append(if (patient.gender == Gender.MALE) uiText(R.string.ui_male) else uiText(R.string.ui_female))
+            patient.ageOn(dayLabel)?.let { append(uiText(R.string.ui_patient_identity_004, uiNumber(it))) }
+        })
+        if (patient.admittanceNumber.isNotBlank()) {
+            val label = if (showAdmissionHistory) R.string.ui_patient_identity_005 else R.string.ui_patient_identity_003
+            add(uiText(label, uiNumber(patient.admittanceNumber)))
+        }
+        if (patient.hasCompanion) add(uiText(R.string.ui_patient_card_021))
+        if (showAdmissionHistory) {
+            patient.admittanceDate?.let { date ->
+                add(uiText(R.string.ui_patient_identity_006, uiNumber(date)))
+                patient.admittanceDaysOn(dayLabel)?.let { add(uiText(R.string.ui_patient_identity_007, uiNumber(it))) }
+            }
         }
     }.joinToString(" • ")
-    fun details(uiText: UiStrings, patient: Patient, dayLabel: LocalDate = ShiftDate.current()) = listOf(personal(uiText, patient, dayLabel), admissionDetails(uiText, patient, dayLabel)).filter(String::isNotBlank).joinToString(" • ")
 }
 
 /** Emphasize labels only in generated identity/team summaries, never in saved clinical text. */
@@ -63,18 +72,11 @@ internal fun PatientName(name: String, modifier: Modifier = Modifier,
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PatientIdentityHeading(patient: Patient, modifier: Modifier = Modifier, pinned: Boolean = false,
-    nameStyle: TextStyle = MaterialTheme.typography.titleMedium,
-    showPersonal: Boolean = false, showOrdinal: Boolean = false, showDemographics: Boolean = false,
-    trailingContent: (@Composable () -> Unit)? = null) {
+    showAdmissionHistory: Boolean, hasActions: Boolean,
+    trailingContent: @Composable () -> Unit) {
     val uiText = rememberUiStrings()
     val dayLabel = LocalWardDayLabel.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
-            PatientName(if (showOrdinal) "${uiNumber(patient.sortOrder)} • ${patient.displayName}" else patient.displayName,
-                modifier = Modifier.weight(1f), style = nameStyle)
-            trailingContent?.invoke()
-        }
+    val details: @Composable () -> Unit = {
         FlowRow(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny),
             horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
             if (pinned) Icon(AppIcons.Bookmark, contentDescription = uiText(R.string.ui_patient_identity_001), modifier = Modifier.size(UiSize.iconSmall))
@@ -85,13 +87,25 @@ internal fun PatientIdentityHeading(patient: Patient, modifier: Modifier = Modif
                 AppText(uiText(R.string.ui_patient_identity_002), style = MaterialTheme.typography.labelMedium,
                     color = com.hos.rushdpatients.ui.theme.LocalClinicalColors.current.warning)
             }
-            val metadata = if (showPersonal) PatientIdentityText.details(uiText, patient, dayLabel) else listOfNotNull(
-                PatientIdentityText.admission(uiText, patient),
-                PatientIdentityText.personal(uiText, patient, dayLabel).takeIf { showDemographics }
-            ).filter(String::isNotBlank).joinToString(" • ")
+            val metadata = PatientIdentityText.details(uiText, patient, dayLabel, showAdmissionHistory)
             AppText(patientFieldText(metadata),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+    val minimumInlineWidth = UiLayout.patientFieldPairMinWidth * uiLayoutScale()
+    BoxWithConstraints(modifier) {
+        val fullWidthDetails = hasActions && maxWidth < minimumInlineWidth
+        Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+                    PatientName("${uiNumber(patient.sortOrder)} • ${patient.displayName}")
+                    if (!fullWidthDetails) details()
+                }
+                trailingContent()
+            }
+            if (fullWidthDetails) details()
         }
     }
 }

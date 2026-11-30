@@ -41,7 +41,7 @@ internal class WardWorkspaceState {
                 listFraction = saved[0] as Float
                 showSearch = saved[1] as Boolean
                 collapsedGroups = saved[2] as List<String>
-                selectedViewOption = WardViewOption.valueOf(saved[3] as String)
+                selectedViewOption = WardViewOption.entries.firstOrNull { it.name == saved[3] } ?: WardViewOption.SORT
                 bulkExpansionOverride = (saved[4] as String).takeIf { it.isNotEmpty() }?.toBoolean()
                 expandedPatientIds = saved[5] as List<String>
                 collapsedPatientIds = saved[6] as List<String>

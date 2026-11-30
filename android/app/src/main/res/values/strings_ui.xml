@@ -53,9 +53,9 @@
     <string name="ui_patient_form_dialog_004" formatted="false">"التشخيص والعلاج"</string>
     <string name="ui_patient_form_dialog_005" formatted="false">"نوع التشخيص"</string>
     <string name="ui_patient_form_dialog_006" formatted="false">"التشخيص الأولي"</string>
-    <string name="ui_patient_form_dialog_007" formatted="false">"مثال: Psychosis، Bipolar II disorder"</string>
-    <string name="ui_patient_form_dialog_008" formatted="false">"مثال: Drug-induced psychosis، Stimulant use disorder"</string>
-    <string name="ui_patient_form_dialog_009" formatted="false">"مثال: Schizophrenia + Alcohol use disorder"</string>
+    <string name="ui_patient_form_dialog_007" formatted="false">"على سبيل المثال، ذهان، ثنائي القطب"</string>
+    <string name="ui_patient_form_dialog_008" formatted="false">"على سبيل المثال، ذهان محدث بالمادة، اضطراب استخدام منشطات"</string>
+    <string name="ui_patient_form_dialog_009" formatted="false">"على سبيل المثال، فصام + اضطراب استخدام الكحول"</string>
     <string name="ui_patient_form_dialog_010" formatted="false">"الخطة والمتابعة"</string>
     <string name="ui_patient_form_dialog_011" formatted="false">"الخطة العلاجية"</string>
     <string name="ui_patient_form_dialog_012" formatted="false">"المتابعة"</string>

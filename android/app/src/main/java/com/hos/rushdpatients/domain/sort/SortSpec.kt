@@ -36,9 +36,14 @@ data class SortSpec(
             SortLevel(SortField.DAYS_OF_ADMITTANCE, SortDirection.DESC),
             SortLevel(SortField.NAME)
         ))
-        val DEFAULT: SortSpec = SortSpec(
+        val SUPERVISOR: SortSpec = SortSpec(
             listOf(SortLevel(SortField.SUPERVISOR), SortLevel(SortField.GENDER), SortLevel(SortField.NAME))
         )
+        val DEFAULT: SortSpec = SortSpec(listOf(
+            SortLevel(SortField.GENDER, SortDirection.DESC),
+            SortLevel(SortField.NAME),
+            SortLevel(SortField.DIAGNOSIS)
+        ))
 
         val EMPTY: SortSpec = SortSpec(emptyList())
     }

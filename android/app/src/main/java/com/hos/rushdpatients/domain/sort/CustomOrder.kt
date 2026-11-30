@@ -17,5 +17,6 @@ data class CustomOrder(
 
     companion object {
         val DEFAULT = CustomOrder()
+        val WARD_DEFAULT = CustomOrder(diagnosisOrder = listOf("نفسي", "مزدوج", "إدمان"))
     }
 }

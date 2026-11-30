@@ -1,124 +1,117 @@
 package com.hos.rushdpatients.ui.ward
 
-import com.hos.rushdpatients.ui.components.AppText
-
-import com.hos.rushdpatients.ui.components.AppAlertDialog
-import com.hos.rushdpatients.ui.components.AppFilterChip
-import com.hos.rushdpatients.ui.components.uiLabel
-
-import com.hos.rushdpatients.R
-import com.hos.rushdpatients.ui.components.rememberUiStrings
-
-import com.hos.rushdpatients.ui.theme.UiDialog
-import com.hos.rushdpatients.ui.components.appDialogBody
-import androidx.compose.foundation.verticalScroll
-import com.hos.rushdpatients.ui.components.AppSectionIndex
-import com.hos.rushdpatients.ui.components.AppSearchField
-import com.hos.rushdpatients.ui.theme.UiSpacing
-import com.hos.rushdpatients.ui.components.AppToggleRow
-import com.hos.rushdpatients.ui.components.AppTextButton
-import com.hos.rushdpatients.ui.components.AppOutlinedButton
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import com.hos.rushdpatients.R
 import com.hos.rushdpatients.domain.sort.GroupByMode
-
-internal data class WardFilterOptions(
-    val searchQuery: String = "", val viewMode: WardViewMode = WardViewMode.ALL, val priorityOnly: Boolean = false,
-    val warningsOnly: Boolean = false, val unassignedOnly: Boolean = false, val urgentOnly: Boolean = false,
-    val newAdmissionsOnly: Boolean = false, val taskFilter: WardTaskFilter? = null
-)
+import com.hos.rushdpatients.ui.components.AppAlertDialog
+import com.hos.rushdpatients.ui.components.AppDialogConfirmAction
+import com.hos.rushdpatients.ui.components.AppDialogDismissAction
+import com.hos.rushdpatients.ui.components.AppFilterChip
+import com.hos.rushdpatients.ui.components.AppSectionIndex
+import com.hos.rushdpatients.ui.components.AppText
+import com.hos.rushdpatients.ui.components.AppTextButton
+import com.hos.rushdpatients.ui.components.appDialogBody
+import com.hos.rushdpatients.ui.components.rememberUiStrings
+import com.hos.rushdpatients.ui.components.uiLabel
+import com.hos.rushdpatients.ui.theme.UiDialog
+import com.hos.rushdpatients.ui.theme.UiSpacing
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun WardViewOptionsDialog(
-    state: WardUiState, viewModel: WardController, filters: WardFilterOptions,
-    resultSummary: String, activeFilterLabels: List<String>,
-    onFiltersChanged: ((WardFilterOptions) -> WardFilterOptions) -> Unit, selectedViewOption: WardViewOption,
-    viewOptionsScroll: androidx.compose.foundation.ScrollState,
+    state: WardUiState,
+    viewModel: WardController,
+    selectedViewOption: WardViewOption,
     onSelectOption: (WardViewOption) -> Unit,
-    onShowTasks: () -> Unit, onSetAllExpanded: (Boolean) -> Unit,
-    onResetFilters: () -> Unit, onClose: () -> Unit,
-    cardsExpanded: Boolean = state.patientDetailsExpanded
+    onClose: () -> Unit
 ) {
     val uiText = rememberUiStrings()
+    val fontScale = LocalDensity.current.fontScale
+    val viewOptionsScroll = rememberScrollState()
+    val editor = remember(state.sortSpec, viewOptionsScroll) {
+        PatientSortEditorState(state.sortSpec, viewOptionsScroll)
+    }
+    val sorting = selectedViewOption == WardViewOption.SORT
+    val editingSort = sorting && !state.isReadOnly
+    LaunchedEffect(selectedViewOption) { viewOptionsScroll.scrollTo(0) }
     AppAlertDialog(
         onDismissRequest = { if (!state.saving) onClose() },
         title = {
-            Column {
-                AppText(uiText(R.string.ui_ward_patient_list_controls_004))
-                AppSectionIndex(sections = WardViewOption.entries.toList(), selected = selectedViewOption,
-                    label = { it.label(uiText) }, enabled = !state.saving, onSelect = onSelectOption)
+            SortEditorFontScale(fontScale) {
+                Column {
+                    AppText(uiText(R.string.ui_ward_patient_list_controls_004))
+                    AppSectionIndex(
+                        sections = WardViewOption.entries.toList(),
+                        selected = selectedViewOption,
+                        label = { it.label(uiText) },
+                        enabled = !state.saving,
+                        onSelect = onSelectOption
+                    )
+                }
             }
         },
         text = {
-            Column(Modifier.appDialogBody(UiDialog.reviewBodyMaxHeight)
-                .verticalScroll(viewOptionsScroll), verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
-                AppText(resultSummary, style = MaterialTheme.typography.labelMedium)
-                if (activeFilterLabels.isNotEmpty()) AppText(
-                    uiText(R.string.ui_ward_patient_list_controls_002, activeFilterLabels.distinct().joinToString(" • ")),
-                    style = MaterialTheme.typography.bodySmall)
-                AppText(uiText(R.string.ui_ward_view_options_dialog_001), style = MaterialTheme.typography.bodySmall)
-                if (selectedViewOption == WardViewOption.FILTERS) {
-                    AppSearchField(query = filters.searchQuery, onQueryChange = { query -> onFiltersChanged { it.copy(searchQuery = query) } }, label = uiText(R.string.ui_search))
-                    AppText(uiText(R.string.ui_ward_view_options_dialog_003), style = MaterialTheme.typography.titleSmall)
-                    AppOutlinedButton(onClick = onShowTasks,
-                        enabled = state.patients.isNotEmpty() && !state.loading && !state.saving && !state.syncing,
-                        modifier = Modifier.fillMaxWidth()) { AppText(uiText(R.string.ui_ward_view_options_dialog_004)) }
-                    AppFilterChip(filters.viewMode == WardViewMode.MINE,
-                        { onFiltersChanged { it.copy(viewMode = if (it.viewMode == WardViewMode.MINE) WardViewMode.ALL else WardViewMode.MINE) } },
-                        uiText(R.string.ui_ward_view_options_dialog_005))
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
-                        AppFilterChip(filters.priorityOnly, { onFiltersChanged { it.copy(priorityOnly = !it.priorityOnly) } }, uiText(R.string.ui_ward_view_options_dialog_006))
-                        AppFilterChip(filters.warningsOnly, { onFiltersChanged { it.copy(warningsOnly = !it.warningsOnly) } }, uiText(R.string.ui_ward_screen_009))
-                        AppFilterChip(filters.unassignedOnly, { onFiltersChanged { it.copy(unassignedOnly = !it.unassignedOnly) } }, uiText(R.string.ui_ward_screen_010))
-                        AppFilterChip(filters.urgentOnly, { onFiltersChanged { it.copy(urgentOnly = !it.urgentOnly) } }, uiText(R.string.ui_ward_patient_list_controls_007))
-                        AppFilterChip(filters.newAdmissionsOnly, { onFiltersChanged { it.copy(newAdmissionsOnly = !it.newAdmissionsOnly) } }, uiText(R.string.ui_handover_dashboard_016))
-                        listOf(WardTaskFilter.PENDING to uiText(R.string.ui_ward_screen_011)).forEach { (value, label) ->
-                            AppFilterChip(selected = filters.taskFilter == value,
-                                onClick = { onFiltersChanged { it.copy(taskFilter = if (it.taskFilter == value) null else value) } }, label = label)
-                        }
-                    }
-                }
-                if (selectedViewOption == WardViewOption.GROUPING) {
-                    AppText(uiText(R.string.ui_ward_view_options_dialog_007), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
-                        com.hos.rushdpatients.domain.sort.GroupByMode.entries.forEach { mode ->
-                            AppFilterChip(state.groupByMode == mode,
-                                { viewModel.setGroupByMode(mode) }, mode.uiLabel(uiText))
-                        }
-                    }
-                }
-                if (selectedViewOption == WardViewOption.CARDS) {
-                    AppText(uiText(R.string.ui_ward_view_options_dialog_008), style = MaterialTheme.typography.titleSmall)
-                    AppToggleRow(title = uiText(R.string.ui_ward_view_options_dialog_009), checked = cardsExpanded,
-                        onCheckedChange = onSetAllExpanded)
-                }
-                if (selectedViewOption == WardViewOption.SORT) {
-                    AppText(uiText(R.string.ui_ward_view_options_dialog_012), style = MaterialTheme.typography.titleSmall)
-                    AppText(sortReviewLabel(uiText, state.sortSpec), style = MaterialTheme.typography.bodySmall)
-                    if (!state.isReadOnly) {
-                        PatientSortOptions(
-                            initial = state.sortSpec,
-                            saving = state.saving,
-                            onApply = { spec ->
-                                viewModel.applySort(spec) {}
+            SortEditorFontScale(fontScale) {
+                Box(Modifier.fillMaxWidth().appDialogBody(UiDialog.reviewBodyMaxHeight).then(editor.viewportModifier)) {
+                    Column(Modifier.fillMaxWidth().verticalScroll(viewOptionsScroll)) {
+                        if (editingSort) {
+                            PatientSortOptions(editor, enabled = state.canMutate)
+                        } else if (sorting) {
+                            AppText(sortReviewLabel(uiText, state.sortSpec), style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            AppText(uiText(R.string.ui_ward_view_options_dialog_007), style = MaterialTheme.typography.titleSmall)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(UiSpacing.small),
+                                verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)
+                            ) {
+                                GroupByMode.entries.forEach { mode ->
+                                    AppFilterChip(
+                                        selected = state.groupByMode == mode,
+                                        onClick = { viewModel.setGroupByMode(mode) },
+                                        label = { AppText(mode.uiLabel(uiText)) },
+                                        enabled = !state.saving
+                                    )
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
         },
-        confirmButton = { AppTextButton(onClick = onClose,
-            enabled = !state.saving) { AppText(uiText(R.string.ui_done)) } },
-        dismissButton = {
-            AppTextButton(onClick = onResetFilters) { AppText(uiText(R.string.ui_ward_view_options_dialog_016)) }
-        }
+        confirmButton = {
+            SortEditorFontScale(fontScale) {
+                if (editingSort) {
+                    AppDialogConfirmAction(
+                        text = uiText(R.string.ui_sort_sheet_009),
+                        onClick = { viewModel.applySort(editor.spec, onSuccess = onClose) },
+                        enabled = state.canMutate && editor.canSave,
+                        loading = state.saving
+                    )
+                } else {
+                    AppTextButton(onClick = onClose, enabled = !state.saving) {
+                        AppText(uiText(R.string.ui_done))
+                    }
+                }
+            }
+        },
+        dismissButton = if (editingSort) ({
+            SortEditorFontScale(fontScale) {
+                AppDialogDismissAction(text = uiText(R.string.ui_cancel), onClick = onClose, enabled = !state.saving)
+            }
+        }) else null
     )
 }

@@ -4,6 +4,8 @@
 
 | Date | Changes |
 |---|---|
+| 30 Nov 2026 | Simplified Android ward and report sorting to five reorderable fields with switches and a single Restore default action. Limited Ward View Options to sorting and grouping and moved the patient-card details default to Appearance. |
+| 30 Nov 2026 | Added the Android women-first ward preset and one-time initialization, guarded reviewed uploads against saved sort changes, centered A5 patient titles and applied direction-based treatment alignment. Made ward cards and filter chips adaptive and applied the app font scale and Arabic diagnosis examples to patient forms. |
 | 30 Nov 2026 | Fixed the two production lint errors from workflow 04: guard the Android 10 Downloads collection with an explicit SDK branch and pass string arguments to the rollback inventory formatter. Source and whitespace checks only. [Hosted evidence](current-state.md#hosted-android-actions-evidence). |
 | 30 Nov 2026 | Added an optimized clinical update option to workflow 10. The hosted build uses the committed version and produces an unsigned optimized APK for the isolated debug signing job, which checks the package, launcher, version, debuggability and certificate before retaining the APK and shrinker mapping. Source only. |
 | 30 Nov 2026 | Added the opt-in local `debugUpdate` APK with Release optimization and the explicitly selected original debug signer, automatic version reservation and separate export. Extended existing Android instrumented cases for A5 title numbering/links, badge fills, mixed lab content and recycle-bin admission digits. Source checks only. [Build command](../guides/android/build.md#optimized-update-for-existing-debug-installs). |

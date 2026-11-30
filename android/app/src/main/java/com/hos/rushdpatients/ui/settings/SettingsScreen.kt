@@ -266,7 +266,8 @@ fun SettingsScreen(
                                 onAppearance = viewModel::setAppearance,
                                 onTheme = viewModel::setAppTheme,
                                 onUiPreferences = viewModel::setUiPreferences,
-                                onFont = viewModel::setFontScale
+                                onFont = viewModel::setFontScale,
+                                onPatientDetailsExpanded = viewModel::setPatientDetailsExpanded
                             )
                             SettingsSectionId.REPORT -> SettingsReportContent(
                                 reportAsPdf = state.reportAsPdf, pdfStyle = state.pdfStyle, appTheme = state.appTheme,

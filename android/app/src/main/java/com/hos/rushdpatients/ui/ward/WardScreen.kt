@@ -7,7 +7,6 @@ import com.hos.rushdpatients.ui.components.appContentEntrance
 import com.hos.rushdpatients.ui.components.AppSnackbarHost
 import com.hos.rushdpatients.ui.components.AppSheet
 import com.hos.rushdpatients.ui.components.AppIcons
-import com.hos.rushdpatients.ui.components.uiLabel
 
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.rememberUiStrings
@@ -16,7 +15,6 @@ import com.hos.rushdpatients.ui.settings.SettingsWorkspace
 import com.hos.rushdpatients.ui.theme.UiDialog
 import com.hos.rushdpatients.ui.components.appDialogBody
 import com.hos.rushdpatients.ui.theme.UiLayout
-import androidx.compose.foundation.rememberScrollState
 import com.hos.rushdpatients.ui.components.rememberFloatingActionSpace
 import com.hos.rushdpatients.ui.components.NoticeKind
 import com.hos.rushdpatients.ui.components.AppNotice
@@ -176,15 +174,18 @@ private fun WardWorkspaceContent(
     var requestSearchFocus by workspace::requestSearchFocus
     var showRecycleBin by overlays::showRecycleBin
     var collapsedGroups by workspace::collapsedGroups
-    var showFilters by overlays::showFilters
+    var showViewOptions by overlays::showViewOptions
     var selectedViewOption by workspace::selectedViewOption
-    val viewOptionsScroll = rememberScrollState()
     // A bulk click owns the displayed mode immediately; preference IO only persists it.
     var bulkExpansionOverride by workspace::bulkExpansionOverride
     val allCardsExpanded = bulkExpansionOverride ?: state.patientDetailsExpanded
     var expandedPatientIds by workspace::expandedPatientIds
     var collapsedPatientIds by workspace::collapsedPatientIds
     var showWardTasks by overlays::showWardTasks
+
+    LaunchedEffect(state.patientDetailsExpanded) {
+        bulkExpansionOverride = null
+    }
 
     val filters = filtersState.options()
     val searchIndex = remember(state.patients) { wardSearchIndex(state.patients) }
@@ -531,7 +532,7 @@ private fun WardWorkspaceContent(
                                         onToggleGroup = { key ->
                                             collapsedGroups = if (key in collapsedGroups) collapsedGroups - key else collapsedGroups + key
                                         }, onResetFilters = ::resetPatientFilters,
-                                        onPreset = ::applyDashboardFilter, onOptions = { showFilters = true },
+                                        onPreset = ::applyDashboardFilter, onOptions = { showViewOptions = true },
                                         onQueryChange = { searchQuery = it }, onFocusRequested = { requestSearchFocus = false },
                                         patientCard = patientCardContent)
                                     if (showBackToTop) Box(
@@ -571,19 +572,10 @@ private fun WardWorkspaceContent(
 
     WardEditorDialogs(state, viewModel, workspace, roundsPatients, snackbarHost)
 
-    if (showFilters) WardViewOptionsDialog(state, viewModel,
-        resultSummary = listOfNotNull(uiText(R.string.ui_ward_patient_list_controls_001,
-            com.hos.rushdpatients.ui.components.uiNumber(visiblePatients.size), com.hos.rushdpatients.ui.components.uiNumber(state.patients.size)),
-            state.groupByMode.takeUnless { it == GroupByMode.NONE }?.uiLabel(uiText)).joinToString(" • "),
-        activeFilterLabels = filtersState.labels(uiText),
-        filters = filters,
-        onFiltersChanged = { transform -> filtersState.update(transform(filtersState.options()))
-        }, selectedViewOption = selectedViewOption, viewOptionsScroll = viewOptionsScroll,
-        onSelectOption = { selectedViewOption = it; scope.launch { viewOptionsScroll.scrollTo(0) } },
-        onShowTasks = { showFilters = false; showWardTasks = true },
-        onSetAllExpanded = { workspace.setAllPatientsExpanded(it, viewModel::setPatientDetailsExpanded) }, cardsExpanded = anyCardsExpanded,
-        onResetFilters = ::resetPatientFilters,
-        onClose = { showFilters = false })
+    if (showViewOptions) WardViewOptionsDialog(state, viewModel,
+        selectedViewOption = selectedViewOption,
+        onSelectOption = { selectedViewOption = it },
+        onClose = { showViewOptions = false })
 
     if (showRecycleBin) {
         androidx.compose.runtime.DisposableEffect(viewModel, state.shift?.id) {

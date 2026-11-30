@@ -2,13 +2,23 @@ package com.hos.rushdpatients.domain.report
 
 import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.data.model.Patient
+import com.hos.rushdpatients.data.model.Shift
 import com.hos.rushdpatients.data.model.withoutTrackingMetadata
+import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import java.time.Instant
 
 /** Compare report content and delivery destinations, excluding sync and device-only metadata. */
 object ReportReview {
     fun requireMatches(reviewed: BuiltReport, current: BuiltReport) {
         if (!sameContent(reviewed, current)) throw ReportChangedSinceReviewException()
+    }
+
+    fun requireSameSort(reviewed: Shift, current: Shift) {
+        if (SortSpecCodec.decode(reviewed.sortSpecJson) != SortSpecCodec.decode(current.sortSpecJson)) {
+            throw ReportChangedSinceReviewException(
+                "تغيّر ترتيب المرضى بعد المراجعة. راجع الترتيب الجديد وأكّد العملية من جديد."
+            )
+        }
     }
 
     /** Explicit v1 field list: adding a model property cannot silently change delivery identity. */
@@ -87,6 +97,6 @@ object ReportReview {
     }
 }
 
-class ReportChangedSinceReviewException : IllegalStateException(
-    "تغيّرت بيانات التقرير أو وجهة الإرسال بعد المراجعة. لم يُرسل التقرير؛ راجع المعاينة المحدثة وأكّد الإرسال من جديد."
-)
+class ReportChangedSinceReviewException(
+    message: String = "تغيّرت بيانات التقرير أو وجهة الإرسال بعد المراجعة. لم يُرسل التقرير؛ راجع المعاينة المحدثة وأكّد الإرسال من جديد."
+) : IllegalStateException(message)

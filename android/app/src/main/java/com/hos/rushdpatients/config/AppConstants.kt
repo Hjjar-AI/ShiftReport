@@ -69,6 +69,7 @@ object AppConstants {
     const val SETTING_CSV_MESSAGE_HIGH_WATER = "csv_known_message_high_water"
     const val SETTING_PATIENTS_SYNC_PENDING = "patients_sync_pending"
     const val SETTING_CURRENT_SHIFT_ID = "current_shift_id"
+    const val SETTING_INITIAL_WARD_SORT_APPLIED = "local_initial_ward_sort_applied"
     const val SETTING_PATIENT_DRAFT = "patient_draft"
     const val SETTING_PATIENT_EDIT_DRAFT_PREFIX = "patient_edit_draft:"
     const val SETTING_PATIENT_DOWNLOAD_UNDO = "local_patient_download_undo"

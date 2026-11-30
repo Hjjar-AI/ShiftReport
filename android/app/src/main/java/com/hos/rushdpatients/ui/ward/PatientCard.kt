@@ -15,7 +15,6 @@ import com.hos.rushdpatients.ui.components.uiLabel
 import com.hos.rushdpatients.ui.components.rememberUiStrings
 
 import com.hos.rushdpatients.ui.components.AppChip
-import com.hos.rushdpatients.ui.theme.ContainerColors
 import com.hos.rushdpatients.ui.components.ClinicalTextKind
 import com.hos.rushdpatients.ui.components.AppClinicalSection
 import com.hos.rushdpatients.ui.theme.UiPatientCard
@@ -38,6 +37,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -76,7 +76,9 @@ import com.hos.rushdpatients.data.model.DiagnosisType
 import com.hos.rushdpatients.data.model.Patient
 import com.hos.rushdpatients.data.model.PatientBadgePriority
 import com.hos.rushdpatients.ui.theme.patientBadgeColors
+import com.hos.rushdpatients.ui.theme.UiLayout
 import com.hos.rushdpatients.ui.theme.UiSpacing
+import com.hos.rushdpatients.ui.theme.uiLayoutScale
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
@@ -166,7 +168,7 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
                 onDelete = onDelete
             )
 
-            FlowRow(
+            if (expanded || patient.badges.isNotEmpty() || taskCounts.pending > 0) FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(UiSpacing.tiny),
                 verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)
@@ -185,16 +187,9 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
                     uiPlural(R.plurals.patient_badges_more, patient.badges.size - visibleBadges.size),
                     com.hos.rushdpatients.ui.theme.toneColors(com.hos.rushdpatients.ui.theme.Tone.NEUTRAL)
                 )
-                DiagnosisChip(patient.diagnosisType)
+                if (expanded) DiagnosisChip(patient.diagnosisType)
                 if (taskCounts.pending > 0) {
                     AppChip(uiPlural(R.plurals.patient_tasks_pending, taskCounts.pending), com.hos.rushdpatients.ui.theme.toneColors(com.hos.rushdpatients.ui.theme.Tone.PENDING))
-                }
-                if (expanded && patient.hasCompanion) {
-                    AppChip(
-                        text = uiText(R.string.ui_patient_card_021),
-                        colors = ContainerColors(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.onSurface),
-                        outlined = true
-                    )
                 }
             }
 
@@ -204,9 +199,10 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
-            if (patient.initialDiagnosis.isNotBlank()) {
-                AppClinicalSection(uiText(R.string.ui_patient_card_024), patient.initialDiagnosis,
-                    maxLines = if (expanded) Int.MAX_VALUE else 2, showHeading = expanded)
+            if (!expanded) {
+                CollapsedDiagnosis(patient)
+            } else if (patient.initialDiagnosis.isNotBlank()) {
+                AppClinicalSection(uiText(R.string.ui_patient_card_024), patient.initialDiagnosis)
             }
 
 
@@ -254,7 +250,7 @@ private fun PatientIdentityHeader(
         label = "patientChevron")
 
     PatientIdentityHeading(patient, modifier = Modifier.fillMaxWidth(), pinned = pinned,
-        showPersonal = expanded && !showViewControls, showOrdinal = true, showDemographics = true,
+        showAdmissionHistory = expanded && !showViewControls, hasActions = showViewControls,
         trailingContent = {
             if (showViewControls) Row(verticalAlignment = Alignment.CenterVertically) {
                 if (canExpand) AppIconButton(
@@ -269,6 +265,33 @@ private fun PatientIdentityHeader(
         })
 }
 
+@Composable
+private fun CollapsedDiagnosis(patient: Patient) {
+    if (patient.initialDiagnosis.isBlank()) {
+        DiagnosisChip(patient.diagnosisType)
+        return
+    }
+    val uiText = rememberUiStrings()
+    val preview: @Composable (Modifier) -> Unit = { modifier ->
+        AppClinicalSection(uiText(R.string.ui_patient_card_024), patient.initialDiagnosis,
+            modifier = modifier, maxLines = 2, showHeading = false)
+    }
+    val minimumInlineWidth = UiLayout.patientFieldPairMinWidth * uiLayoutScale()
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= minimumInlineWidth) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
+                DiagnosisChip(patient.diagnosisType)
+                preview(Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+                DiagnosisChip(patient.diagnosisType)
+                preview(Modifier)
+            }
+        }
+    }
+}
 
 @Composable
 private fun SingleColumnDetail(patient: Patient, spacing: Dp) {

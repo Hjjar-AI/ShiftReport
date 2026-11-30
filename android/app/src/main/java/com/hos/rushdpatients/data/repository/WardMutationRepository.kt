@@ -7,6 +7,7 @@ import com.hos.rushdpatients.util.ShiftDate
 import com.hos.rushdpatients.domain.patient.PatientDoctorAssignments
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.data.db.AppDatabase
+import com.hos.rushdpatients.data.db.entity.SettingEntity
 import com.hos.rushdpatients.data.model.Patient
 import com.hos.rushdpatients.domain.sort.PatientComparators
 import com.hos.rushdpatients.domain.sort.SortSpecCodec
@@ -136,6 +137,19 @@ class WardMutationRepository @Inject constructor(
         )
     }
 
+    suspend fun applyDefaultSortOnce(shiftId: String) = mutate(shiftId) {
+        val settings = database.settingDao()
+        val key = AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED
+        if (settings.get(key) != null) return@mutate
+        val shift = shifts.getLatest()?.takeIf { it.id == shiftId } ?: throw StaleShiftEditException()
+        val sortSpecJson = SortSpecCodec.encode(SortSpec.DEFAULT)
+        if (shift.sortSpecJson != sortSpecJson) {
+            shifts.updateSortSpec(shiftId, sortSpecJson)
+        }
+        savePatientOrder(shiftId, SortSpec.DEFAULT)
+        settings.put(SettingEntity(key, "true"))
+    }
+
     suspend fun setShiftSort(
         shiftId: String,
         sortSpecJson: String?,
@@ -143,18 +157,22 @@ class WardMutationRepository @Inject constructor(
     ) = mutate(shiftId) {
         val before = requireNotNull(shifts.getById(shiftId))
         shifts.updateSortSpec(shiftId, sortSpecJson)
-        val current = patients.getForShift(shiftId)
-        val ordered = PatientComparators.ordered(
-            current, SortSpecCodec.decode(sortSpecJson),
-            doctors.getAllIncludingDeleted().associate { it.id to it.fullName }
-        )
-        val previousOrders = current.associate { it.id to it.sortOrder }
-        persistOrder(ordered, previousOrders, shiftId)
+        savePatientOrder(shiftId, SortSpecCodec.decode(sortSpecJson))
         audit.record(
             actor?.doctorId, actor?.doctorName, "shift_sort_edited", shiftId,
             beforeValue = before.sortSpecJson,
             afterValue = sortSpecJson
         )
+    }
+
+    private suspend fun savePatientOrder(shiftId: String, spec: SortSpec) {
+        val current = patients.getForShift(shiftId)
+        val ordered = PatientComparators.ordered(
+            current, spec,
+            doctors.getAllIncludingDeleted().associate { it.id to it.fullName }
+        )
+        val previousOrders = current.associate { it.id to it.sortOrder }
+        persistOrder(ordered, previousOrders, shiftId)
     }
 
     suspend fun movePatientToTop(patient: Patient, shiftId: String, actor: Session?) = mutate(shiftId) {

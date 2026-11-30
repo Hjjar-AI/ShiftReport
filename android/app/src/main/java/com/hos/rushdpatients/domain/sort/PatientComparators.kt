@@ -10,7 +10,7 @@ object PatientComparators {
     fun forSpec(
         spec: SortSpec,
         doctorNames: Map<String, String>,
-        customOrder: CustomOrder = CustomOrder.DEFAULT
+        customOrder: CustomOrder = if (spec == SortSpec.DEFAULT) CustomOrder.WARD_DEFAULT else CustomOrder.DEFAULT
     ): Comparator<Patient> {
         if (spec.isEmpty) {
             return compareBy<Patient> { it.sortOrder }

@@ -123,6 +123,21 @@ internal class SettingsPreferences(
     fun setFontScale(value: AppFontScale) =
         saveAppearanceSetting({ it.copy(fontScale = value) }) { it.copy(fontScale = value) }
 
+    fun setPatientDetailsExpanded(expanded: Boolean) {
+        viewModelScope.launch {
+            try {
+                uiPreferencesWrites.withLock {
+                    settingsRepository.putBoolean(AppConstants.SETTING_PATIENT_DETAILS_EXPANDED, expanded)
+                    _state.update { it.copy(patientDetailsExpanded = expanded) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _state.update { it.copy(snackbar = uiText(R.string.ui_interface_save_failed)) }
+            }
+        }
+    }
+
     fun setReportWardName(value: String) {
         viewModelScope.launch {
             settingsRepository.put(AppConstants.SETTING_REPORT_WARD_NAME, value.trim())

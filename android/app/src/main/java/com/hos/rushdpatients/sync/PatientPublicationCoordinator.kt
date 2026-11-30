@@ -8,6 +8,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.hos.rushdpatients.data.db.AppDatabase
 import com.hos.rushdpatients.domain.sort.PatientComparators
+import com.hos.rushdpatients.domain.sort.SortSpec
 import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.config.Topic
@@ -24,6 +25,7 @@ import com.hos.rushdpatients.domain.patient.PatientValidationResult
 import com.hos.rushdpatients.domain.patient.PatientValidator
 import com.hos.rushdpatients.domain.report.ReportBuilder
 import com.hos.rushdpatients.domain.report.BuiltReport
+import com.hos.rushdpatients.domain.report.ReportReview
 import com.hos.rushdpatients.network.telegram.TelegramClient
 import com.hos.rushdpatients.network.telegram.Markdown
 import com.hos.rushdpatients.util.DispatcherProvider
@@ -62,6 +64,7 @@ internal class PatientPublicationCoordinator(
             require(shiftRepository.getLatest()?.id == shiftId) { context.getString(R.string.patients_current_section_required) }
             val built = reviewed ?: reportBuilder.build(shiftId)
             require(built.shift.id == shiftId) { context.getString(R.string.patients_current_section_required) }
+            requireCurrentSort(built.shift)
             val doctorsCsv = if (actor.isAdmin && built.registryChangeSummary != null) doctorSync.preparePendingPublication(source, built.registryDoctors) else null
             if (doctorsCsv == null) doctorSync.requirePublishedAssignments(source, built.shift, built.patients)
             val remoteBundle = source.currentCsvSnapshot()?.let { downloadSnapshot(it) }.orEmpty()
@@ -87,6 +90,8 @@ internal class PatientPublicationCoordinator(
                 append(built.textChunks.joinToString("\n\n") { Markdown.toPlainText(it) })
             }
             val publishedShift = built.shift.copy(
+                sortSpecJson = built.shift.sortSpecJson.takeIf { SortSpecCodec.decodeOrNull(it) != null }
+                    ?: SortSpecCodec.encode(SortSpec.DEFAULT),
                 baseSnapshotId = remote?.snapshotId ?: built.shift.snapshotId,
                 snapshotId = UUID.randomUUID().toString(),
                 revision = maxOf(built.shift.revision, remote?.shiftRevision ?: 0L) + 1,
@@ -101,7 +106,7 @@ internal class PatientPublicationCoordinator(
     suspend fun validatePublishedReport(report: BuiltReport, actorId: String, telegramId: Long?) =
         patientSyncMutex.withLock {
             withContext(dispatchers.io) {
-                require(shiftRepository.getLatest()?.id == report.shift.id) { context.getString(R.string.patients_current_section_required) }
+                requireCurrentSort(report.shift)
                 val source = requireNotNull(remoteState.readState()) { context.getString(R.string.sync_index_unavailable) }
                 val actor = doctorSync.requirePublishedClinician(source)
                 require(actor.id == actorId && actor.telegramId == telegramId) { context.getString(R.string.patients_reviewer_changed) }
@@ -112,8 +117,14 @@ internal class PatientPublicationCoordinator(
     suspend fun uploadReviewedCsv(review: CsvPublicationReview): Result<CsvUploadResult> =
         patientSyncMutex.withLock { uploadCsvInternal(review.shiftId, review) }
 
+    private suspend fun requireCurrentSort(reviewed: Shift) {
+        val current = shiftRepository.getLatest()
+        require(current != null && current.id == reviewed.id) { context.getString(R.string.patients_current_section_required) }
+        ReportReview.requireSameSort(reviewed, current)
+    }
+
     private suspend fun requirePublicationReview(review: CsvPublicationReview, state: SyncState?) {
-        require(shiftRepository.getLatest()?.id == review.shiftId) { context.getString(R.string.patients_current_section_required) }
+        requireCurrentSort(review.shift)
         val actor = doctorSync.requirePublishedClinician(requireNotNull(state))
         require(actor.id == review.actorId && actor.telegramId == review.telegramId) { context.getString(R.string.patients_reviewer_changed) }
         doctorSync.requirePublishedAssignments(state, review.shift, review.patients)
@@ -124,7 +135,7 @@ internal class PatientPublicationCoordinator(
         review: CsvPublicationReview
     ): Result<CsvUploadResult> = withContext(dispatchers.io) {
         try {
-            require(shiftRepository.getLatest()?.id == shiftId) { context.getString(R.string.patients_current_section_required) }
+            requireCurrentSort(review.shift)
             val initialSource = requireNotNull(remoteState.readState()) { context.getString(R.string.sync_index_unavailable) }
             val actor = doctorSync.requirePublishedClinician(initialSource)
             require(actor.id == review.actorId && actor.telegramId == review.telegramId) { context.getString(R.string.patients_actor_changed) }
@@ -196,7 +207,8 @@ internal class PatientPublicationCoordinator(
                     )
                     val localShift = shiftRepository.getById(shift.id)
                     if (localShift != null && localShift.revision < shift.revision &&
-                        localShift.doctorIds == shift.doctorIds && localShift.sortSpecJson == shift.sortSpecJson) {
+                        localShift.doctorIds == shift.doctorIds &&
+                        SortSpecCodec.decode(localShift.sortSpecJson) == SortSpecCodec.decode(shift.sortSpecJson)) {
                         shiftRepository.updatePublicationMetadata(shift, msg.messageId)
                     } else shiftRepository.updateCsvMessageId(shift.id, msg.messageId)
                     auditRepository.record(

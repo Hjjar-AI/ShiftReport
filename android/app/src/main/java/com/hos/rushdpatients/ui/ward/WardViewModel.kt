@@ -205,14 +205,15 @@ class WardViewModel @Inject constructor(
 
     /** Dates label the work; returning tomorrow keeps the same ward and patient identities. */
     fun load() {
-        observeCurrentSection()
         viewModelScope.launch {
             _state.update { it.copy(loading = true, error = null) }
             try {
                 val target = shiftRepository.getLatest()
                     ?: shiftRepository.getOrCreateForDate(ShiftDate.current())
                 shiftRepository.selectCurrent(target.id)
+                wardMutations.applyDefaultSortOnce(target.id)
                 observeShift(requestedReviewShiftId ?: target.id)
+                observeCurrentSection()
             } catch (e: CancellationException) {
                 _state.update { it.copy(loading = false) }
                 throw e
