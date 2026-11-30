@@ -7,7 +7,7 @@ case "${1:-}" in
 esac
 
 platform="$ANDROID_HOME/platforms/android-34"
-tools="$ANDROID_HOME/build-tools/34.0.0"
+tools="$ANDROID_HOME/build-tools/35.0.0"
 missing=()
 if [[ "$1" == platform-and-build-tools ]]; then
     if ! [[ -s "$platform/android.jar" ]] ||
@@ -17,8 +17,8 @@ if [[ "$1" == platform-and-build-tools ]]; then
 fi
 if ! [[ -x "$tools/aapt" && -x "$tools/aapt2" && -x "$tools/d8" &&
         -x "$tools/apksigner" && -x "$tools/zipalign" ]] ||
-   ! grep -Fqs 'path="build-tools;34.0.0"' "$tools/package.xml"; then
-    missing+=("build-tools;34.0.0")
+   ! grep -Fqs 'path="build-tools;35.0.0"' "$tools/package.xml"; then
+    missing+=("build-tools;35.0.0")
 fi
 if (( ${#missing[@]} )); then
     printf 'Installing missing SDK packages: %s\n' "${missing[*]}"

@@ -51,7 +51,7 @@ def main(kind):
     application_id = 'com.hos.rushdpatients.demo' if kind == 'demo' else 'com.hos.rushdpatients'
     if not code.isdecimal() or not re.fullmatch(r'\d+\.\d+\.\d+(?:\.\d{8})?', name):
         raise ValueError('Invalid stored version')
-    tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/34.0.0'
+    tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
     public_environment = {key: value for key, value in os.environ.items() if not key.startswith('SHIFTREPORT_SIGN_')}
 
     def inspect(apk):

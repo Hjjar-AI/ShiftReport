@@ -71,5 +71,11 @@
     "reportFormatChangesOnlyAfterExplicitExpandedToggle",
     "lockedReportFormatCannotBeChangedFromExpandedControls",
     "busyDestinationHeaderCannotExposeMutationControls"
+  ],
+  "com.hos.rushdpatients.data.db.EncryptedDatabasePersistenceTest": [
+    "encryptedRowsAndDeviceKeySurviveCloseAndReopen",
+    "wrongKeyCannotReadOrReplaceEncryptedRows",
+    "missingKeyNeverCreatesReplacementForExistingClinicalStorage",
+    "initialSchemaRetainsGroupedLabsTasksAndNonUniqueLabelsOnReopen"
   ]
 }

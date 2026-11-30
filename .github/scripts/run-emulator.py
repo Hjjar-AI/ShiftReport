@@ -51,6 +51,19 @@ def record_instrumentation(stdout, stderr, expected, transcript):
             elif line.startswith('INSTRUMENTATION_FAILED'):
                 transcript.write('INSTRUMENTATION_FAILED (details withheld)\n')
                 valid = False
+            elif line.startswith('INSTRUMENTATION_RESULT: shortMsg='):
+                # Preserve only known runner outcomes; never copy arbitrary test
+                # messages/stack payloads containing credentials or dummy keys.
+                message = line.partition('shortMsg=')[2]
+                reason = message if message in ('Process crashed.', 'Process crashed',
+                                                'Test run failed to complete') else 'details withheld'
+                transcript.write('INSTRUMENTATION_RESULT: shortMsg=' + reason + '\n')
+                valid = False
+            elif line.startswith('INSTRUMENTATION_CODE: '):
+                code = line.partition(': ')[2]
+                if re.fullmatch(r'-?\d{1,4}', code):
+                    transcript.write('INSTRUMENTATION_CODE: ' + code + '\n')
+                valid = False
         current = {}
     return outcomes, valid and finished
 
@@ -58,9 +71,10 @@ def record_instrumentation(stdout, stderr, expected, transcript):
 def run_instrumentation(capture, selection, target, report):
     legacy = report['api'] == '23'
     cases = [(cls, method) for cls, methods in selection.items() for method in methods]
-    # API 23 adbd has a shorter shell-service command limit. Avoid passing the
-    # full selector via stdin, which timed out without a completion receipt.
-    batches = [cases[index:index + 4] for index in range(0, len(cases), 4)] if legacy else [cases]
+    # A fresh process per API 23 method avoids the incomplete multi-method
+    # crypto batch and the old shell-service command limit. Keep every selected
+    # method and require its terminal result; never retry away a failed case.
+    batches = [[case] for case in cases] if legacy else [cases]
     report['batches'] = []
     outcomes = {}
     deadline = time.monotonic() + 1800
@@ -105,6 +119,7 @@ def instrument(capture):
     allowed = {
         'com.hos.rushdpatients.config.ProjectDataCipherTest',
         'com.hos.rushdpatients.config.ProjectProvisioningManagerTest',
+        'com.hos.rushdpatients.data.db.EncryptedDatabasePersistenceTest',
         'com.hos.rushdpatients.domain.auth.PasswordHasherTest',
         'com.hos.rushdpatients.ui.demo.DemoWorkspaceInteractionTest',
         'com.hos.rushdpatients.ui.demo.DemoWorkflowDeviceTest',
@@ -112,13 +127,13 @@ def instrument(capture):
         'com.hos.rushdpatients.ui.report.ReportSelectionInteractionTest',
     }
     if not isinstance(selection, dict) or set(selection) != allowed:
-        raise capture.EvidenceError('Only the reviewed offline demo/crypto/report-selection classes are selectable')
+        raise capture.EvidenceError('Only the reviewed offline demo/crypto/database/report-selection classes are selectable')
     if any(not isinstance(methods, list) or not methods or len(set(methods)) != len(methods)
            or any(not isinstance(method, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', method)
                   for method in methods) for methods in selection.values()):
         raise capture.EvidenceError('A nonempty explicit method inventory is required')
     expected = {(cls, method) for cls, methods in selection.items() for method in methods}
-    tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/34.0.0'
+    tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
     analyzer = Path(os.environ['ANDROID_HOME']) / 'cmdline-tools/latest/bin/apkanalyzer'
     installed = {}
     report = dict(source=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
@@ -179,6 +194,8 @@ def instrument(capture):
             started = None
         report['phase'] = 'disable network radios'
         capture.disable_network_radios(report)
+        report['phase'] = 'set normal font configuration'
+        capture.set_font_scale('1.0', report)
         report['phase'] = 'instrumentation'
         # No UiAutomator process competes with this instrumentation invocation.
         run_instrumentation(capture, selection, test_package + '/' + runner.get(ns + 'name'), report)

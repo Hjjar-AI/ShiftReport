@@ -48,9 +48,22 @@ def prepare():
     temporary = require_hosted()
     wrapper = (ANDROID / 'gradle/wrapper/gradle-wrapper.properties').read_text()
     app = (ANDROID / 'app/build.gradle.kts').read_text()
+    settings = (ANDROID / 'settings.gradle.kts').read_text()
+    properties = (ANDROID / 'gradle.properties').read_text()
     if ('gradle-8.14.8-bin.zip' not in wrapper
             or not re.search(r'^distributionSha256Sum=[0-9a-f]{64}$', wrapper, re.M)
-            or not re.search(r'compileSdk\s*=\s*34\b', app)):
+            or not re.search(r'compileSdk\s*=\s*34\b', app)
+            or not re.search(r'minSdk\s*=\s*23\b', app)
+            or not re.search(r'targetSdk\s*=\s*34\b', app)
+            or not re.search(r'buildToolsVersion\s*=\s*"35\.0\.0"', app)
+            or 'val roomVersion = "2.7.2"' not in app
+            or 'id("com.android.application") version "8.13.2"' not in settings
+            or 'id("org.jetbrains.kotlin.android") version "2.4.21"' not in settings
+            or 'id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"' not in settings
+            or 'id("com.google.devtools.ksp") version "2.3.14"' not in settings
+            or 'id("com.google.dagger.hilt.android") version "2.58"' not in settings
+            or 'classpath("com.android.tools:r8:9.1.57")' not in settings
+            or not re.search(r'^android\.r8\.optimizedResourceShrinking=true$', properties, re.M)):
         raise ValueError('Review hosted setup after a toolchain pin change')
     mode = subprocess.run(['git', 'ls-files', '-s', '--', 'android/gradlew'], cwd=ROOT,
                           capture_output=True, text=True, check=True).stdout

@@ -4,7 +4,7 @@ Run/open `android/` as your ordinary account. These commands require [agent buil
 
 ## Daily commands
 
-Prerequisites: pinned Gradle 8.14.8/checksum, Java 17 target, Python 3, SDK 34/build tools, cached dependencies. System Gradle cannot replace the pin. Preserve versions; release needs [production signing](#production-release-signing).
+Prerequisites: AGP 8.13.2, pinned Gradle 8.14.8/checksum, Java 17 target (JDK 21 on the shared workstation/hosted CI), Python 3, SDK platform 34, Build Tools 35.0.0 and resolved dependencies. System Gradle cannot replace the pin. Preserve versions; release needs [production signing](#production-release-signing).
 
 ```bash
 ./gradlew assembleDebug
@@ -20,6 +20,10 @@ For the paired direct-download rollout, select the [existing shared debug key](#
 ```
 
 `debug` updates `com.hos.rushdpatients`. `demo` installs alongside it as `com.hos.rushdpatients.demo`. Both use the configured debug signing identity. Before sharing, use `aapt dump badging` and `apksigner verify --print-certs` on both outputs and a representative previously distributed clinical APK. Check that the clinical package and signer match, the two new APKs have the same signer, and the new clinical code exceeds every distributed clinical code.
+
+The minified release, Demo and optimized debug-update variants enable R8 code/resource shrinking with the optimizing default rules. AGP 8.13.2 also enables the integrated resource pipeline through `android.r8.optimizedResourceShrinking=true`; Full Mode remains the AGP default. `minSdk=23` and compile/target SDK 34 are retained. Keep rules and mapping outputs remain; a successful ordinary debug test is not minified Android 6 runtime acceptance. [AGP requirements](https://developer.android.com/build/releases/agp-8-13-0-release-notes) · [Resource optimization](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization#optimize-resource-shrinking).
+
+Build Tools 34.0.0, 35.0.0 and 36.0.0 coexist under `/opt/android-shared/Sdk/build-tools`; this project explicitly selects 35.0.0. Version selection does not authorize removing another project's tools or filling dependency caches. The approved coordinated update uses Kotlin/serialization/Compose compiler 2.4.21, KSP 2.3.14, Room 2.7.2 and Hilt 2.58 (the last Hilt plugin line supporting AGP 8). The Compose compiler Gradle plugin replaces the old extension-version setting; JVM target remains 17. A published R8 9.1.57 override meets Kotlin 2.4's minimum R8 requirement while retaining AGP 8.13.2. Kotlin plugin IDs resolve directly to their implementation modules. Matched Room runtime/ktx/compiler 2.7.2 supplies KSP2 support; `room.generateKotlin=false` preserves Java DAO generation. Its Android AAR requires compile SDK 34; no database version, schema or SQLCipher pin changes accompany the update. [Room release notes](https://developer.android.com/jetpack/androidx/releases/room#2.7.0). Patched minimums for the build-plugin JVM graph cover Guava, Protobuf, Netty, Commons IO/Compress, jose4j, Bouncy Castle and JDOM; the Guava processor override stays outside app runtime. The 23 selected replacement coordinates have no OSV matches, but the hosted scan must verify the full resolved graph. No exceptions or scan exclusions were added. [Kotlin/R8 requirements](https://developer.android.com/build/kotlin-support) · [R8 override](https://r8.googlesource.com/r8#replacing-r8-in-android-gradle-plugin).
 
 ## Cached verification without packaging
 
@@ -120,6 +124,8 @@ Studio/direct Gradle/Windows `gradlew.bat` bypass POSIX defaults/reservation, us
 ## Reuse these preferences in future Android projects and PCs
 
 Adapt using the workstation [tooling map](/home/mhmmd/Desktop/%D8%AA%D9%82%D9%86%D9%8A%D8%A9/%D9%85%D8%B4%D8%A7%D8%B1%D9%8A%D8%B9/Shared%20Android%20Tooling.md), [cache](/home/mhmmd/Desktop/%D8%AA%D9%82%D9%86%D9%8A%D8%A9/Programming/Android/Gradle%20Caches%20Across%20Linux%20Accounts.md) and [debug-signing](/home/mhmmd/Desktop/%D8%AA%D9%82%D9%86%D9%8A%D8%A9/Programming/Android/Shared%20Debug%20Signing%20Across%20Accounts.md) notes. Keep launcher/output/signing/export/counter blocks together; do not routinely regenerate a customized wrapper.
+
+The former KSP1 `FilterOutputStream.out` reflection workaround is historical after the KSP2 upgrade; the compiler-daemon `--add-opens` and KSP1 intermodule flag are removed. Existing troubleshooting evidence/commands remain for diagnosing older pins. Shared Kotlin working data uses the registered per-checkout directory.
 
 ## Problems and fixes
 

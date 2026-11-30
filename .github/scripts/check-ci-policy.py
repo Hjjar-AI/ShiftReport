@@ -217,14 +217,18 @@ def main():
             if name == 'release.yml' and job_id == 'startup':
                 runners = [step for step in job['steps'] if step.get('uses', '').startswith('reactivecircus/android-emulator-runner@')]
                 need(job.get('needs') == 'check' and len(runners) == 1
+                     and job.get('strategy') == {'fail-fast': False, 'max-parallel': 1,
+                                                  'matrix': {'api': [23, 35]}}
                      and runners[0].get('env', {}).get('CI_CAPTURE_KIND') == 'release'
+                     and runners[0].get('env', {}).get('CI_EXPECTED_API') == '${{ matrix.api }}'
+                     and runners[0].get('with', {}).get('api-level') == '${{ matrix.api }}'
                      and runners[0].get('with', {}).get('emulator-port') == 5554,
-                     f'{name}: inspected-release dependency and owned release AVD required')
+                     f'{name}: inspected-release dependency and serial owned API 23/35 AVDs required')
             if name == 'emulator.yml' or (name == 'release.yml' and job_id == 'startup'):
                 cache_input = data['on']['workflow_dispatch']['inputs'].get('cache_image', {})
                 cache_steps = [step for step in job['steps']
                                if step.get('uses') == './.github/actions/cache-system-image']
-                api_level = '${{ matrix.api }}' if name == 'emulator.yml' else '35'
+                api_level = '${{ matrix.api }}'
                 need(cache_input.get('type') == 'boolean' and cache_input.get('default') is False
                      and len(cache_steps) == 1 and cache_steps[0].get('if') == '${{ inputs.cache_image }}'
                      and cache_steps[0].get('with') == {'api-level': api_level},

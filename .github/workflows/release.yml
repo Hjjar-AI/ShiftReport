@@ -3,11 +3,11 @@ name: 08 - Verify - Release output and startup
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Options: false = skip; true = authorize release build/inspection and fresh API 35 clinical setup capture with a throwaway signer. Default: false. Stored version preserved; no production signing or publication.'
+        description: 'Options: false = skip; true = authorize release build/inspection and fresh API 23/35 clinical setup captures with throwaway signers. Default: false. Stored version preserved; no production signing or publication.'
         type: boolean
         default: false
       cache_image:
-        description: 'Options: false = use normal SDK provisioning; true = reuse the API 35 SDK system image cache. Default: false.'
+        description: 'Options: false = use normal SDK provisioning; true = reuse the API 23/35 SDK system image caches. Default: false.'
         type: boolean
         default: false
 permissions:
@@ -44,6 +44,11 @@ jobs:
     if: ${{ inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [23, 35]
     permissions:
       contents: read
       actions: read
@@ -75,19 +80,19 @@ jobs:
       if: ${{ inputs.cache_image }}
       uses: ./.github/actions/cache-system-image
       with:
-        api-level: '35'
+        api-level: ${{ matrix.api }}
     - name: Capture inspected minified release startup on the owned AVD
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
-        CI_EXPECTED_API: '35'
-        CI_AVD_NAME: shiftreport-release-ci-api35
+        CI_EXPECTED_API: ${{ matrix.api }}
+        CI_AVD_NAME: shiftreport-release-ci-api${{ matrix.api }}
         CI_CAPTURE_KIND: release
       with:
-        api-level: 35
+        api-level: ${{ matrix.api }}
         target: default
         arch: x86_64
         profile: pixel_2
-        avd-name: shiftreport-release-ci-api35
+        avd-name: shiftreport-release-ci-api${{ matrix.api }}
         emulator-port: 5554
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
@@ -96,7 +101,7 @@ jobs:
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: release-startup-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        name: release-startup-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
         path: ci-output/emulator/
         retention-days: 1
         if-no-files-found: warn

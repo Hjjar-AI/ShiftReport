@@ -46,7 +46,7 @@ def inspect_elf(data, abi):
 def main(apk):
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         raise ValueError('Explicit hosted operation required')
-    tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/34.0.0'
+    tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
     analyzer = Path(os.environ['ANDROID_HOME']) / 'cmdline-tools/latest/bin/apkanalyzer'
     output = ROOT / 'ci-output/release-apk'
     output.mkdir(parents=True, exist_ok=True)

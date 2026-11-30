@@ -136,14 +136,15 @@ def labels(key):
     return found
 
 
-def wait_for(package, label_values, contains=False):
+def wait_for(package, label_values, contains=False, node_class=None):
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
         raw, tree = hierarchy()
         for node in tree.iter('node'):
             text = node.get('text', '')
-            if node.get('package') == package and any(
-                    (label in text if contains else label == text) for label in label_values):
+            if (node.get('package') == package
+                    and (node_class is None or node.get('class') == node_class) and any(
+                    (label in text if contains else label == text) for label in label_values)):
                 return raw, node
         time.sleep(1)
     raise EvidenceError('Expected startup/demo content not observed; no pass claimed')
@@ -194,6 +195,36 @@ def text_bounds(node):
                 width=right - left, height=bottom - top)
 
 
+def set_font_scale(scale, report):
+    if scale not in ('1.0', '1.3'):
+        raise EvidenceError('Unreviewed capture font scale')
+    method = 'settings-provider'
+    if report['api'] == '23':
+        # Android 6 DisplaySettings calls updatePersistentConfiguration; writing
+        # Settings.System alone does not update ActivityManager's configuration.
+        # This is the stock English Settings app on our verified disposable AVD.
+        # https://android.googlesource.com/platform/packages/apps/Settings/+/android-6.0.1_r1/src/com/android/settings/DisplaySettings.java
+        owned_device()
+        adb('shell', 'am', 'start', '-W', '-a', 'android.settings.DISPLAY_SETTINGS')
+        _, row = wait_for('com.android.settings', {'Font size'})
+        bounds = text_bounds(row)
+        adb('shell', 'input', 'tap', str((bounds['left'] + bounds['right']) // 2),
+            str((bounds['top'] + bounds['bottom']) // 2))
+        _, option = wait_for('com.android.settings', {'Normal' if scale == '1.0' else 'Huge'},
+                             node_class='android.widget.CheckedTextView')
+        bounds = text_bounds(option)
+        adb('shell', 'input', 'tap', str((bounds['left'] + bounds['right']) // 2),
+            str((bounds['top'] + bounds['bottom']) // 2))
+        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+        method = 'android6-display-settings'
+    else:
+        adb('shell', 'settings', 'put', 'system', 'font_scale', scale)
+    observed = adb('shell', 'settings', 'get', 'system', 'font_scale').stdout.decode().strip()
+    if not re.fullmatch(r'1\.(?:0+|30*)', observed) or float(observed) != float(scale):
+        raise EvidenceError('Requested capture font scale did not apply')
+    report.setdefault('fontScaleRequests', []).append(dict(scale=scale, method=method))
+
+
 def wait_for_text_geometry(package, text, evidence, normal=None):
     deadline = time.monotonic() + 45
     previous = None
@@ -242,7 +273,7 @@ def main(kind=None):
         if len(paths) != 1:
             raise EvidenceError('Expected one fresh application APK')
         apk = paths[0]
-        tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/34.0.0'
+        tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
         if kind == 'release':
             source_hash = hashlib.sha256(apk.read_bytes()).hexdigest()
             inspection = json.loads((ROOT / 'ci-output/release-apk/inspection.json').read_text())
@@ -293,9 +324,7 @@ def main(kind=None):
         report['phase'] = 'disable network radios'
         disable_network_radios(report)
         if kind == 'demo':
-            adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
-            if adb('shell', 'settings', 'get', 'system', 'font_scale').stdout.strip() != b'1.0':
-                raise EvidenceError('Normal-text setting did not apply')
+            set_font_scale('1.0', report)
         recorder_log = (output / 'recorder.log').open('wb')
         recorder = subprocess.Popen(['adb', '-s', SERIAL, 'shell', 'screenrecord', '--size', '360x640',
                                      '--bit-rate', '1000000', '--time-limit', '45', remote],
@@ -319,9 +348,7 @@ def main(kind=None):
             report['captures'].append('demo')
             normal_hash = hashlib.sha256((output / 'demo.png').read_bytes()).hexdigest()
             report['phase'] = 'large demo text geometry'
-            adb('shell', 'settings', 'put', 'system', 'font_scale', '1.3')
-            if adb('shell', 'settings', 'get', 'system', 'font_scale').stdout.strip() != b'1.3':
-                raise EvidenceError('Large-text setting did not apply')
+            set_font_scale('1.3', report)
             # A fresh activity observes the new font configuration on API 23 too.
             # This is the verified disposable demo installation; no data is cleared.
             owned_device(output)
@@ -404,7 +431,11 @@ def main(kind=None):
                 if identity(package) != installed:
                     raise EvidenceError('Installation identity changed; refusing cleanup')
                 adb('shell', 'am', 'force-stop', package)
-                adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+                if kind == 'demo':
+                    try:
+                        set_font_scale('1.0', report)
+                    except Exception:
+                        report['cleanupErrors'].append('Normal font configuration reset unconfirmed')
                 adb('uninstall', package)
                 if adb('shell', 'pm', 'path', package, check=False).stdout.strip():
                     raise EvidenceError('Owned package cleanup not confirmed')

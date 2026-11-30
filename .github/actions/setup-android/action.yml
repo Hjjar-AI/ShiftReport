@@ -1,5 +1,5 @@
 name: Set up ShiftReport Android tooling
-description: Pinned JDK and cached Gradle with isolated hosted outputs and SDK 34
+description: Pinned JDK and cached Gradle with isolated hosted outputs, SDK 34 and Build Tools 35
 inputs:
   instrumentation-cache:
     description: Prefer and save dependencies for Android test compilation

@@ -1,6 +1,7 @@
 import com.android.build.api.artifact.SingleArtifact
 import java.io.StringReader
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -8,6 +9,7 @@ plugins {
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
     id("org.jetbrains.kotlin.plugin.serialization")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 val appVersionProperties = Properties().apply {
@@ -52,14 +54,11 @@ val configuredDebugKeystore = configuredDebugKeystorePath?.let { path ->
 android {
     namespace = "com.hos.rushdpatients"
     compileSdk = 34
+    buildToolsVersion = "35.0.0"
 
     buildFeatures {
         buildConfig = true
         compose = true
-    }
-
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.2"
     }
 
     defaultConfig {
@@ -135,9 +134,22 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+// Processor-only dependency: do not force the JVM Guava artifact into Android runtime.
+configurations.configureEach {
+    if (name.startsWith("ksp") && name.endsWith("ProcessorClasspath")) {
+        resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
     }
+}
+
+ksp {
+    // Preserve Java DAO generation while moving to the KSP2-compatible compiler.
+    arg("room.generateKotlin", "false")
 }
 
 dependencies {
@@ -168,20 +180,20 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2")
 
     // Room
-    val roomVersion = "2.6.1"
+    val roomVersion = "2.7.2"
     implementation("androidx.room:room-runtime:$roomVersion")
     implementation("androidx.room:room-ktx:$roomVersion")
     ksp("androidx.room:room-compiler:$roomVersion")
 
     // Hilt
-    implementation("com.google.dagger:hilt-android:2.50")
-    ksp("com.google.dagger:hilt-compiler:2.50")
+    implementation("com.google.dagger:hilt-android:2.58")
+    ksp("com.google.dagger:hilt-compiler:2.58")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
     ksp("androidx.hilt:hilt-compiler:1.1.0")
 
     // Security
     implementation("androidx.security:security-crypto:1.0.0")
-    // Pinned for this project's AGP 8.5, Kotlin 1.9, and compileSdk 34 toolchain.
+    // Retain the existing Android 6-compatible SQLCipher artifact during tooling updates.
     implementation(group = "net.zetetic", name = "sqlcipher-android", version = "4.10.0")
     implementation("androidx.sqlite:sqlite:2.4.0")
 
