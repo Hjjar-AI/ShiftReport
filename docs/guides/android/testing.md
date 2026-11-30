@@ -19,7 +19,7 @@ Inventory/results/limits belong in Current state; handoff alone lists remaining 
 
 ## Run deliberately
 
-[AGENTS.md](../../../AGENTS.md#authorization-and-execution) requires separate build/test approval and preflight before every Gradle attempt. Preserve others' work/caches/versions; use durable tools. Recorded environment: Gradle 8.7/Java 21, Java/Kotlin target 17, SDK 34.
+[AGENTS.md](../../../AGENTS.md#authorization-and-execution) requires separate build/test approval and preflight before every Gradle attempt. Preserve others' work/caches/versions; use durable tools. Current pin: Gradle 8.14.8/Java 21, Java/Kotlin target 17, SDK 34. Earlier recorded passes used Gradle 8.7; the changed wrapper requires its own hosted verification.
 
 From `android/`, define this shell helper: offline, one worker, in-process Kotlin, no version reservation.
 

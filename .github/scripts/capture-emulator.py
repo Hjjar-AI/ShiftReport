@@ -149,6 +149,73 @@ def wait_for(package, label_values, contains=False):
     raise EvidenceError('Expected startup/demo content not observed; no pass claimed')
 
 
+def disable_network_radios(report):
+    started = time.monotonic()
+    deadline = started + 30
+    report['networkObservations'] = []
+    report['networkDisableRequests'] = []
+    next_request = started
+    settled = 0
+    while time.monotonic() < deadline:
+        if time.monotonic() >= next_request:
+            report['networkDisableRequests'].append(round((time.monotonic() - started) * 1000))
+            for service in ('wifi', 'data'):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise EvidenceError('Network radios did not settle off within 30 seconds')
+                adb('shell', 'svc', service, 'disable', timeout=min(5, remaining))
+            next_request = time.monotonic() + 5
+        state = {}
+        for key in ('wifi_on', 'mobile_data'):
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise EvidenceError('Network radios did not settle off within 30 seconds')
+            value = adb('shell', 'settings', 'get', 'global', key,
+                        timeout=min(5, remaining)).stdout.decode().strip()
+            state[key] = value if value in ('0', '1', 'null') else 'unexpected'
+        report['network'] = state
+        report['networkObservations'].append(dict(
+            elapsedMillis=round((time.monotonic() - started) * 1000), **state))
+        settled = settled + 1 if all(value == '0' for value in state.values()) else 0
+        if settled == 2:
+            return
+        time.sleep(min(0.5, max(0, deadline - time.monotonic())))
+    raise EvidenceError('Network radios did not settle off within 30 seconds')
+
+
+def text_bounds(node):
+    match = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
+    if match is None:
+        raise EvidenceError('Missing rendered text bounds')
+    left, top, right, bottom = map(int, match.groups())
+    if right <= left or bottom <= top:
+        raise EvidenceError('Empty rendered text bounds')
+    return dict(left=left, top=top, right=right, bottom=bottom,
+                width=right - left, height=bottom - top)
+
+
+def wait_for_text_geometry(package, text, evidence, normal=None):
+    deadline = time.monotonic() + 45
+    previous = None
+    while time.monotonic() < deadline:
+        raw, tree = hierarchy()
+        evidence.write_bytes(raw)
+        matches = [node for node in tree.iter('node')
+                   if node.get('package') == package and node.get('text') == text]
+        if len(matches) == 1:
+            bounds = text_bounds(matches[0])
+            # A system setting alone does not prove the app has applied larger text.
+            enlarged = normal is None or all(bounds[key] >= normal[key] * 1.15
+                                              for key in ('width', 'height'))
+            if enlarged and bounds == previous:
+                return bounds
+            previous = bounds if enlarged else None
+        else:
+            previous = None
+        time.sleep(1)
+    raise EvidenceError('Rendered demo text geometry did not settle at the requested scale')
+
+
 def main(kind=None):
     if kind is None:
         kind = os.environ.get('CI_CAPTURE_KIND', 'debug')
@@ -224,13 +291,11 @@ def main(kind=None):
             raise EvidenceError('Installed APK differs from verified artifact')
         report['installedBytesMatch'] = True
         report['phase'] = 'disable network radios'
-        adb('shell', 'svc', 'wifi', 'disable')
-        adb('shell', 'svc', 'data', 'disable')
-        report['network'] = {
-            name: adb('shell', 'settings', 'get', 'global', name).stdout.decode().strip()
-            for name in ('wifi_on', 'mobile_data')}
-        if any(value != '0' for value in report['network'].values()):
-            raise EvidenceError('Network-radio disablement was not confirmed')
+        disable_network_radios(report)
+        if kind == 'demo':
+            adb('shell', 'settings', 'put', 'system', 'font_scale', '1.0')
+            if adb('shell', 'settings', 'get', 'system', 'font_scale').stdout.strip() != b'1.0':
+                raise EvidenceError('Normal-text setting did not apply')
         recorder_log = (output / 'recorder.log').open('wb')
         recorder = subprocess.Popen(['adb', '-s', SERIAL, 'shell', 'screenrecord', '--size', '360x640',
                                      '--bit-rate', '1000000', '--time-limit', '45', remote],
@@ -239,15 +304,42 @@ def main(kind=None):
         launch = adb('shell', 'am', 'start', '-W', '-n', f'{package}/{activity}')
         (output / 'launch.txt').write_bytes(launch.stdout + launch.stderr)
         if kind == 'demo':
-            raw, _ = wait_for(package, labels('ui_demo_navigation_001'), contains=True)
-            (output / 'demo.xml').write_bytes(raw)
+            wait_for(package, labels('ui_demo_navigation_001'), contains=True)
+            # The fresh offline demo loads the fixed 50-patient fixture. Its short,
+            # unconstrained heading exposes text growth without notice-line wrapping.
+            headings = {label.replace('%1$s', '50')
+                        for label in labels('ui_ward_navigation_chrome_001')}
+            _, anchor = wait_for(package, headings)
+            anchor_text = anchor.get('text')
+            report['phase'] = 'normal demo text geometry'
+            normal = wait_for_text_geometry(package, anchor_text, output / 'demo.xml')
+            report['fontScaleEvidence'] = dict(normalSetting='1.0', largeSetting='1.3',
+                                               anchorText=anchor_text, normalBounds=normal)
             screenshot(output, 'demo')
             report['captures'].append('demo')
+            normal_hash = hashlib.sha256((output / 'demo.png').read_bytes()).hexdigest()
+            report['phase'] = 'large demo text geometry'
             adb('shell', 'settings', 'put', 'system', 'font_scale', '1.3')
             if adb('shell', 'settings', 'get', 'system', 'font_scale').stdout.strip() != b'1.3':
                 raise EvidenceError('Large-text setting did not apply')
-            wait_for(package, labels('ui_demo_navigation_001'), contains=True)
+            # A fresh activity observes the new font configuration on API 23 too.
+            # This is the verified disposable demo installation; no data is cleared.
+            owned_device(output)
+            if identity(package) != installed:
+                raise EvidenceError('Installation identity changed before font-scale relaunch')
+            adb('shell', 'am', 'force-stop', package)
+            launch = adb('shell', 'am', 'start', '-W', '-n', f'{package}/{activity}')
+            (output / 'launch-large-text.txt').write_bytes(launch.stdout + launch.stderr)
+            large = wait_for_text_geometry(package, anchor_text, output / 'demo-large-text.xml', normal)
+            report['fontScaleEvidence'].update(largeBounds=large,
+                widthRatio=round(large['width'] / normal['width'], 3),
+                heightRatio=round(large['height'] / normal['height'], 3))
             screenshot(output, 'demo-large-text')
+            large_hash = hashlib.sha256((output / 'demo-large-text.png').read_bytes()).hexdigest()
+            report['fontScaleEvidence'].update(normalPngSha256=normal_hash,
+                largePngSha256=large_hash, pngsDiffer=normal_hash != large_hash)
+            if normal_hash == large_hash:
+                raise EvidenceError('Large-text capture is identical to the normal capture')
             report['captures'].append('demo-large-text')
         else:
             raw, _ = wait_for(package, labels('ui_project_setup_screen_039'))

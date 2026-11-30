@@ -48,7 +48,7 @@ def prepare():
     temporary = require_hosted()
     wrapper = (ANDROID / 'gradle/wrapper/gradle-wrapper.properties').read_text()
     app = (ANDROID / 'app/build.gradle.kts').read_text()
-    if ('gradle-8.7-bin.zip' not in wrapper
+    if ('gradle-8.14.8-bin.zip' not in wrapper
             or not re.search(r'^distributionSha256Sum=[0-9a-f]{64}$', wrapper, re.M)
             or not re.search(r'compileSdk\s*=\s*34\b', app)):
         raise ValueError('Review hosted setup after a toolchain pin change')

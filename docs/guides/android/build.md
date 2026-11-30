@@ -4,7 +4,7 @@ Run/open `android/` as your ordinary account. These commands require [agent buil
 
 ## Daily commands
 
-Prerequisites: pinned Gradle 8.7/checksum, Java 17 target, Python 3, SDK 34/build tools, cached dependencies. System Gradle cannot replace the pin. Preserve versions; release needs [production signing](#production-release-signing).
+Prerequisites: pinned Gradle 8.14.8/checksum, Java 17 target, Python 3, SDK 34/build tools, cached dependencies. System Gradle cannot replace the pin. Preserve versions; release needs [production signing](#production-release-signing).
 
 ```bash
 ./gradlew assembleDebug
@@ -46,7 +46,7 @@ The mhmmd workstation uses the registered common Gradle home and per-checkout ou
 
 For quiescent publication, ACLs/account checks/recovery, use the [workstation shared-cache procedure](/home/mhmmd/Desktop/%D8%AA%D9%82%D9%86%D9%8A%D8%A9/Programming/Android/Gradle%20Caches%20Across%20Linux%20Accounts.md). Keep writes account-local; never repair others' permissions or copy live metadata.
 
-Standard `GRADLE_RO_DEP_CACHE` points to the parent of `modules-2`; no `gradle.readOnlyCache` alias. Gradle 8.7 needs compatible artifacts/`metadata-2.106`. Optional seed: `/opt/android-shared/gradle/dependency-seeds/shiftreport-v1`, with private `GRADLE_USER_HOME="$HOME/.gradle-shiftreport"` and pinned wrapper. Switch between builds only; missing artifacts need an approved persistent fill. The optional ShiftReport seed is not currently installed; it is not required by the common-home selection.
+Standard `GRADLE_RO_DEP_CACHE` points to the parent of `modules-2`; no `gradle.readOnlyCache` alias. Gradle 8.14.8 needs compatible artifacts/`metadata-2.107`; the former 8.7 pin used `metadata-2.106`. Preserve each metadata format separately and let Gradle manage its own writable cache; do not merge binary metadata. [Compatibility table](https://docs.gradle.org/current/userguide/dependency_caching.html#sec:cache_copy). Optional seed: `/opt/android-shared/gradle/dependency-seeds/shiftreport-v1`, with private `GRADLE_USER_HOME="$HOME/.gradle-shiftreport"` and pinned wrapper. Switch between builds only; missing artifacts need an approved persistent fill. The optional ShiftReport seed is not currently installed; it is not required by the common-home selection.
 
 ## Find the APK
 
@@ -125,12 +125,12 @@ Adapt using the workstation [tooling map](/home/mhmmd/Desktop/%D8%AA%D9%82%D9%86
 
 | Symptom | Action |
 |---|---|
-| Wrapper downloads despite installed Gradle | Check the pinned 8.7 distribution in the selected user home; system Gradle is separate |
+| Wrapper downloads despite installed Gradle | Check the pinned 8.14.8 distribution in the selected user home; system Gradle is separate |
 | Daemon/configuration-cache/output permission denied | Inspect the exact path; select private user home/project/output paths above, without broad permission repair |
 | Configuration cache cannot serialize a script object | APK export uses built-in regex renaming and artifact providers; retain this when adapting the export code |
 | Configuration cache invalidated after version properties changed | Expected recalculation, not proof of storage failure |
 | `libsqlcipher.so` cannot be stripped, packaged as-is | Diagnose the actual failing task; this message alone is nonfatal |
-| Gradle 9 deprecation warning under 8.7 | Not a reason to upgrade; an authorized diagnostic can add `--warning-mode all` |
+| Gradle 9 deprecation warning under 8.14.8 | Identify the plugin/script use with an authorized `--warning-mode all` diagnostic; upgrading the wrapper alone does not remove deprecated APIs |
 | KSP reflection/lookup-cache failure | Follow [targeted KSP diagnostics](troubleshooting.md#ksp-cannot-access-filteroutputstreamout) |
 | Signature mismatch | Compare installed/new certificates; use the original matching key |
 

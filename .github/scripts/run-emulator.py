@@ -177,11 +177,9 @@ def instrument(capture):
             if hashlib.sha256(copy.read_bytes()).digest() != hashlib.sha256(apk.read_bytes()).digest():
                 raise capture.EvidenceError('Installed APK bytes differ')
             started = None
-        capture.adb('shell', 'svc', 'wifi', 'disable')
-        capture.adb('shell', 'svc', 'data', 'disable')
-        for key in ('wifi_on', 'mobile_data'):
-            if capture.adb('shell', 'settings', 'get', 'global', key).stdout.strip() != b'0':
-                raise capture.EvidenceError('Network radios not confirmed off')
+        report['phase'] = 'disable network radios'
+        capture.disable_network_radios(report)
+        report['phase'] = 'instrumentation'
         # No UiAutomator process competes with this instrumentation invocation.
         run_instrumentation(capture, selection, test_package + '/' + runner.get(ns + 'name'), report)
     except Exception as error:
