@@ -114,7 +114,7 @@ class SettingsViewModel @Inject constructor(
                 val isAdmin = session?.isAdmin == true && doctors.any { doctor ->
                     doctor.id == session.doctorId && doctor.isAdmin && !doctor.isDeleted
                 }
-                Triple(isAdmin, isAdmin && doctors.any { it.id == session?.doctorId && it.isPermanentAdmin && !it.isDeleted },
+                Triple(isAdmin, isAdmin && doctors.any { it.id == session.doctorId && it.isPermanentAdmin && !it.isDeleted },
                     if (isAdmin) doctors.filter { doctor ->
                         doctor.clinicalRole == ClinicalRole.SUPERVISOR && !doctor.isDeleted
                     } else emptyList())

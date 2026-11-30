@@ -24,11 +24,14 @@ buildscript {
                 else -> patched["${requested.group}:${requested.name}"]
             }
             if (version != null) {
+                // Compare every numeric component, including security patches such as 2.0.6.1.
                 // Raise old pins without downgrading newer transitive requests.
-                val current = requested.version.orEmpty().substringBefore('-').split('.').take(3)
+                val current = requested.version.orEmpty().substringBefore('-').split('.')
                     .map { it.toIntOrNull() ?: 0 }
-                val minimum = version.substringBefore('-').split('.').take(3).map { it.toIntOrNull() ?: 0 }
-                val difference = (0..2).firstOrNull { current.getOrElse(it) { 0 } != minimum.getOrElse(it) { 0 } }
+                val minimum = version.substringBefore('-').split('.').map { it.toIntOrNull() ?: 0 }
+                val difference = (0 until maxOf(current.size, minimum.size)).firstOrNull {
+                    current.getOrElse(it) { 0 } != minimum.getOrElse(it) { 0 }
+                }
                 if (difference != null && current.getOrElse(difference) { 0 } < minimum.getOrElse(difference) { 0 }) {
                     useVersion(version)
                     because("Patched build-tool minimum; retained OSV inventory checks the resolved graph")

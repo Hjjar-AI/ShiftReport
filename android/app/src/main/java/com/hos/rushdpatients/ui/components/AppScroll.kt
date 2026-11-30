@@ -12,7 +12,6 @@ fun rememberUiScrollTo(scroll: ScrollState): suspend (Int) -> Unit {
     return remember(scroll, reduced) {
         { value ->
             if (reduced) scroll.scrollTo(value) else scroll.animateScrollTo(value)
-            Unit
         }
     }
 }

@@ -17,10 +17,11 @@ ANDROID = ROOT / 'android'
 COMPILE_OPERATIONS = {'compile-debug', 'compile-release'}
 COMPILE_HEAP_MIB = 4096
 OPERATIONS = {
-    'compile-debug': [':app:compileDebugSources'],
-    'compile-release': [':app:compileReleaseSources'],
+    'compile-debug': [':app:compileDebugSources', ':app:hiltJavaCompileDebug'],
+    'compile-release': [':app:compileReleaseSources', ':app:hiltJavaCompileRelease'],
     'jvm': [':app:testDebugUnitTest'],
-    'all': [':app:compileDebugSources', ':app:compileReleaseSources', ':app:testDebugUnitTest'],
+    'all': [':app:compileDebugSources', ':app:hiltJavaCompileDebug',
+            ':app:compileReleaseSources', ':app:hiltJavaCompileRelease', ':app:testDebugUnitTest'],
     'lint': ['-I', str(ROOT / '.github/production-lint.init.gradle'), ':app:lintDebug'],
     'debug-apk': [':app:assembleDebug'],
     'debug-update-apk': ['-Pshiftreport.debugUpdate=true', '-Pshiftreport.unsignedDebugUpdate=true',
@@ -29,7 +30,7 @@ OPERATIONS = {
     'instrumentation-apk': [':app:assembleDebugAndroidTest'],
     'release-apk': [':app:assembleRelease'],
     'dependencies': ['-I', str(ROOT / '.github/dependency-inventory.init.gradle'), ':app:ciDependencyInventory'],
-    'codeql': ['--no-build-cache', '--rerun-tasks', ':app:compileDebugSources'],
+    'codeql': ['--no-build-cache', '--rerun-tasks', ':app:compileDebugSources', ':app:hiltJavaCompileDebug'],
 }
 
 
@@ -57,6 +58,7 @@ def prepare():
             or not re.search(r'targetSdk\s*=\s*34\b', app)
             or not re.search(r'buildToolsVersion\s*=\s*"35\.0\.0"', app)
             or 'val roomVersion = "2.7.2"' not in app
+            or 'ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")' not in app
             or 'id("com.android.application") version "8.13.2"' not in settings
             or 'id("org.jetbrains.kotlin.android") version "2.4.21"' not in settings
             or 'id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"' not in settings
@@ -121,7 +123,7 @@ def base_command(workers=1):
             or Path(os.environ['CI_APP_BUILD']).resolve() != namespace / 'build/app'):
         raise ValueError('Unexpected hosted output namespace')
     return [str(ANDROID / 'gradlew'), '--project-cache-dir', str(namespace / 'project-cache'),
-            '--no-daemon', '--no-parallel', f'--max-workers={workers}', '--console=plain',
+            '--no-daemon', '--no-parallel', f'--max-workers={workers}', '--console=plain', '--stacktrace', '--info',
             '-Pshiftreport.autoVersion=false', f'-Pshiftreport.buildRoot={namespace / "build"}',
             f'-Pshiftreport.apkExportDir={namespace / "exports"}',
             '-Pkotlin.compiler.execution.strategy=in-process',

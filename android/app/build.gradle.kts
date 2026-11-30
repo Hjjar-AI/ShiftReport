@@ -142,7 +142,8 @@ kotlin {
 
 // Processor-only dependency: do not force the JVM Guava artifact into Android runtime.
 configurations.configureEach {
-    if (name.startsWith("ksp") && name.endsWith("ProcessorClasspath")) {
+    if ((name.startsWith("ksp") && name.endsWith("ProcessorClasspath")) ||
+        name.startsWith("hiltAnnotationProcessor")) {
         resolutionStrategy.force("com.google.guava:guava:33.7.2-jre")
     }
 }
@@ -188,6 +189,9 @@ dependencies {
     // Hilt
     implementation("com.google.dagger:hilt-android:2.58")
     ksp("com.google.dagger:hilt-compiler:2.58")
+    // Hilt also runs javac processors using this inherited KSP dependency graph.
+    // Its default metadata 2.2 reader cannot read Kotlin 2.4 class files.
+    ksp("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.21")
     implementation("androidx.hilt:hilt-navigation-compose:1.1.0")
     ksp("androidx.hilt:hilt-compiler:1.1.0")
 

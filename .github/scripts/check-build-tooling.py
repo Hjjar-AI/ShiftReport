@@ -23,13 +23,13 @@ def main():
     try:
         for attempt in (1, 2):
             hosted.preflight()
-            result = subprocess.run([*base, '--stacktrace', '--configuration-cache', 'help'], cwd=ROOT / 'android',
+            result = subprocess.run([*base, '--configuration-cache', 'help'], cwd=ROOT / 'android',
                                     capture_output=True, text=True, timeout=600)
             (output / f'configuration-{attempt}.log').write_text(result.stdout + result.stderr)
             if result.returncode or (attempt == 2 and 'Reusing configuration cache' not in result.stdout):
                 raise ValueError('Configuration-cache execution/reuse not established')
         hosted.preflight()
-        result = subprocess.run([*base, '--stacktrace', '--no-configuration-cache', '--dry-run', ':app:assembleDebug'],
+        result = subprocess.run([*base, '--no-configuration-cache', '--dry-run', ':app:assembleDebug'],
                                 cwd=ROOT / 'android', capture_output=True, text=True, timeout=600)
         (output / 'packaging-dry-run.log').write_text(result.stdout + result.stderr)
         if result.returncode:

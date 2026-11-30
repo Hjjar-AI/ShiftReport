@@ -25,5 +25,4 @@ fun Modifier.revealHeight(fraction: Float, collapsed: Boolean): Modifier =
                     awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
                 }
             }
-            Unit
         } else Modifier)
