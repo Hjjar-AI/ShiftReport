@@ -261,6 +261,11 @@ def main():
                 need(len(bundles) == 1 and bundles[0].get('with', {}).get('path', '').splitlines() == expected_paths
                      and bundles[0].get('with', {}).get('if-no-files-found') == 'error',
                      f'{name}: one APK-only bundle with matching provenance/checksums required')
+                mappings = [step for step in job['steps'] if step.get('with', {}).get('name', '').startswith('emulator-demo-mapping-')]
+                need(len(mappings) == 1 and mappings[0].get('if') == "${{ !cancelled() && inputs.operation != 'instrumentation' }}"
+                     and mappings[0].get('with', {}).get('path', '').splitlines() == [
+                         'ci-output/demo-apk/mapping/', 'ci-output/demo-apk/build-info.json'],
+                     f'{name}: retain minified Demo mapping and source receipt separately from APK/media')
                 need(len(setup) == 1 and setup[0].get('with') == {
                     'instrumentation-cache': "${{ inputs.operation != 'capture' && 'true' || 'false' }}"},
                     f'{name}: prefer instrumentation dependencies only when building the instrumentation APK')

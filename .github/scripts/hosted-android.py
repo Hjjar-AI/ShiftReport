@@ -271,7 +271,9 @@ def run(operation):
             attempt=os.environ['GITHUB_RUN_ATTEMPT'], apk=package.name, sha256=checksum,
             versionProperties=before.decode().strip()), indent=2) + '\n')
         mapping = build / f'outputs/mapping/{variant}'
-        if variant in ('release', 'debugUpdate') and mapping.is_dir():
+        if variant == 'demo' and not (mapping / 'mapping.txt').is_file():
+            raise ValueError('Minified Demo mapping is required for crash diagnosis')
+        if variant in ('release', 'debugUpdate', 'demo') and mapping.is_dir():
             shutil.copytree(mapping, directory / 'mapping', dirs_exist_ok=True)
     text = (f'## {operation}\n\nGradle completed; stored version unchanged.\n\n'
             'Results establish this selected operation only; no physical device, production signing, publication or live Telegram acceptance.\n')

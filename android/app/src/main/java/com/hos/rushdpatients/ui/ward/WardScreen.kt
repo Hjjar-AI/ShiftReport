@@ -65,6 +65,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -405,6 +406,12 @@ private fun WardWorkspaceContent(
         val shortWindow = maxHeight < UiLayout.shortWindowHeight * com.hos.rushdpatients.ui.theme.uiLayoutScale()
         ModalNavigationDrawer(
             drawerState = drawerState,
+            modifier = Modifier.drawWithContent {
+                // Material3 1.3.1's scrim requires an offset before drawing.
+                // Placement initializes it; observing the offset here schedules
+                // the first draw without reading it during composition.
+                if (!drawerState.currentOffset.isNaN()) drawContent()
+            },
             drawerContent = {
                 if (drawerContent != null) drawerContent(::closeDrawer) else WardDrawer(
                     state = state,

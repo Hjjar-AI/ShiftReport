@@ -191,10 +191,54 @@ def labels(key):
     return found
 
 
-def wait_for(package, label_values, contains=False, node_class=None):
+def quickstep_anr_button(tree):
+    titles = {"Quickstep isn't responding", 'Quickstep isn’t responding'}
+    bidi_marks = str.maketrans('', '', '\u200e\u200f\u2066\u2067\u2068\u2069')
+    if not any(
+            node.get('package') == 'android' and node.get('text', '').translate(bidi_marks) in titles
+            for node in tree.iter('node')):
+        return None
+    buttons = [node for node in tree.iter('node') if node.get('package') == 'android'
+               and node.get('resource-id') == 'android:id/aerr_close'
+               and node.get('text') == 'Close app' and node.get('enabled') == 'true'
+               and node.get('clickable') == 'true']
+    if len(buttons) != 1:
+        raise EvidenceError('Quickstep ANR close action is missing or ambiguous')
+    return buttons[0]
+
+
+def close_quickstep_anr(tree, output, report):
+    # Only the exact stock-launcher ANR seen on the owned API35 image. App
+    # crashes/ANRs and unknown dialogs remain failures; never restart the app.
+    if report['api'] != '35' or quickstep_anr_button(tree) is None:
+        return False
+    if report.get('systemDialogs'):
+        raise EvidenceError('Quickstep ANR recurred; capture environment is not stable')
+    owned_device(output)
+    if identity(report['package']) != report['installation']:
+        raise EvidenceError('Installation identity changed before system-dialog handling')
+    screenshot(output, 'quickstep-anr')
+    _, current = hierarchy()
+    button = quickstep_anr_button(current)
+    if button is None:
+        report['systemDialogs'] = [dict(kind='Quickstep ANR', action='disappeared before input',
+                                      phase=report['phase'])]
+        return True
+    bounds = text_bounds(button)
+    report['systemDialogs'] = [dict(kind='Quickstep ANR', action='close launcher',
+                                  phase=report['phase'])]
+    adb('shell', 'input', 'tap', str((bounds['left'] + bounds['right']) // 2),
+        str((bounds['top'] + bounds['bottom']) // 2))
+    return True
+
+
+def wait_for(package, label_values, contains=False, node_class=None, *, capture_context=None):
     deadline = time.monotonic() + 45
     while time.monotonic() < deadline:
         raw, tree = hierarchy()
+        if capture_context is not None and close_quickstep_anr(tree, *capture_context):
+            time.sleep(0.5)
+            continue
         for node in tree.iter('node'):
             text = node.get('text', '')
             if (node.get('package') == package
@@ -494,7 +538,8 @@ def main(kind=None):
         launch = adb('shell', 'am', 'start', '-W', '-n', f'{package}/{activity}')
         (output / 'launch.txt').write_bytes(launch.stdout + launch.stderr)
         if kind == 'demo':
-            wait_for(package, labels('ui_demo_navigation_001'), contains=True)
+            wait_for(package, labels('ui_demo_navigation_001'), contains=True,
+                     capture_context=(output, report))
             # The fresh offline demo loads the fixed 50-patient fixture. Its short,
             # unconstrained heading exposes text growth without notice-line wrapping.
             headings = {label.replace('%1$s', '50')
@@ -531,7 +576,8 @@ def main(kind=None):
                 raise EvidenceError('Large-text capture is identical to the normal capture')
             report['captures'].append('demo-large-text')
         else:
-            raw, _ = wait_for(package, labels('ui_project_setup_screen_039'))
+            raw, _ = wait_for(package, labels('ui_project_setup_screen_039'),
+                              capture_context=(output, report))
             visible = {node.get('text') for node in ET.fromstring(raw).iter('node')
                        if node.get('package') == package}
             # These retired choices must stay absent; they have no production resources.
@@ -615,7 +661,8 @@ def main(kind=None):
         (output / 'provenance.json').write_text(json.dumps(report, indent=2) + '\n')
         text = ('## Emulator visual capture\n\n' + f'{kind} build; API {report["api"]}; last phase: {report["phase"]}.\n'
                 + f'Captured: {", ".join(report["captures"]) or "none"}. Failure: {report.get("failure", "none")}. '
-                + f'Cleanup/capture limitations: {len(report["cleanupErrors"])}.\n\n'
+                + f'Cleanup/capture limitations: {len(report["cleanupErrors"])}. '
+                + f'Launcher-dialog observations: {len(report.get("systemDialogs", []))}.\n\n'
                 'Startup/demo evidence only. No instrumentation suite, functional-regression, accessibility or human visual acceptance claim.\n'
                 'Network radios were requested off; this is not packet-level network isolation proof.\n')
         (output / 'results.md').write_text(text)
