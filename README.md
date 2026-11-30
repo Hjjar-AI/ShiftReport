@@ -27,9 +27,11 @@ Continuous ward, optional profiles, multiline clinical/labs and inline text/done
 
 [Arabic Telegram setup](docs/guides/telegram-setup.md).
 
+The clinical APK opens Join/Create. The separate Demo APK can be installed alongside it and opens the offline demo directly.
+
 | Path | Use |
 |---|---|
-| Demo | In-memory beverage patients/tree doctors; real offline forms/tasks/cards/dashboard/preferences and explicit DEMO-labelled PDF export. No credentials, Telegram or clinical DB writes; reset/exit discards changes. |
+| Separate Demo APK | In-memory sample-CSV food/drink patients and tree doctors; real offline forms/tasks/cards/dashboard/preferences and explicit DEMO-labelled PDF export. No credentials, Telegram or clinical DB writes; reset/exit discards clinical changes. Isolated appearance choices may persist. |
 | Join (default) | Import administrator’s protected `.srjoin.json`/password; bot/group/topics/key come from the file. Validation retrieves pinned doctors; no manual join fields. |
 | Create | BotFather bot, group admin/send/pin rights, hospital/group/optional topics and first admin; optionally generate shared encryption key. Existing Android pin requires explicit reviewed override; old history remains. |
 
@@ -54,6 +56,8 @@ Admin mutations are authorized below navigation; clinical saves retain existence
 ## Developer commands
 
 Run these existing Android commands from the Android project directory:
+
+Follow the [workstation preflight and build guide](docs/guides/android/build.md#cached-verification-without-packaging) before execution. On the shared workstation, `./gradlew --stop` affects daemons for the selected Gradle version in the common Gradle home, including other projects using them; coordinate before stopping them. For verification builds, add `-Pshiftreport.autoVersion=false` to preserve the recorded app version.
 
 ```bash
 cd android
@@ -93,5 +97,7 @@ app/build/outputs/apk/debug/
 app/build/outputs/apk/release/
 app/build/outputs/bundle/release/
 ```
+
+On this registered shared workstation, the corresponding module directory is `/opt/android-shared/gradle/projects/shiftreport/17cf4930468dcc70/build/app/`; explicit build-root overrides take precedence. See [build paths and APK exports](docs/guides/android/build.md#find-the-apk) for the managed output and exported copies.
 
 Release requires a protected production keystore and has no debug-key fallback. See the [cache/signing guide](docs/guides/android/build.md); never commit signing material or credentials.
