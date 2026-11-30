@@ -36,7 +36,17 @@ jobs:
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: release-apk-unsigned-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
-        path: ci-output/release-apk/
+        path: |
+          ci-output/release-apk/
+          !ci-output/release-apk/gradle.log
+        retention-days: 1
+        if-no-files-found: warn
+    - name: Retain release build diagnostics separately
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: release-build-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: ci-output/release-apk/gradle.log
         retention-days: 1
         if-no-files-found: warn
   startup:
@@ -97,11 +107,26 @@ jobs:
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
         script: python3 .github/scripts/capture-emulator.py
-    - name: Retain release startup evidence
+    - name: Retain small release startup diagnostics
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: release-startup-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
-        path: ci-output/emulator/
+        name: release-startup-diagnostics-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: |
+          ci-output/emulator/**/*.json
+          ci-output/emulator/**/*.xml
+          ci-output/emulator/**/*.md
+          ci-output/emulator/**/*.txt
+          ci-output/emulator/**/*.log
+        retention-days: 1
+        if-no-files-found: warn
+    - name: Retain release startup media separately
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: release-startup-media-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: |
+          ci-output/emulator/**/*.png
+          ci-output/emulator/**/*.mp4
         retention-days: 1
         if-no-files-found: warn

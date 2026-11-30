@@ -295,7 +295,7 @@ class WardPatientActionsTest {
 
     @Test fun `failed form save retains complete latest autosaved add and edit input`() = runTest {
         val persisted = mutableMapOf<String, String>()
-        coEvery { settings.put(any(), any()) } answers { persisted[firstArg()] = secondArg(); Unit }
+        coEvery { settings.put(any(), any()) } answers { persisted[firstArg()] = secondArg() }
         coEvery { mutations.addPatientFromForm(row, shift.id, null) } throws java.io.IOException("synthetic clinical write failure")
         coEvery { mutations.updatePatientFromForm(row, shift.id) } throws java.io.IOException("synthetic clinical write failure")
         val actions = loadedActions()

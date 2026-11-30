@@ -195,34 +195,132 @@ def text_bounds(node):
                 width=right - left, height=bottom - top)
 
 
+def verified_build_apk(kind):
+    if (kind not in ('debug', 'demo', 'instrumentation', 'release')
+            or os.environ.get('GITHUB_ACTIONS') != 'true'
+            or os.environ.get('RUNNER_ENVIRONMENT') != 'github-hosted'):
+        raise EvidenceError('Reviewed hosted APK input required')
+    directory = ROOT / f'ci-output/{kind}-apk'
+    packages = list(directory.glob('*.apk'))
+    if len(packages) != 1 or packages[0].is_symlink():
+        raise EvidenceError('Expected exactly one regular APK input')
+    apk = packages[0]
+    for name in ('build-info.json', 'SHA256SUMS.txt'):
+        if (directory / name).is_symlink() or not (directory / name).is_file():
+            raise EvidenceError('Regular APK provenance/checksum required')
+    receipt = json.loads((directory / 'build-info.json').read_text())
+    digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+    expected = dict(operation=kind + '-apk', sourceCommit=os.environ['GITHUB_SHA'],
+                    run=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN_ATTEMPT'],
+                    apk=apk.name, sha256=digest,
+                    versionProperties=(ROOT / 'android/gradle/app-version.properties').read_text().strip())
+    if receipt != expected or (directory / 'SHA256SUMS.txt').read_text().splitlines() != [f'{digest}  {apk.name}']:
+        raise EvidenceError('APK source/run/attempt/version/checksum provenance mismatch')
+    return apk
+
+
+def font_observation(report):
+    result = adb('shell', 'settings', 'get', 'system', 'font_scale', check=False, timeout=5)
+    value = result.stdout.decode(errors='replace').strip()
+    numeric = re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', value)
+    observation = dict(provider=value if value == 'null' or numeric else 'unexpected',
+                       providerExitCode=result.returncode)
+    if report['api'] == '23':
+        # Android 6 prints its effective global Configuration in this dump.
+        # Retain only the font number, never the activity/process dump itself.
+        result = adb('shell', 'dumpsys', 'activity', 'activities', check=False, timeout=5)
+        scales = set(re.findall(rb'^\s*mConfiguration: \{([0-9]+(?:\.[0-9]+)?)\s',
+                                result.stdout, re.M))
+        observation.update(configurationExitCode=result.returncode,
+                           effectiveScale=float(next(iter(scales))) if len(scales) == 1 else None)
+    return observation
+
+
+def select_android6_font(scale):
+    adb('shell', 'am', 'start', '-W', '-a', 'android.settings.DISPLAY_SETTINGS')
+    _, row = wait_for('com.android.settings', {'Font size'})
+    bounds = text_bounds(row)
+    adb('shell', 'input', 'tap', str((bounds['left'] + bounds['right']) // 2),
+        str((bounds['top'] + bounds['bottom']) // 2))
+    _, option = wait_for('com.android.settings', {'Normal' if scale == '1.0' else 'Huge'},
+                         node_class='android.widget.CheckedTextView')
+    bounds = text_bounds(option)
+    adb('shell', 'input', 'tap', str((bounds['left'] + bounds['right']) // 2),
+        str((bounds['top'] + bounds['bottom']) // 2))
+    wait_for('com.android.settings', {'Font size'})
+
+
 def set_font_scale(scale, report):
     if scale not in ('1.0', '1.3'):
         raise EvidenceError('Unreviewed capture font scale')
-    method = 'settings-provider'
-    if report['api'] == '23':
-        # Android 6 DisplaySettings calls updatePersistentConfiguration; writing
-        # Settings.System alone does not update ActivityManager's configuration.
-        # This is the stock English Settings app on our verified disposable AVD.
-        # https://android.googlesource.com/platform/packages/apps/Settings/+/android-6.0.1_r1/src/com/android/settings/DisplaySettings.java
+    legacy = report['api'] == '23'
+    request = dict(scale=scale, method='android6-display-settings' if legacy else 'settings-provider',
+                   observations=[], applied=False)
+    report.setdefault('fontScaleRequests', []).append(request)
+    if legacy:
         owned_device()
-        adb('shell', 'am', 'start', '-W', '-a', 'android.settings.DISPLAY_SETTINGS')
-        _, row = wait_for('com.android.settings', {'Font size'})
-        bounds = text_bounds(row)
-        adb('shell', 'input', 'tap', str((bounds['left'] + bounds['right']) // 2),
-            str((bounds['top'] + bounds['bottom']) // 2))
-        _, option = wait_for('com.android.settings', {'Normal' if scale == '1.0' else 'Huge'},
-                             node_class='android.widget.CheckedTextView')
-        bounds = text_bounds(option)
-        adb('shell', 'input', 'tap', str((bounds['left'] + bounds['right']) // 2),
-            str((bounds['top'] + bounds['bottom']) // 2))
-        adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
-        method = 'android6-display-settings'
+        before = font_observation(report)
+        request['before'] = before
+        # Selecting the existing default may make no persistent change on Android 6.
+        # Force a different configuration first, then select the requested value.
+        alternate = '1.3' if scale == '1.0' else '1.0'
+        select_android6_font(alternate)
+        select_android6_font(scale)
     else:
         adb('shell', 'settings', 'put', 'system', 'font_scale', scale)
-    observed = adb('shell', 'settings', 'get', 'system', 'font_scale').stdout.decode().strip()
-    if not re.fullmatch(r'1\.(?:0+|30*)', observed) or float(observed) != float(scale):
-        raise EvidenceError('Requested capture font scale did not apply')
-    report.setdefault('fontScaleRequests', []).append(dict(scale=scale, method=method))
+    deadline = time.monotonic() + 15
+    settled = 0
+    while time.monotonic() < deadline:
+        observed = font_observation(report)
+        request['observations'].append(observed)
+        value = observed['provider']
+        numeric_matches = (re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', value) is not None
+                           and float(value) == float(scale))
+        provider_matches = observed['providerExitCode'] == 0 and (
+            numeric_matches or legacy and value == 'null')
+        effective_matches = (not legacy or observed.get('configurationExitCode') == 0
+                             and observed.get('effectiveScale') == float(scale))
+        settled = settled + 1 if provider_matches and effective_matches else 0
+        if settled == 2:
+            request['applied'] = True
+            if legacy:
+                adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+            return
+        time.sleep(0.5)
+    raise EvidenceError('Requested capture font configuration did not settle')
+
+
+def application_process(package, report):
+    legacy = report['api'] == '23'
+    result = adb('shell', 'ps' if legacy else 'pidof', *([] if legacy else [package]), check=False)
+    observation = dict(method='android6-ps-exact-name' if legacy else 'pidof',
+                       exitCode=result.returncode, pids=[])
+    report.setdefault('processObservations', []).append(observation)
+    if legacy:
+        lines = result.stdout.decode(errors='replace').splitlines()
+        headers = [line.split() for line in lines if line.split()[:1] == ['USER']
+                   and 'PID' in line.split() and line.split()[-1:] == ['NAME']]
+        valid = len(headers) == 1
+        header = headers[0] if valid else []
+        observation['formatRecognized'] = valid
+        if valid:
+            index = header.index('PID')
+            for line in lines:
+                fields = line.split()
+                if len(fields) > index and fields[-1] == package and fields[index].isdigit():
+                    observation['pids'].append(int(fields[index]))
+    else:
+        value = result.stdout.strip()
+        if re.fullmatch(rb'[0-9]+(?:\s+[0-9]+)*', value):
+            observation['pids'] = [int(pid) for pid in value.split()]
+    if result.returncode or len(observation['pids']) != 1:
+        raise EvidenceError('Expected one release application process; numeric observations retained')
+    pid = observation['pids'][0]
+    command = adb('exec-out', 'cat', f'/proc/{pid}/cmdline', check=False)
+    observation['commandMatches'] = command.returncode == 0 and command.stdout.split(b'\0')[0] == package.encode()
+    if not observation['commandMatches']:
+        raise EvidenceError('Release process command identity unconfirmed')
+    return pid
 
 
 def wait_for_text_geometry(package, text, evidence, normal=None):
@@ -269,10 +367,7 @@ def main(kind=None):
         probe = adb('shell', 'pm', 'path', package, check=False)
         if probe.returncode not in (0, 1) or probe.stdout.strip() or probe.stderr.strip():
             raise EvidenceError('Existing package found; refusing replacement or data clearing')
-        paths = list((ROOT / f'ci-output/{kind}-apk').glob('*.apk'))
-        if len(paths) != 1:
-            raise EvidenceError('Expected one fresh application APK')
-        apk = paths[0]
+        apk = verified_build_apk(kind)
         tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
         if kind == 'release':
             source_hash = hashlib.sha256(apk.read_bytes()).hexdigest()
@@ -324,6 +419,7 @@ def main(kind=None):
         report['phase'] = 'disable network radios'
         disable_network_radios(report)
         if kind == 'demo':
+            report['phase'] = 'normal font configuration'
             set_font_scale('1.0', report)
         recorder_log = (output / 'recorder.log').open('wb')
         recorder = subprocess.Popen(['adb', '-s', SERIAL, 'shell', 'screenrecord', '--size', '360x640',
@@ -347,8 +443,9 @@ def main(kind=None):
             screenshot(output, 'demo')
             report['captures'].append('demo')
             normal_hash = hashlib.sha256((output / 'demo.png').read_bytes()).hexdigest()
-            report['phase'] = 'large demo text geometry'
+            report['phase'] = 'large font configuration'
             set_font_scale('1.3', report)
+            report['phase'] = 'large demo text geometry'
             # A fresh activity observes the new font configuration on API 23 too.
             # This is the verified disposable demo installation; no data is cleared.
             owned_device(output)
@@ -382,12 +479,12 @@ def main(kind=None):
             screenshot(output, 'setup')
             report['captures'].append('setup')
         if kind == 'release':
-            pid = adb('shell', 'pidof', package).stdout.strip()
-            if not re.fullmatch(rb'\d+', pid):
-                raise EvidenceError('Expected one release application process')
+            report['phase'] = 'release process identity'
+            pid = application_process(package, report)
+            report['phase'] = 'release process survival'
             for _ in range(3):
                 time.sleep(10)
-                if adb('shell', 'pidof', package).stdout.strip() != pid:
+                if application_process(package, report) != pid:
                     raise EvidenceError('Minified release process exited/restarted during observation')
             report['releaseProcessSurvivalSeconds'] = 30
         report['phase'] = 'capture completed'
@@ -451,7 +548,8 @@ def main(kind=None):
                 report['cleanupErrors'].append('Throwaway signing workspace cleanup unconfirmed')
         (output / 'provenance.json').write_text(json.dumps(report, indent=2) + '\n')
         text = ('## Emulator visual capture\n\n' + f'{kind} build; API {report["api"]}; last phase: {report["phase"]}.\n'
-                + f'Captured: {", ".join(report["captures"]) or "none"}. Cleanup/capture limitations: {len(report["cleanupErrors"])}.\n\n'
+                + f'Captured: {", ".join(report["captures"]) or "none"}. Failure: {report.get("failure", "none")}. '
+                + f'Cleanup/capture limitations: {len(report["cleanupErrors"])}.\n\n'
                 'Startup/demo evidence only. No instrumentation suite, functional-regression, accessibility or human visual acceptance claim.\n'
                 'Network radios were requested off; this is not packet-level network isolation proof.\n')
         (output / 'results.md').write_text(text)

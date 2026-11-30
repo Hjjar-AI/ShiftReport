@@ -32,10 +32,65 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  emulator:
+  build:
     if: ${{ inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    steps:
+    - name: Check out repository
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Set up Android build tooling
+      uses: ./.github/actions/setup-android
+      with:
+        instrumentation-cache: ${{ inputs.operation != 'capture' && 'true' || 'false' }}
+    - name: Build the current application without reserving a version
+      run: python3 .github/scripts/hosted-android.py debug-apk
+    - name: Build the standalone demo only for capture
+      if: ${{ inputs.operation != 'instrumentation' }}
+      run: python3 .github/scripts/hosted-android.py demo-apk
+    - name: Build existing instrumentation only when selected
+      if: ${{ inputs.operation != 'capture' }}
+      run: python3 .github/scripts/hosted-android.py instrumentation-apk
+    - name: Retain the single verified APK bundle for both APIs
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: emulator-apks-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: |
+          ci-output/debug-apk/*.apk
+          ci-output/debug-apk/SHA256SUMS.txt
+          ci-output/debug-apk/build-info.json
+          ci-output/demo-apk/*.apk
+          ci-output/demo-apk/SHA256SUMS.txt
+          ci-output/demo-apk/build-info.json
+          ci-output/instrumentation-apk/*.apk
+          ci-output/instrumentation-apk/SHA256SUMS.txt
+          ci-output/instrumentation-apk/build-info.json
+        retention-days: 1
+        if-no-files-found: error
+    - name: Retain small build diagnostics independently of APKs
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: emulator-build-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: |
+          ci-output/debug-apk/gradle.log
+          ci-output/debug-apk/results.md
+          ci-output/demo-apk/gradle.log
+          ci-output/demo-apk/results.md
+          ci-output/instrumentation-apk/gradle.log
+          ci-output/instrumentation-apk/results.md
+        retention-days: 1
+        if-no-files-found: warn
+  emulator:
+    needs: build
+    if: ${{ inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -48,18 +103,22 @@ jobs:
         persist-credentials: false
     - name: Prepare evidence directory
       run: mkdir -p ci-output/emulator
-    - name: Set up Android tooling
-      uses: ./.github/actions/setup-android
+    - name: Select JDK 21 without Gradle caches
+      uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78
       with:
-        instrumentation-cache: ${{ inputs.operation != 'capture' && 'true' || 'false' }}
-    - name: Build the current application without reserving a version
-      run: python3 .github/scripts/hosted-android.py debug-apk
-    - name: Build the standalone demo for visual capture
-      if: ${{ inputs.operation != 'instrumentation' }}
-      run: python3 .github/scripts/hosted-android.py demo-apk
-    - name: Build existing instrumentation only when selected
-      if: ${{ inputs.operation != 'capture' }}
-      run: python3 .github/scripts/hosted-android.py instrumentation-apk
+        distribution: temurin
+        java-version: '21'
+    - name: Ensure pinned inspection tools
+      run: bash .github/scripts/ensure-android-sdk.sh build-tools
+    - name: Download this run and attempt APK bundle
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: gh run download "$GITHUB_RUN_ID" --name "emulator-apks-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output
+    - name: Verify the selected APK provenance before starting an AVD
+      env:
+        CI_EMULATOR_OPERATION: ${{ inputs.operation }}
+      run: python3 .github/scripts/run-emulator.py verify-inputs
     - name: Enable KVM on the ephemeral hosted runner
       shell: bash
       run: |
@@ -88,16 +147,30 @@ jobs:
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
         script: python3 .github/scripts/run-emulator.py
-    - name: Retain visual evidence and failure diagnostics for one day
+    - name: Retain small phase diagnostics independently of media
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: emulator-evidence-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        name: emulator-diagnostics-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
         path: |
-          ci-output/emulator/
-          ci-output/instrumentation/
-          ci-output/debug-apk/
-          ci-output/demo-apk/
-          ci-output/instrumentation-apk/
+          ci-output/emulator/**/*.json
+          ci-output/emulator/**/*.xml
+          ci-output/emulator/**/*.md
+          ci-output/emulator/**/*.txt
+          ci-output/emulator/**/*.log
+          ci-output/instrumentation/*.json
+          ci-output/instrumentation/*.md
+          ci-output/instrumentation/*.txt
         retention-days: 1
-        if-no-files-found: error
+        if-no-files-found: warn
+    - name: Retain screenshots and recordings separately
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: emulator-media-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: |
+          ci-output/emulator/**/*.png
+          ci-output/emulator/**/*.mp4
+          ci-output/instrumentation/*.png
+        retention-days: 1
+        if-no-files-found: warn

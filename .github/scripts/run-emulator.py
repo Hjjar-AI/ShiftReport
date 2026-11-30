@@ -141,10 +141,8 @@ def instrument(capture):
                   expected=len(expected), results=[], cleanupErrors=[])
     started = None
     try:
-        application = list((ROOT / 'ci-output/debug-apk').glob('*.apk'))
-        tests = list((ROOT / 'ci-output/instrumentation-apk').glob('*.apk'))
-        if len(application) != 1 or len(tests) != 1:
-            raise capture.EvidenceError('One fresh application and instrumentation APK required')
+        application = [capture.verified_build_apk('debug')]
+        tests = [capture.verified_build_apk('instrumentation')]
         manifest = subprocess.run([str(analyzer), 'manifest', 'print', str(tests[0])],
                                   capture_output=True, text=True, check=True, timeout=60).stdout
         tree = ET.fromstring(manifest)
@@ -223,9 +221,15 @@ def instrument(capture):
             except Exception:
                 report['cleanupErrors'].append('Owned package cleanup unconfirmed: ' + package)
         (OUTPUT / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
-        text = (f'## Offline instrumentation\n\nAPI {report["api"]}; expected {len(expected)} cases; '
-                f'observed {len(report["results"])}; cleanup limitations {len(report["cleanupErrors"])}.\n'
-                'See per-case statuses; a missing/skipped case is not a pass. No live Telegram, physical device or human acceptance.\n')
+        passed = sum(case['status'] == 0 for case in report['results'])
+        failed = sum(case['status'] in (-1, -2) for case in report['results'])
+        skipped = sum(case['status'] in (-3, -4) for case in report['results'])
+        text = (f'## Offline instrumentation\n\nAPI {report["api"]}; expected {len(expected)}; '
+                f'observed {len(report["results"])}; passed {passed}; failed {failed}; skipped {skipped}; '
+                f'unobserved {len(expected) - len(report["results"])}.\n'
+                f'Last phase: {report["phase"]}. Failure: {report.get("failure", "none")}. '
+                f'Cleanup limitations: {len(report["cleanupErrors"])}.\n'
+                'No live Telegram, physical device or human acceptance.\n')
         (OUTPUT / 'results.md').write_text(text)
         with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as stream:
             stream.write(text)
@@ -233,8 +237,7 @@ def instrument(capture):
         raise capture.EvidenceError('Instrumentation cleanup incomplete')
 
 
-def main():
-    capture = load_capture()
+def main(capture):
     mode = os.environ['CI_EMULATOR_OPERATION']
     if mode not in ('capture', 'instrumentation', 'both'):
         raise capture.EvidenceError('Unknown emulator operation')
@@ -261,7 +264,41 @@ def main():
 
 
 if __name__ == '__main__':
+    capture = None
     try:
-        main()
-    except Exception:
-        sys.exit('Emulator operation incomplete; inspect retained phase evidence. No pass claimed.')
+        capture = load_capture()
+        if sys.argv[1:] == ['verify-inputs']:
+            mode = os.environ['CI_EMULATOR_OPERATION']
+            if mode not in ('capture', 'instrumentation', 'both'):
+                raise ValueError('Unknown emulator input selection')
+            kinds = ['debug']
+            if mode != 'instrumentation':
+                kinds.append('demo')
+            if mode != 'capture':
+                kinds.append('instrumentation')
+            report = dict(phase='APK input provenance', selected=kinds, verified=[],
+                          sourceCommit=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
+                          attempt=os.environ['GITHUB_RUN_ATTEMPT'])
+            try:
+                for kind in kinds:
+                    capture.verified_build_apk(kind)
+                    report['verified'].append(kind)
+            except Exception as error:
+                report['failure'] = capture.failure_reason(error)
+                raise
+            finally:
+                capture.OUTPUT.mkdir(parents=True, exist_ok=True)
+                (capture.OUTPUT / 'input-provenance.json').write_text(json.dumps(report, indent=2) + '\n')
+                text = (f'## APK input provenance\n\nSelected {len(kinds)}; verified {len(report["verified"])}. '
+                        f'Failure: {report.get("failure", "none")}.\n')
+                (capture.OUTPUT / 'input-provenance.md').write_text(text)
+                with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as summary:
+                    summary.write(text)
+            print('Source/run/attempt/version/checksum provenance verified for selected APK inputs.')
+        elif sys.argv[1:]:
+            raise ValueError('Unknown emulator operation arguments')
+        else:
+            main(capture)
+    except Exception as error:
+        reason = capture.failure_reason(error) if capture else type(error).__name__ + ': details withheld'
+        sys.exit('Emulator operation incomplete: ' + reason + '. Inspect retained phase evidence; no pass claimed.')

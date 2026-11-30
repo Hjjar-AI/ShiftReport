@@ -18,7 +18,7 @@ abstract class DeliveryFixture(
     protected val raw = MutableStateFlow<String?>(null)
     protected fun ledger() = ReportDeliveryLedger(settings, sessions, doctors)
     protected fun acceptLedgerWrites() {
-        coEvery { settings.put("report_delivery_ledger", any()) } answers { raw.value = secondArg(); Unit }
+        coEvery { settings.put("report_delivery_ledger", any()) } answers { raw.value = secondArg() }
     }
     @Before fun openLedger() {
         coEvery { settings.get("report_delivery_ledger") } answers { raw.value }

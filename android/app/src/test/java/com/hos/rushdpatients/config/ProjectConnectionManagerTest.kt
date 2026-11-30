@@ -121,7 +121,6 @@ class ProjectConnectionManagerTest {
     @Test fun projectChangedDuringTokenPreparationInvalidatesReview() = runBlocking<Unit> {
         coEvery { telegram.validateReplacementToken(replacement, -100, 12345) } coAnswers {
             every { projects.current() } returns current.copy(doctorsTopicId = 88)
-            Unit
         }
         assertThrows(IllegalStateException::class.java) { runBlocking { manager.prepareToken(replacement) } }
         verify(exactly = 0) { projects.replaceBotToken(any(), any(), any(), any()) }

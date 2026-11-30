@@ -154,6 +154,8 @@ def main():
                     allowed = job_id == 'cleanup' and job['permissions'] == {'contents': 'write'}
                 if name == 'release.yml':
                     allowed = job_id == 'startup' and job['permissions'] == {'contents': 'read', 'actions': 'read'}
+                if name == 'emulator.yml':
+                    allowed = job_id == 'emulator' and job['permissions'] == {'contents': 'read', 'actions': 'read'}
                 need(allowed,
                      f'{name}: unexpected job permissions')
             if name in SIGNING_FILES and job_id == 'sign':
@@ -186,7 +188,16 @@ def main():
                 need(len(artifacts) == 1 and '${{ matrix.operation }}' in artifacts[0].get('name', '')
                      and artifacts[0].get('path') == 'ci-output/${{ matrix.operation }}/',
                      f'{name}: independent operations require distinct artifacts')
-            if name == 'emulator.yml':
+            if name == 'emulator.yml' and job_id == 'emulator':
+                need(job.get('needs') == 'build' and not any(
+                    step.get('uses') == ANDROID_SETUP or 'hosted-android.py' in step.get('run', '')
+                    for step in job['steps']),
+                    f'{name}: AVD jobs must reuse the build job APKs without Gradle execution')
+                need(any(step.get('run') == 'python3 .github/scripts/run-emulator.py verify-inputs'
+                         and step.get('env') == {'CI_EMULATOR_OPERATION': '${{ inputs.operation }}'}
+                         for step in job['steps']), f'{name}: verify shared APK source/run/attempt/checksums before the AVD')
+                need(any(step.get('run') == 'gh run download "$GITHUB_RUN_ID" --name "emulator-apks-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output'
+                         for step in job['steps']), f'{name}: only this run and attempt APK bundle may be downloaded')
                 strategy = job.get('strategy', {})
                 need(strategy.get('max-parallel') == 1 and strategy.get('fail-fast') is False
                      and strategy.get('matrix') == {'api': "${{ fromJSON(inputs.api == 'both' && '[23,35]' || inputs.api == '23' && '[23]' || inputs.api == '35' && '[35]' || 'invalid-api-selection') }}"},
@@ -224,7 +235,7 @@ def main():
                      and runners[0].get('with', {}).get('api-level') == '${{ matrix.api }}'
                      and runners[0].get('with', {}).get('emulator-port') == 5554,
                      f'{name}: inspected-release dependency and serial owned API 23/35 AVDs required')
-            if name == 'emulator.yml' or (name == 'release.yml' and job_id == 'startup'):
+            if (name == 'emulator.yml' and job_id == 'emulator') or (name == 'release.yml' and job_id == 'startup'):
                 cache_input = data['on']['workflow_dispatch']['inputs'].get('cache_image', {})
                 cache_steps = [step for step in job['steps']
                                if step.get('uses') == './.github/actions/cache-system-image']
@@ -234,7 +245,22 @@ def main():
                      and cache_steps[0].get('with') == {'api-level': api_level},
                      f'{name}: exact per-API SDK image cache must be opt-in')
             setup = [step for step in job['steps'] if step.get('uses') == ANDROID_SETUP]
-            if name == 'emulator.yml':
+            if name == 'emulator.yml' and job_id == 'build':
+                operations = [step.get('run') for step in job['steps'] if 'hosted-android.py' in step.get('run', '')]
+                need(operations == ['python3 .github/scripts/hosted-android.py debug-apk',
+                                    'python3 .github/scripts/hosted-android.py demo-apk',
+                                    'python3 .github/scripts/hosted-android.py instrumentation-apk'],
+                     f'{name}: build each selected APK exactly once before the API matrix')
+                conditional = {step.get('run'): step.get('if') for step in job['steps']}
+                need(conditional.get(operations[1]) == "${{ inputs.operation != 'instrumentation' }}"
+                     and conditional.get(operations[2]) == "${{ inputs.operation != 'capture' }}",
+                     f'{name}: unselected demo/instrumentation builds must remain excluded')
+                bundles = [step for step in job['steps'] if step.get('with', {}).get('name', '').startswith('emulator-apks-')]
+                expected_paths = [f'ci-output/{kind}-apk/{file}' for kind in ('debug', 'demo', 'instrumentation')
+                                  for file in ('*.apk', 'SHA256SUMS.txt', 'build-info.json')]
+                need(len(bundles) == 1 and bundles[0].get('with', {}).get('path', '').splitlines() == expected_paths
+                     and bundles[0].get('with', {}).get('if-no-files-found') == 'error',
+                     f'{name}: one APK-only bundle with matching provenance/checksums required')
                 need(len(setup) == 1 and setup[0].get('with') == {
                     'instrumentation-cache': "${{ inputs.operation != 'capture' && 'true' || 'false' }}"},
                     f'{name}: prefer instrumentation dependencies only when building the instrumentation APK')

@@ -69,7 +69,7 @@ def main(kind):
                 "launchable-activity: name='com.hos.rushdpatients.DemoActivity'" not in badging
                 or re.search(r"^uses-permission(?:-sdk-\d+)?: name='android\.permission\.(?:INTERNET|ACCESS_NETWORK_STATE)'", badging, re.M)):
             raise ValueError('Unexpected demo launcher or network permission')
-        command([str(tools / 'zipalign'), '-c', '4', str(apk)], public_environment)
+        command([str(tools / 'zipalign'), '-c', '-P', '16', '4', str(apk)], public_environment)
 
     inspect(package)
     mapping = source / 'mapping/mapping.txt' if kind in ('release', 'debug-update') else None

@@ -114,11 +114,11 @@ def main(apk):
                 if path.is_symlink() or package.read('assets/' + path.relative_to(assets).as_posix()) != path.read_bytes():
                     raise ValueError('Packaged public asset differs from source')
                 checked += 1
-    subprocess.run([str(tools / 'zipalign'), '-c', '4', str(apk)], capture_output=True, check=True, timeout=30)
+    subprocess.run([str(tools / 'zipalign'), '-c', '-P', '16', '4', str(apk)], capture_output=True, check=True, timeout=30)
     receipt = dict(package=manifest.get('package'), versionCode=int(version['versionCode']),
                    versionName=version['versionName'], apkSha256=hashlib.sha256(apk.read_bytes()).hexdigest(),
                    sourceCommit=os.environ['GITHUB_SHA'], publicAssetsChecked=checked,
-                   permissions=sorted(permissions), nativeLibraries=native, nativeLoadAlignments=native_alignment,
+                   zipAlignmentPageKiB=16, permissions=sorted(permissions), nativeLibraries=native, nativeLoadAlignments=native_alignment,
                    signature='not established: this is the unsigned inspection build')
     (output / 'inspection.json').write_text(json.dumps(receipt, indent=2) + '\n')
     (output / 'manifest.xml').write_text(manifest_text)
