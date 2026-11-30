@@ -23,7 +23,7 @@ def adb(*arguments, check=True, timeout=30, input=None):
     operation = arguments[0] if arguments and arguments[0] in (
         'shell', 'exec-out', 'emu', 'install', 'pull', 'uninstall', 'logcat', 'get-state') else 'other'
     if operation == 'shell' and len(arguments) > 1 and arguments[1] in (
-            'getprop', 'pm', 'am', 'dumpsys', 'settings', 'svc', 'input', 'uiautomator'):
+            'getprop', 'pm', 'am', 'dumpsys', 'settings', 'svc', 'cmd', 'input', 'uiautomator'):
         operation += '/' + arguments[1]
     try:
         result = subprocess.run(['adb', '-s', SERIAL, *arguments], capture_output=True,
@@ -252,6 +252,18 @@ def wait_for(package, label_values, contains=False, node_class=None, *, capture_
 def disable_network_radios(report):
     started = time.monotonic()
     deadline = started + 30
+    modern = report['api'] == '35'
+    expected = dict(wifi_on='0', mobile_data='0')
+    commands = [('svc', 'wifi', 'disable'), ('svc', 'data', 'disable')]
+    if modern:
+        # A telephony disable request alone can leave mobile_data=1 on this
+        # image. Request airplane mode through ConnectivityService (which also
+        # broadcasts the change), and explicitly disable the persisted data
+        # preference. Never accept enabled mobile data as an offline result.
+        commands.insert(0, ('cmd', 'connectivity', 'airplane-mode', 'enable'))
+        commands.append(('settings', 'put', 'global', 'mobile_data', '0'))
+        expected['airplane_mode_on'] = '1'
+    report['networkControl'] = 'api35-airplane-service-and-data-preference' if modern else 'legacy-radio-services'
     report['networkObservations'] = []
     report['networkDisableRequests'] = []
     next_request = started
@@ -259,14 +271,14 @@ def disable_network_radios(report):
     while time.monotonic() < deadline:
         if time.monotonic() >= next_request:
             report['networkDisableRequests'].append(round((time.monotonic() - started) * 1000))
-            for service in ('wifi', 'data'):
+            for command in commands:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise EvidenceError('Network radios did not settle off within 30 seconds')
-                adb('shell', 'svc', service, 'disable', timeout=min(5, remaining))
+                adb('shell', *command, timeout=min(5, remaining))
             next_request = time.monotonic() + 5
         state = {}
-        for key in ('wifi_on', 'mobile_data'):
+        for key in expected:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise EvidenceError('Network radios did not settle off within 30 seconds')
@@ -276,7 +288,7 @@ def disable_network_radios(report):
         report['network'] = state
         report['networkObservations'].append(dict(
             elapsedMillis=round((time.monotonic() - started) * 1000), **state))
-        settled = settled + 1 if all(value == '0' for value in state.values()) else 0
+        settled = settled + 1 if state == expected else 0
         if settled == 2:
             return
         time.sleep(min(0.5, max(0, deadline - time.monotonic())))
