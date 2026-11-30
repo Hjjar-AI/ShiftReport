@@ -6,6 +6,8 @@ import com.hos.rushdpatients.data.db.AppDatabase
 import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.data.repository.*
 import com.hos.rushdpatients.domain.report.*
+import com.hos.rushdpatients.domain.sort.SortSpec
+import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import com.hos.rushdpatients.network.telegram.TelegramClient
 import com.hos.rushdpatients.network.telegram.dto.*
 import com.hos.rushdpatients.testutil.Fixtures
@@ -108,6 +110,22 @@ class PatientPublicationCoordinatorTest {
         val changes = KnownShiftSnapshot.changes(shift, rows, CsvCodec.encode(shift, published.patients))
         assertEquals(KnownShiftState.CHANGED, changes.state)
         assertEquals("later local edit", rows.single().labs)
+    }
+    @Test fun `changing saved sort after data review requires confirmation of a fresh snapshot`() = runBlocking<Unit> {
+        val reviewed = coordinator.prepareCsvPublication(shift.id)
+        val changed = shift.copy(sortSpecJson = SortSpecCodec.encode(SortSpec.EMPTY))
+        coEvery { shifts.getLatest() } returns changed
+        coEvery { shifts.getById(shift.id) } returns changed
+        val error = coordinator.uploadReviewedCsv(reviewed).exceptionOrNull()
+        assertTrue(error is ReportChangedSinceReviewException)
+        coVerify(exactly = 0) { telegram.sendDocument(any(), any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { remote.updateState(any()) }
+
+        coEvery { reports.build(shift.id) } answers { built().copy(shift = changed) }
+        val fresh = coordinator.prepareCsvPublication(shift.id)
+        assertEquals(changed.sortSpecJson, CsvBundleCodec.decode(fresh.csv).single().sortSpecJson)
+        assertTrue(coordinator.uploadReviewedCsv(fresh).isSuccess)
+        coVerify(exactly = 1) { telegram.sendDocument(any(), any(), any(), any(), any(), any(), any()) }
     }
     @Test fun `liveAssignmentRevocationOrActorChangeBlocksReviewedPublication`() = runBlocking<Unit> {
         val review = coordinator.prepareCsvPublication(shift.id)

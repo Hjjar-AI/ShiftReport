@@ -14,6 +14,8 @@ import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.data.repository.*
 import com.hos.rushdpatients.domain.auth.*
 import com.hos.rushdpatients.domain.report.*
+import com.hos.rushdpatients.domain.sort.SortSpec
+import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import com.hos.rushdpatients.network.ReportSender
 import com.hos.rushdpatients.network.SendResult
 import com.hos.rushdpatients.pdf.*
@@ -183,6 +185,24 @@ class ReportPreviewViewModelTest {
         assertNull(vm.state.value.error)
         vm.onPdfPreviewOpened(requireNotNull(vm.state.value.pdfPreviewUri))
         return vm
+    }
+
+    @Test fun `sort change after PDF review clears captured previews and blocks publication`() {
+        val vm = pdfRoutes()
+        val generation = vm.state.value.pdfReviewGeneration
+        assertTrue(vm.state.value.openedPdfUris.isNotEmpty())
+        shift = shift.copy(sortSpecJson = SortSpecCodec.encode(SortSpec.EMPTY))
+        vm.sendSelectedReports(true, setOf("oak"))
+        awaitIdle(vm)
+
+        assertNotNull(vm.state.value.reviewNotice)
+        assertTrue(vm.state.value.pdfReviewGeneration > generation)
+        assertNull(vm.state.value.pdfPreviewUri)
+        assertTrue(vm.state.value.pdfReviewUris.isEmpty())
+        assertTrue(vm.state.value.openedPdfUris.isEmpty())
+        coVerify(exactly = 0) { sync.uploadReviewedCsv(any()) }
+        coVerify(exactly = 0) { sender.sendPdfReport(any(), any(), any(), any(), any(), any()) }
+        coVerify(exactly = 0) { sender.sendSupervisorPdfReport(any(), any(), any(), any(), any(), any(), any(), any()) }
     }
 
     @Test fun `all selected destinations confirm before exact reviewed bytes are copied`() {

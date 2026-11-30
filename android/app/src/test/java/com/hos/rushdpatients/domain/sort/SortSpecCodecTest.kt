@@ -1,15 +1,11 @@
 package com.hos.rushdpatients.domain.sort
 
-import com.hos.rushdpatients.testutil.Fixtures
-import com.hos.rushdpatients.data.model.*
 import org.junit.Assert.*
 import org.junit.Test
-import java.time.Instant
-import java.time.LocalDate
 
 class SortSpecCodecTest {
     @Test fun `all fields directions and empty spec round trip`() {
-        for (spec in listOf(SortSpec.EMPTY, SortSpec.WORKBOOK,
+        for (spec in listOf(SortSpec.EMPTY, SortSpec.DEFAULT, SortSpec.SUPERVISOR, SortSpec.WORKBOOK,
             SortSpec(SortField.entries.map { SortLevel(it, SortDirection.DESC) }))) {
             assertEquals(spec, SortSpecCodec.decode(SortSpecCodec.encode(spec)))
         }

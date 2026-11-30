@@ -4,6 +4,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.R
+import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.testutil.openPatientEditor
 import com.hos.rushdpatients.testutil.ensureLabGroup
 import com.hos.rushdpatients.testutil.ProductionUiFixture
@@ -46,6 +47,23 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         compose.waitUntil(10000) { route == Routes.SETTINGS_DETAIL && settingsVm.state.value.uiPreferences.reducedMotion }
         compose.onNode(hasText(label) and isToggleable()).performScrollTo().assertIsOn()
         assertTrue(com.hos.rushdpatients.ui.theme.UiPreferences.decode(client.settings.get(com.hos.rushdpatients.config.AppConstants.SETTING_UI_PREFERENCES)).reducedMotion)
+    }
+    @Test fun appearanceCardDetailsOverridesEarlierWardHeaderChoice() = runBlocking<Unit> {
+        startNarrow()
+        compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_006)).performClick()
+        compose.waitUntil(10000) { ward.state.value.patientDetailsExpanded }
+        onMain { nav.navigate(Routes.SETTINGS) }
+        compose.waitUntil(10000) { route == Routes.SETTINGS && settingsVm.state.value.patientDetailsExpanded }
+        compose.onNodeWithText(label(R.string.ui_settings_screen_035)).performScrollTo().performClick()
+        compose.waitUntil(10000) { route == Routes.SETTINGS_DETAIL }
+        val details = compose.onNode(hasText(label(R.string.settings_expand_patient_cards)) and isToggleable())
+        details.performScrollTo().assertIsOn().performClick()
+        compose.waitUntil(10000) { !settingsVm.state.value.patientDetailsExpanded }
+        details.assertIsOff()
+        assertFalse(client.settings.getBoolean(AppConstants.SETTING_PATIENT_DETAILS_EXPANDED, true))
+        onMain { nav.popBackStack(Routes.WARD, inclusive = false) }
+        compose.waitUntil(10000) { route == Routes.WARD && !ward.state.value.patientDetailsExpanded }
+        compose.onNodeWithContentDescription(label(R.string.ui_patient_card_028)).assertExists()
     }
     @Test fun largeFontDoctorFormKeepsSaveReachableWhileTypingWithIme() = runBlocking<Unit> {
         startNarrow(); onMain { nav.navigate(Routes.DOCTORS) }

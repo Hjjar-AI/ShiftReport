@@ -1,5 +1,7 @@
 package com.hos.rushdpatients.ui.ward
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
@@ -7,6 +9,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.domain.sort.GroupByMode
+import com.hos.rushdpatients.domain.sort.SortField
+import com.hos.rushdpatients.domain.sort.SortSpec
+import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import com.hos.rushdpatients.testutil.ProductionUiFixture
 import com.hos.rushdpatients.ui.navigation.Routes
 import kotlinx.coroutines.runBlocking
@@ -19,7 +24,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class WardPresentationRegressionTest : ProductionUiFixture() {
     @get:Rule val compose = createEmptyComposeRule()
-    private fun label(id: Int) = client.context.getString(id)
+    private fun label(id: Int, vararg args: Any) = client.context.getString(id, *args)
     private fun start() {
         runBlocking { client.settings.put(AppConstants.SETTING_GROUP_BY_MODE, GroupByMode.NONE.name) }
         launch()
@@ -33,6 +38,49 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         compose.waitForIdle()
         compose.onNodeWithContentDescription(label(if (expand) R.string.ui_patient_card_027
             else R.string.ui_patient_card_028)).assertExists()
+    }
+    @Test fun wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice() {
+        runBlocking { client.shifts.updateSortSpec("today", SortSpecCodec.encode(SortSpec.SUPERVISOR)) }
+        start()
+        assertEquals(SortSpec.DEFAULT, ward.state.value.sortSpec)
+        assertEquals(SortSpecCodec.encode(SortSpec.DEFAULT), runBlocking { client.shifts.getById("today")?.sortSpecJson })
+        assertTrue(runBlocking { client.settings.getBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, false) })
+
+        runBlocking { client.wardMutations.setShiftSort("today", SortSpecCodec.encode(SortSpec.EMPTY), null) }
+        compose.waitUntil(10000) { ward.state.value.sortSpec == SortSpec.EMPTY }
+        recreateActivity()
+        compose.waitUntil(15000) { route == Routes.WARD && !ward.state.value.loading }
+        assertEquals(SortSpec.EMPTY, ward.state.value.sortSpec)
+        assertEquals(SortSpecCodec.encode(SortSpec.EMPTY), runBlocking { client.shifts.getById("today")?.sortSpecJson })
+    }
+    @Test fun dragIsDiscardedOnCancelAndAccessibleMoveSavesFromWardOptions() {
+        start()
+        val openOptions = compose.onNodeWithContentDescription(label(R.string.ui_ward_patient_list_controls_004), substring = true)
+        val name = compose.onNodeWithContentDescription(label(R.string.sort_reorder_field, label(R.string.ui_edit_patient_dialog_009)))
+        val gender = compose.onNodeWithContentDescription(label(R.string.sort_reorder_field, label(R.string.ui_patient_demographic_fields_010)))
+        val save = compose.onNodeWithText(label(R.string.ui_sort_sheet_009))
+        openOptions.performClick()
+        compose.onNodeWithText(label(R.string.ui_ward_patient_list_controls_010)).assertIsDisplayed()
+        compose.onNodeWithText(label(R.string.ui_ward_patient_list_controls_009)).assertDoesNotExist()
+        compose.onNodeWithText(label(R.string.ui_ward_patient_list_controls_011)).assertDoesNotExist()
+        save.assertIsNotEnabled()
+        val displacement = gender.fetchSemanticsNode().boundsInRoot.center.y - name.fetchSemanticsNode().boundsInRoot.center.y
+        assertTrue(displacement < 0)
+        name.performTouchInput { swipe(center, center + Offset(0f, displacement - 12f), durationMillis = 450) }
+        save.assertIsEnabled()
+        assertTrue(name.fetchSemanticsNode().boundsInRoot.center.y < gender.fetchSemanticsNode().boundsInRoot.center.y)
+        compose.onNodeWithText(label(R.string.ui_cancel)).performClick()
+        assertEquals(SortSpec.DEFAULT, ward.state.value.sortSpec)
+
+        openOptions.performClick()
+        save.assertIsNotEnabled()
+        val move = name.fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            .single { it.label == label(R.string.sort_move_up) }
+        compose.runOnIdle { assertTrue(move.action()) }
+        save.assertIsEnabled().performClick()
+        compose.waitUntil(10000) { ward.state.value.sortSpec.levels.firstOrNull()?.field == SortField.NAME }
+        assertEquals(listOf(SortField.NAME, SortField.GENDER, SortField.DIAGNOSIS),
+            ward.state.value.sortSpec.levels.map { it.field })
     }
     @Test fun repeatedBulkExpansionAndCollapseSurviveRecreationWithoutChangingPatients() {
         start()

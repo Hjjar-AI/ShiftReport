@@ -142,10 +142,18 @@ class A5FooterNavigationTest {
             val endX = floor(right * scale).toInt()
             val startY = ceil((title.top + 2f) * scale).toInt()
             val endY = floor((title.top + 2f + lineHeight) * scale).toInt()
+            fun isWhite(x: Int, y: Int): Boolean {
+                val color = bitmap.getPixel(x, y)
+                return minOf(Color.red(color), Color.green(color), Color.blue(color)) >= 230
+            }
+            val nameInk = (ceil((title.left + 5f) * scale).toInt() until startX - 3 * scale)
+                .filter { x -> (startY until endY).any { y -> isWhite(x, y) } }
+            assertTrue("Missing patient name on the first line of the title", nameInk.isNotEmpty())
+            val nameCenter = (nameInk.first() + nameInk.last()) / (2f * scale)
+            assertEquals("Each title centers the name over the full strip", title.centerX(), nameCenter, 5f)
             val width = endX - startX
             val glyphs = BooleanArray(width * (endY - startY)) { index ->
-                val color = bitmap.getPixel(startX + index % width, startY + index / width)
-                minOf(Color.red(color), Color.green(color), Color.blue(color)) >= 230
+                isWhite(startX + index % width, startY + index / width)
             }
             assertTrue("Missing number at the right edge of the title", glyphs.count { it } > 10)
             return glyphs

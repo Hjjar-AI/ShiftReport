@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.ui.ward
 
+import androidx.compose.foundation.ScrollState
 import com.hos.rushdpatients.data.model.*
 import com.hos.rushdpatients.domain.sort.*
 import com.hos.rushdpatients.testutil.Fixtures
@@ -87,5 +88,41 @@ class WardPatientOrderingTest {
             Fixtures.patient("first", responsibleSpecialistId = "z"))
         assertEquals(listOf("first", "last"), sortPatients(patients, registry,
             SortSpec(listOf(SortLevel(SortField.SUPERVISOR)))).map { it.id })
+    }
+    @Test fun editorSavesEnabledFieldsInDisplayedOrderAndReopensWithDisabledFieldsAtEnd() {
+        val name = SortLevel(SortField.NAME, SortDirection.DESC)
+        val gender = SortLevel(SortField.GENDER)
+        val initial = SortSpec(listOf(name, gender))
+        val editor = PatientSortEditorState(initial, ScrollState(0))
+        assertEquals(initial.levels, editor.rows.filter { it.enabled }.map { it.level })
+        assertEquals(SortField.entries.toSet(), editor.rows.map { it.field }.toSet())
+        assertEquals(5, editor.rows.size)
+        assertFalse(editor.canSave)
+
+        assertTrue(editor.moveBy(SortField.GENDER, -1))
+        assertFalse(editor.moveBy(SortField.GENDER, -1))
+        editor.setEnabled(SortField.NAME, false)
+        editor.setEnabled(SortField.DAYS_OF_ADMITTANCE, true)
+        editor.setDirection(SortField.DAYS_OF_ADMITTANCE, SortDirection.DESC)
+        val saved = SortSpec(listOf(gender, SortLevel(SortField.DAYS_OF_ADMITTANCE, SortDirection.DESC)))
+        assertTrue(editor.canSave)
+        assertEquals(saved, editor.spec)
+
+        val reopened = PatientSortEditorState(SortSpecCodec.decode(SortSpecCodec.encode(saved)), ScrollState(0))
+        assertEquals(saved.levels, reopened.rows.take(2).map { it.level })
+        assertTrue(reopened.rows.drop(2).none { it.enabled })
+        assertEquals(SortDirection.ASC, reopened.rows.single { it.field == SortField.NAME }.level.direction)
+        assertFalse(reopened.canSave)
+    }
+    @Test fun emptyEditorIsManualAndRestoreDefaultPreparesOnlyTheDefaultRules() {
+        val editor = PatientSortEditorState(SortSpec.EMPTY, ScrollState(0))
+        assertTrue(editor.rows.none { it.enabled })
+        assertFalse(editor.canSave)
+        editor.restoreDefault()
+        assertEquals(SortSpec.DEFAULT, editor.spec)
+        assertTrue(editor.canSave)
+        editor.rows.filter { it.enabled }.forEach { editor.setEnabled(it.field, false) }
+        assertEquals(SortSpec.EMPTY, editor.spec)
+        assertFalse(editor.canSave)
     }
 }

@@ -33,6 +33,27 @@ class SettingsPreferencesTest {
     }
     private fun preferences(scope: CoroutineScope) = SettingsPreferences(text, state, scope, settings, display)
 
+    @Test fun cardDetailsAppearanceUsesTheWardPreferenceAndRetainsPriorValueOnFailure() = runTest {
+        val preferences = preferences(this)
+        val key = AppConstants.SETTING_PATIENT_DETAILS_EXPANDED
+        preferences.setPatientDetailsExpanded(true)
+        runCurrent()
+        coVerify(exactly = 1) { settings.putBoolean(key, true) }
+        assertTrue(state.value.patientDetailsExpanded)
+
+        coEvery { settings.putBoolean(key, false) } throws IllegalStateException("synthetic disk error")
+        preferences.setPatientDetailsExpanded(false)
+        runCurrent()
+        assertTrue(state.value.patientDetailsExpanded)
+        assertNotNull(state.value.snackbar)
+
+        coEvery { settings.putBoolean(key, false) } returns Unit
+        preferences.setPatientDetailsExpanded(false)
+        runCurrent()
+        assertFalse(state.value.patientDetailsExpanded)
+        coVerify(exactly = 0) { display.update(any()) }
+    }
+
     @Test fun uiPreferenceFailureRestoresPriorSelectionAndShowsError() = runTest {
         beforeCommit = { throw IllegalStateException("synthetic disk full") }
         preferences(this).setUiPreferences(UiPreferences(reducedMotion = true)); runCurrent()

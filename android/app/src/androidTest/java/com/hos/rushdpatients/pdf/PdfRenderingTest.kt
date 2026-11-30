@@ -2,6 +2,7 @@ package com.hos.rushdpatients.pdf
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.toArgb
@@ -17,6 +18,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 @RunWith(AndroidJUnit4::class)
 class PdfRenderingTest {
@@ -64,6 +66,48 @@ class PdfRenderingTest {
     }
     @Test fun a5CardsIncludeIndexAndRenderEveryPatientPage() = runBlocking<Unit> {
         assertTrue(renderAll(export(true, PdfExportOptions(paperSize = PdfPaperSize.A5)), false) >= 9)
+    }
+
+    @Test fun a5TreatmentAlignsLatinAndNumericLinesLeftAndArabicLinesRight() = runBlocking<Unit> {
+        val row = Patient(id = "therapy", name = "شاي", sortOrder = 1, initialDiagnosis = "تشخيص تجريبي",
+            treatmentPlan = "Dose: 5 mg\n138 / 4.1\nجرعة 5 mg")
+        val options = PdfExportOptions(paperSize = PdfPaperSize.A5)
+        val file = export(true, options, listOf(row))
+        PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+            assertEquals(2, renderer.pageCount)
+            renderer.openPage(1).use { page ->
+                val scale = 3
+                val bitmap = Bitmap.createBitmap(page.width * scale, page.height * scale, Bitmap.Config.ARGB_8888)
+                try {
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val columnLeft = ((page.width / 2f + 4f) * scale).roundToInt()
+                    val columnRight = ((page.width - 4f * 72f / 25.4f - 5f) * scale).roundToInt()
+                    val bandColor = PdfPalette.resolve(options).teamSubheader
+                    // Treatment is the last clinical band in this fixture. Sample away from the heading glyphs.
+                    val bandBottom = (0 until bitmap.height / 2).last { y ->
+                        bitmap.getPixel(columnLeft + 12 * scale, y) == bandColor
+                    } + 1
+                    val paint = Paint().apply { typeface = PdfFonts(context).regular; textSize = 14f }
+                    val lineHeight = PdfTextWrapper.lineHeight(paint) * scale
+                    val left = columnLeft + scale until columnLeft + 38 * scale
+                    val right = columnRight - 38 * scale until columnRight - scale
+                    fun hasDarkInk(xs: IntRange, line: Int): Boolean {
+                        val top = bandBottom + (line * lineHeight).roundToInt()
+                        val bottom = bandBottom + ((line + 1) * lineHeight).roundToInt()
+                        return (top until bottom).any { y -> xs.any { x ->
+                            val pixel = bitmap.getPixel(x, y)
+                            maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 96
+                        } }
+                    }
+                    for (line in 0..2) {
+                        assertEquals("Left edge of treatment line ${line + 1}", line < 2, hasDarkInk(left, line))
+                        assertEquals("Right edge of treatment line ${line + 1}", line == 2, hasDarkInk(right, line))
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
     }
 
     private fun taskHeavyPatient() = Patient(id = "task-tea", name = "شاي تجريبي", sortOrder = 1,

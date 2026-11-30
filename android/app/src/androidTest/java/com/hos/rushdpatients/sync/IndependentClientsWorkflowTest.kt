@@ -6,6 +6,11 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.data.model.SyncChannel
 import com.hos.rushdpatients.domain.report.ReportDeliveryLedger
+import com.hos.rushdpatients.domain.sort.SortDirection
+import com.hos.rushdpatients.domain.sort.SortField
+import com.hos.rushdpatients.domain.sort.SortLevel
+import com.hos.rushdpatients.domain.sort.SortSpec
+import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import com.hos.rushdpatients.network.ReportSender
 import com.hos.rushdpatients.testutil.*
 import kotlinx.coroutines.flow.first
@@ -47,6 +52,37 @@ class IndependentClientsWorkflowTest {
         edit(second, "نتيجة محلية ثانية")
         assertEquals("", first.patients.getById("tea")?.labs)
         assertTrue(PatientPublicationStatus(second.shifts, second.patients, second.doctors, second.settings, second.dispatchers).hasPending())
+    }
+    @Test fun bothUploadPathsReviewTheSameFullSortAndFetchAdoptsItAfterInitialization() = runBlocking<Unit> {
+        val tea = first.seedPatient()
+        first.patients.upsert(tea.copy(id = "coffee", name = "قهوة", admittanceNumber = "2", sortOrder = 2), "today")
+        second.seedPatient()
+        second.wardMutations.applyDefaultSortOnce("today")
+        val spec = SortSpec(listOf(SortLevel(SortField.NAME, SortDirection.DESC)))
+        val encoded = SortSpecCodec.encode(spec)
+        // The saved rule can diverge from the stored ordinals before preparing an upload.
+        first.shifts.updateSortSpec("today", encoded)
+        val expected = listOf("coffee" to 1, "tea" to 2)
+        assertEquals(listOf("tea", "coffee"), first.patients.getForShift("today").map { it.id })
+
+        for (withReport in listOf(false, true)) {
+            val built = if (withReport) first.reports.build("today") else null
+            built?.let { report ->
+                assertEquals(expected, report.patients.map { it.id to it.sortOrder })
+                val text = report.textChunks.joinToString("\n")
+                assertTrue(text.indexOf("قهوة") in 0 until text.indexOf("شاي"))
+            }
+            val review = first.sync.prepareCsvPublication("today", built)
+            assertEquals(expected, review.patients.map { it.id to it.sortOrder })
+            val reviewedBundle = CsvBundleCodec.decode(review.csv).single()
+            assertEquals(encoded, reviewedBundle.sortSpecJson)
+            assertEquals(expected, reviewedBundle.patients.map { it.id to it.sortOrder })
+            first.sync.uploadReviewedCsv(review).getOrThrow()
+            second.sync.fetchLatestCsv().getOrThrow()
+            second.wardMutations.applyDefaultSortOnce("today")
+            assertEquals(encoded, second.shifts.getById("today")?.sortSpecJson)
+            assertEquals(expected, second.patients.getForShift("today").map { it.id to it.sortOrder })
+        }
     }
     @Test fun secondPublicationThenFirstRetrievalPreservesExactEditedClinicalContent() = runBlocking<Unit> {
         publishAndRetrieve(); edit(second, "نتيجة الجهاز الثاني"); second.publish()

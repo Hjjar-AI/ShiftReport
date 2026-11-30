@@ -43,14 +43,41 @@ class PatientEditorInteractionTest {
         }
     }
     @Test fun savingDisablesBothFooterActionsAtLargeFont() {
+        var fontScale by mutableFloatStateOf(1f)
+        val title = "تعديل تجريبي"
         compose.setContent { val density = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(density.density, 1.6f), LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme { PatientFormDialog("تعديل تجريبي", patient(), doctors = emptyList(), saving = true,
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale), LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme { PatientFormDialog(title, patient(), doctors = emptyList(), saving = true,
                     onConfirm = { fail("Save while busy") }, onDismiss = { fail("Dismiss while busy") }) }
             }
         }
+        val titleNode = compose.onNodeWithText(title, useUnmergedTree = true)
+        val normalHeight = titleNode.fetchSemanticsNode().boundsInRoot.height
+        compose.runOnIdle { fontScale = 1.6f }
+        assertTrue(titleNode.fetchSemanticsNode().boundsInRoot.height > normalHeight * 1.25f)
         compose.onNodeWithText(label(R.string.ui_patient_form_dialog_036)).assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText(label(R.string.ui_cancel)).assertIsDisplayed().assertIsNotEnabled()
+    }
+    @Test fun emptyAddDiagnosisShowsArabicExampleForTheSelectedType() {
+        compose.setContent { MaterialTheme {
+            PatientFormDialog("إضافة تجريبية", null, doctors = emptyList(), saving = false,
+                onConfirm = { fail("Unexpected save") }, onDismiss = {})
+        } }
+        val field = compose.onNode(hasSetTextAction() and hasText(label(R.string.ui_patient_form_dialog_006)))
+        val examples = listOf(
+            R.string.ui_label_diagnosis_type_001 to "على سبيل المثال، ذهان، ثنائي القطب",
+            R.string.ui_label_diagnosis_type_002 to "على سبيل المثال، ذهان محدث بالمادة، اضطراب استخدام منشطات",
+            R.string.ui_label_diagnosis_type_003 to "على سبيل المثال، فصام + اضطراب استخدام الكحول"
+        )
+        for ((type, example) in examples) {
+            compose.onNodeWithText(label(type)).performScrollTo().performClick()
+            field.performScrollTo().performClick()
+            compose.onNodeWithText(example, useUnmergedTree = true).assertIsDisplayed()
+        }
+        field.performTextReplacement("تشخيص مكتوب")
+        compose.onNodeWithText(examples.last().second, useUnmergedTree = true).assertDoesNotExist()
+        field.assertTextContains("تشخيص مكتوب")
+        compose.onNodeWithText(label(R.string.ui_cancel)).assertIsDisplayed()
     }
     @Test fun taskCheckboxChangesOnlyDraftCompletionAndNeverCreatesActorMetadata() {
         var tasks by mutableStateOf(listOf(PatientTask("t", "فحص تجريبي")))

@@ -10,6 +10,8 @@ import com.hos.rushdpatients.testutil.DatabaseFixture
 import com.hos.rushdpatients.data.mapper.DoctorMapper
 import com.hos.rushdpatients.data.model.*
 import com.hos.rushdpatients.domain.auth.Session
+import com.hos.rushdpatients.domain.sort.SortSpec
+import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.util.DefaultDispatcherProvider
 import com.hos.rushdpatients.util.ShiftDate
@@ -32,6 +34,25 @@ class WardMutationRepositoryTest : DatabaseFixture() {
         seedShift("today", ShiftDate.current())
         db.doctorDao().upsert(DoctorMapper.toEntity(Doctor(id = "actor", fullName = "أرز", firstName = "أرز",
             lastName = "شجرة", gender = Gender.MALE)))
+    }
+    @Test fun firstOpenOfFreshWardStoresDefaultAndRenumbersExistingRows() = runBlocking<Unit> {
+        seedCurrent()
+        val shifts = ShiftRepository(db.shiftDao(), dispatchers)
+        shifts.selectCurrent("today")
+        assertNull(shifts.getById("today")?.sortSpecJson)
+        assertNull(settings().get(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED))
+        patients().upsertAll(listOf(
+            Patient(id = "tea", name = "شاي", sortOrder = 1, gender = Gender.MALE, labs = "Hb 12"),
+            Patient(id = "coffee", name = "قهوة", sortOrder = 2, gender = Gender.FEMALE)
+        ), "today")
+
+        mutations().applyDefaultSortOnce("today")
+
+        assertEquals(SortSpecCodec.encode(SortSpec.DEFAULT), shifts.getById("today")?.sortSpecJson)
+        assertTrue(settings().getBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, false))
+        val ordered = patients().getForShift("today")
+        assertEquals(listOf("coffee" to 1, "tea" to 2), ordered.map { it.id to it.sortOrder })
+        assertEquals("Hb 12", ordered.last().labs)
     }
     @Test fun clinicalCompletionDoesNotCreateAttributionOrAuditStamps() = runBlocking<Unit> {
         seedCurrent()

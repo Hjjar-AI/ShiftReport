@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.domain.sort
 
+import com.hos.rushdpatients.data.model.DiagnosisType
 import com.hos.rushdpatients.data.model.Gender
 import com.hos.rushdpatients.testutil.Fixtures
 import org.junit.Assert.assertEquals
@@ -11,6 +12,27 @@ class PatientComparatorsTest {
         "d-ahmed" to "د. أحمد",
         "d-sara" to "د. سارة"
     )
+
+    @Test
+    fun `default sorts each priority group by gender name and diagnosis and renumbers rows`() {
+        val womenWithSameName = listOf(
+            "addiction" to DiagnosisType.ADDICTION,
+            "dual" to DiagnosisType.DUAL,
+            "psychiatric" to DiagnosisType.PSYCHIATRIC
+        ).map { (id, type) -> Fixtures.patient(id, name = "بندق", gender = Gender.FEMALE, diagnosisType = type) }
+        val group = womenWithSameName + listOf(
+            Fixtures.patient("first-name", name = "أرز", gender = Gender.FEMALE, diagnosisType = DiagnosisType.ADDICTION),
+            Fixtures.patient("man", name = "أرز", gender = Gender.MALE)
+        )
+        val priority = group.map { it.copy(id = "star-${it.id}", isPriority = true) }
+        val patients = group + priority
+
+        val ordered = PatientComparators.ordered(patients, SortSpec.DEFAULT, doctors)
+        val expected = listOf("first-name", "psychiatric", "dual", "addiction", "man")
+        assertEquals(expected.map { "star-$it" } + expected, ordered.map { it.id })
+        assertEquals((1..patients.size).toList(), ordered.map { it.sortOrder })
+        assertEquals(List(patients.size) { 1 }, patients.map { it.sortOrder })
+    }
 
     @Test
     fun `empty spec sorts by sortOrder`() {

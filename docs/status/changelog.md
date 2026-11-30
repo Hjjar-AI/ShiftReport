@@ -4,6 +4,7 @@
 
 | Date | Changes |
 |---|---|
+| 30 Nov 2026 | Expanded existing Android JVM and instrumented cases for default sort initialization, sort editing, Fetch and reviewed upload order, stale PDF reviews, Appearance card details, Arabic diagnosis examples, supervisor review, delivery receipts, and A5 title and treatment geometry. Test source and whitespace checks. |
 | 30 Nov 2026 | Simplified Android ward and report sorting to five reorderable fields with switches and a single Restore default action. Limited Ward View Options to sorting and grouping and moved the patient-card details default to Appearance. |
 | 30 Nov 2026 | Added the Android women-first ward preset and one-time initialization, guarded reviewed uploads against saved sort changes, centered A5 patient titles and applied direction-based treatment alignment. Made ward cards and filter chips adaptive and applied the app font scale and Arabic diagnosis examples to patient forms. |
 | 30 Nov 2026 | Fixed the two production lint errors from workflow 04: guard the Android 10 Downloads collection with an explicit SDK branch and pass string arguments to the rollback inventory formatter. Source and whitespace checks only. [Hosted evidence](current-state.md#hosted-android-actions-evidence). |
