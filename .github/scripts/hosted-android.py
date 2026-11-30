@@ -195,15 +195,19 @@ def run(operation):
     environment = {key: value for key, value in os.environ.items()
                    if not key.startswith(('SHIFTREPORT_SIGN_', 'SHIFTREPORT_LIVE_'))}
     deadline = monotonic() + (2100 if compile_only else 3000)
+    attempt_limit = 3 if compile_only else 1
     log = directory / 'gradle.log'
     try:
-        for attempt in range(1, 4 if compile_only else 2):
+        for attempt in range(1, attempt_limit + 1):
             resources = preflight(workers, compile_only=compile_only)
             if version.read_bytes() != before:
                 raise ValueError('Stored version changed before Gradle')
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise HostedPreflightError('Gradle time budget elapsed before the next attempt')
             with log.open('w', encoding='utf-8') as stream:
                 options = dict(cwd=ANDROID, env=environment, stdout=stream,
-                               stderr=subprocess.STDOUT, timeout=deadline - monotonic())
+                               stderr=subprocess.STDOUT, timeout=remaining)
                 if compile_only:
                     result = run_compile(command, options, directory, workers, resources)
                 else:
@@ -211,12 +215,12 @@ def run(operation):
             if version.read_bytes() != before:
                 raise ValueError('Stored version changed unexpectedly; preserve evidence and investigate')
             delay = 120 * attempt
-            if (not compile_only or result.returncode <= 0 or attempt == 3 or monotonic() + delay >= deadline
+            if (result.returncode <= 0 or attempt == attempt_limit or monotonic() + delay >= deadline
                     or not dependency_rate_limited(log.read_text(encoding='utf-8', errors='replace'))):
                 break
             log.rename(directory / f'gradle.attempt-{attempt}.log')
             (directory / 'runner-resources.json').rename(directory / f'runner-resources.attempt-{attempt}.json')
-            print(f'Dependency HTTP 429; retry {attempt + 1}/3 in {delay} s.', flush=True)
+            print(f'Dependency HTTP 429; attempt {attempt + 1}/{attempt_limit} starts in {delay} s.', flush=True)
             sleep(delay)
     finally:
         for name in ('reports', 'test-results'):
