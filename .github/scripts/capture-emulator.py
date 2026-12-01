@@ -6,10 +6,12 @@ import os
 from pathlib import Path
 import re
 import secrets
+import struct
 import subprocess
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / 'ci-output/emulator'
@@ -171,6 +173,67 @@ def screenshot(output, name):
     if not data.startswith(b'\x89PNG\r\n\x1a\n'):
         raise EvidenceError('Missing/invalid PNG evidence')
     (output / f'{name}.png').write_bytes(data)
+    return data
+
+
+def text_pixel_evidence(png, bounds):
+    """Require actual heading ink, independently of accessibility layout bounds."""
+    offset, compressed, header = 8, bytearray(), None
+    while offset + 12 <= len(png):
+        length = struct.unpack_from('>I', png, offset)[0]
+        kind = png[offset + 4:offset + 8]
+        payload = png[offset + 8:offset + 8 + length]
+        if kind == b'IHDR':
+            header = struct.unpack('>IIBBBBB', payload)
+        elif kind == b'IDAT':
+            compressed.extend(payload)
+        offset += length + 12
+    if header is None:
+        raise EvidenceError('Screenshot has no pixel header')
+    width, height, depth, color, compression, filtering, interlace = header
+    if (depth != 8 or color not in (2, 6) or compression or filtering or interlace
+            or not 0 < width <= 8192 or not 0 < height <= 8192
+            or not 0 <= bounds['left'] < bounds['right'] <= width
+            or not 0 <= bounds['top'] < bounds['bottom'] <= height):
+        raise EvidenceError('Unsupported screenshot pixels or heading bounds')
+    channels = 4 if color == 6 else 3
+    stride = width * channels
+    raw = zlib.decompress(compressed)
+    if len(raw) != (stride + 1) * height:
+        raise EvidenceError('Screenshot pixel data is incomplete')
+    previous, ink = bytearray(stride), 0
+    for y in range(bounds['bottom']):
+        start = y * (stride + 1)
+        filter_kind = raw[start]
+        row = bytearray(raw[start + 1:start + 1 + stride])
+        if filter_kind not in range(5):
+            raise EvidenceError('Unsupported screenshot row filter')
+        if filter_kind:
+            for i in range(stride):
+                left = row[i - channels] if i >= channels else 0
+                up = previous[i]
+                upper_left = previous[i - channels] if i >= channels else 0
+                if filter_kind == 1:
+                    predictor = left
+                elif filter_kind == 2:
+                    predictor = up
+                elif filter_kind == 3:
+                    predictor = (left + up) // 2
+                else:
+                    estimate = left + up - upper_left
+                    distances = (abs(estimate - left), abs(estimate - up), abs(estimate - upper_left))
+                    predictor = (left, up, upper_left)[distances.index(min(distances))]
+                row[i] = (row[i] + predictor) & 255
+        if y >= bounds['top']:
+            for x in range(bounds['left'], bounds['right']):
+                pixel = row[x * channels:(x + 1) * channels]
+                if max(pixel[:3]) < 180 and (channels == 3 or pixel[3] >= 128):
+                    ink += 1
+        previous = row
+    pixels = (bounds['right'] - bounds['left']) * (bounds['bottom'] - bounds['top'])
+    if ink < max(12, pixels // 200):
+        raise EvidenceError('Demo heading is laid out but missing from screenshot pixels')
+    return dict(sampledPixels=pixels, darkPixels=ink)
 
 
 def hierarchy():
@@ -562,7 +625,8 @@ def main(kind=None):
             normal = wait_for_text_geometry(package, anchor_text, output / 'demo.xml')
             report['fontScaleEvidence'] = dict(normalSetting='1.0', largeSetting='1.3',
                                                anchorText=anchor_text, normalBounds=normal)
-            screenshot(output, 'demo')
+            normal_png = screenshot(output, 'demo')
+            report['fontScaleEvidence']['normalPixels'] = text_pixel_evidence(normal_png, normal)
             report['captures'].append('demo')
             normal_hash = hashlib.sha256((output / 'demo.png').read_bytes()).hexdigest()
             report['phase'] = 'large font configuration'
@@ -580,7 +644,8 @@ def main(kind=None):
             report['fontScaleEvidence'].update(largeBounds=large,
                 widthRatio=round(large['width'] / normal['width'], 3),
                 heightRatio=round(large['height'] / normal['height'], 3))
-            screenshot(output, 'demo-large-text')
+            large_png = screenshot(output, 'demo-large-text')
+            report['fontScaleEvidence']['largePixels'] = text_pixel_evidence(large_png, large)
             large_hash = hashlib.sha256((output / 'demo-large-text.png').read_bytes()).hexdigest()
             report['fontScaleEvidence'].update(normalPngSha256=normal_hash,
                 largePngSha256=large_hash, pngsDiffer=normal_hash != large_hash)

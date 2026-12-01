@@ -153,6 +153,9 @@ private fun WardWorkspaceContent(
     val overlays = rememberSaveable(saver = WardOverlayState.Saver) { WardOverlayState() }
     val snackbarHost = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val drawerOffsetInitialized by remember(drawerState) {
+        derivedStateOf { !drawerState.currentOffset.isNaN() }
+    }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val foldingFeature = rememberWardFoldingFeature()
@@ -409,9 +412,9 @@ private fun WardWorkspaceContent(
             drawerState = drawerState,
             modifier = Modifier.drawWithContent {
                 // Material3 1.3.1's scrim requires an offset before drawing.
-                // Placement initializes it; observing the offset here schedules
-                // the first draw without reading it during composition.
-                if (!drawerState.currentOffset.isNaN()) drawContent()
+                // Observe readiness in composition so Android 6 also rebuilds
+                // the draw modifier after placement initializes the offset.
+                if (drawerOffsetInitialized) drawContent()
             },
             drawerContent = {
                 if (drawerContent != null) drawerContent(::closeDrawer) else WardDrawer(
