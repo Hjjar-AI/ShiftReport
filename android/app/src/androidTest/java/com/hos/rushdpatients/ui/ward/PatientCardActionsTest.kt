@@ -69,7 +69,8 @@ class PatientCardActionsTest {
             }
             start += value.length + 1
         }
-        assertTrue("Text shrank into a narrow right-side block", node.getUnclippedBoundsInRoot().width >= 280.dp)
+        val bounds = node.getUnclippedBoundsInRoot()
+        assertTrue("Text shrank into a narrow right-side block", bounds.right - bounds.left >= 280.dp)
     }
     @Test fun expandedCardOmitsFullFileKeepsEditAndExpansion() {
         show(false)
@@ -107,8 +108,10 @@ class PatientCardActionsTest {
             compose.runOnIdle { scale = fontScale }
             verifyParagraphAlignment(treatment, directions)
             verifyParagraphAlignment(labs, directions)
-            assertEquals(compose.onNodeWithText(treatment, useUnmergedTree = true).getUnclippedBoundsInRoot().width.value,
-                compose.onNodeWithText(labs, useUnmergedTree = true).getUnclippedBoundsInRoot().width.value, 1f)
+            val treatmentBounds = compose.onNodeWithText(treatment, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            val labBounds = compose.onNodeWithText(labs, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertEquals((treatmentBounds.right - treatmentBounds.left).value,
+                (labBounds.right - labBounds.left).value, 1f)
         }
         compose.runOnIdle { assertEquals(0, edits) }
     }
@@ -140,7 +143,7 @@ class PatientCardActionsTest {
         }
     }
     @Test fun wardHeaderUsesDisplayDayInsteadOfStoredDateAndKeepsArabicFirstOnTheRight() {
-        val stored = com.hos.rushdpatients.data.model.Shift(id = "ward", date = LocalDate.of(2020, 1, 1))
+        val stored = com.hos.rushdpatients.data.model.Shift(id = "ward", date = LocalDate.of(2020, 1, 1), doctorIds = emptyList())
         var displayDay by mutableStateOf(LocalDate.of(2026, 11, 29))
         compose.setContent { RushdPatientsTheme {
             val density = LocalDensity.current
