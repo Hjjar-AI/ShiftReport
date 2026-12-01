@@ -140,7 +140,8 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         compose.onNodeWithText(label(R.string.ui_shift_doctor_picker_001)).assertExists()
         compose.onNodeWithText(label(R.string.ui_report_preview_screen_017, label(R.string.ui_report_review_send_step)))
             .assertIsDisplayed().assertIsEnabled()
-        compose.onNodeWithText(label(R.string.ui_cancel)).assertIsDisplayed().assertIsEnabled()
+        compose.onNodeWithContentDescription(label(R.string.ui_back)).assertIsDisplayed().assertIsEnabled().performClick()
+        compose.waitUntil(10000) { route == Routes.WARD }
         assertTrue(server.deliveredTexts.isEmpty())
     }
 
@@ -159,7 +160,10 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         compose.onNodeWithText(label(R.string.ui_shift_doctor_picker_001)).assertExists()
         minimumTarget(compose.onNodeWithText(label(R.string.ui_report_preview_screen_017,
             label(R.string.ui_report_review_send_step))))
-        minimumTarget(compose.onNodeWithText(label(R.string.ui_cancel)))
+        val back = compose.onNodeWithContentDescription(label(R.string.ui_back))
+        minimumTarget(back)
+        back.performClick()
+        compose.waitUntil(10000) { route == Routes.WARD }
         assertTrue(server.deliveredTexts.isEmpty())
     }
 
