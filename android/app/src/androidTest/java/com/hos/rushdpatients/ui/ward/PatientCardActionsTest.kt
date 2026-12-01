@@ -158,9 +158,9 @@ class PatientCardActionsTest {
             }
         } }
         val cases = listOf(
-            java.time.LocalDateTime.of(2026, 11, 30, 0, 0) to "مناوبة الأحد • 2026-11-29",
-            java.time.LocalDateTime.of(2026, 11, 30, 9, 29, 59) to "مناوبة الأحد • 2026-11-29",
-            java.time.LocalDateTime.of(2026, 11, 30, 9, 30) to "مناوبة الاثنين • 2026-11-30")
+            java.time.LocalDateTime.of(2026, 11, 30, 0, 0) to "مناوبة الأحد • \u20662026-11-29\u2069",
+            java.time.LocalDateTime.of(2026, 11, 30, 9, 29, 59) to "مناوبة الأحد • \u20662026-11-29\u2069",
+            java.time.LocalDateTime.of(2026, 11, 30, 9, 30) to "مناوبة الاثنين • \u20662026-11-30\u2069")
         for ((now, expected) in cases) {
             compose.runOnIdle { displayDay = com.hos.rushdpatients.util.ShiftDate.current(now) }
             val layouts = mutableListOf<TextLayoutResult>()
@@ -170,7 +170,7 @@ class PatientCardActionsTest {
             assertFalse(layout.hasVisualOverflow)
             assertEquals(ResolvedTextDirection.Rtl, layout.getParagraphDirection(0))
             val dateStart = expected.indexOf("2026-")
-            val dateEnd = expected.lastIndex
+            val dateEnd = dateStart + "2026-11-29".lastIndex
             for (part in Regex("[0-9]+").findAll(expected)) {
                 val first = part.range.first
                 val last = part.range.last
@@ -187,7 +187,7 @@ class PatientCardActionsTest {
             } else assertTrue(layout.getLineForOffset(0) < layout.getLineForOffset(dateStart))
             compose.onNodeWithText(stored.date.toString(), substring = true, useUnmergedTree = true).assertDoesNotExist()
         }
-        compose.onNodeWithText("مناوبة الأحد • 2026-11-29", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithText("مناوبة الأحد • \u20662026-11-29\u2069", useUnmergedTree = true).assertDoesNotExist()
     }
 
 }

@@ -42,7 +42,7 @@ class ReportDayAdmissionMatrixTest(
         val reportDate = ShiftDate.current(now)
         assertEquals(caseName, expectedReportDate, reportDate)
         val weekdays = listOf("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
-        val expectedLabel = "مناوبة ${weekdays[expectedReportDate.dayOfWeek.value - 1]} • $expectedReportDate"
+        val expectedLabel = "مناوبة ${weekdays[expectedReportDate.dayOfWeek.value - 1]} • \u2066$expectedReportDate\u2069"
         assertEquals(caseName, expectedLabel, ShiftDate.arabicLabel(reportDate))
         val summary = com.hos.rushdpatients.domain.report.ReportSummary(1, 1, 0, reportDate, emptyList())
         assertTrue(caseName, com.hos.rushdpatients.pdf.PdfReportContext.overview(summary).startsWith(expectedLabel))

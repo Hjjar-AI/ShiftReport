@@ -34,6 +34,10 @@ def record_instrumentation(stdout, stderr, expected, transcript):
                 key, sep, value = line.removeprefix('INSTRUMENTATION_STATUS: ').partition('=')
                 if sep and key in ('class', 'test'):
                     current[key] = value
+            elif re.fullmatch(r'\s*at com\.hos\.rushdpatients\.[A-Za-z0-9_.$]+\([A-Za-z0-9_]+\.kt:\d+\)', line):
+                # Repository frame locations diagnose assertions without copying
+                # arbitrary exception messages, UI trees, credentials or fixture keys.
+                transcript.write(line.strip() + '\n')
             elif match := re.fullmatch(r'INSTRUMENTATION_STATUS_CODE: (-?\d{1,4})', line):
                 code = int(match[1])
                 case = (current.get('class'), current.get('test'))
@@ -141,6 +145,16 @@ def instrument(capture):
                   for method in methods) for methods in selection.values()):
         raise capture.EvidenceError('A nonempty explicit method inventory is required')
     expected = {(cls, method) for cls, methods in selection.items() for method in methods}
+    requested = os.environ.get('CI_INSTRUMENTATION_CASES', '').strip()
+    if requested:
+        cases = requested.split(',')
+        selected = {tuple(case.split('#')) for case in cases}
+        if len(selected) != len(cases) or not selected <= expected:
+            raise capture.EvidenceError('Requested cases must be distinct reviewed offline methods')
+        selection = {cls: [method for method in methods if (cls, method) in selected]
+                     for cls, methods in selection.items()}
+        selection = {cls: methods for cls, methods in selection.items() if methods}
+        expected = selected
     tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
     analyzer = Path(os.environ['ANDROID_HOME']) / 'cmdline-tools/latest/bin/apkanalyzer'
     installed = {}

@@ -26,6 +26,10 @@ name: 07 - Verify - Emulator with visual evidence
         description: 'Options: false = use normal SDK provisioning; true = reuse the selected API SDK system image cache. Default: false.'
         type: boolean
         default: false
+      instrumentation_cases:
+        description: 'Optional comma-separated fully qualified Class#method selectors from the reviewed offline inventory. Default: empty, which runs the full inventory. Captures are unaffected.'
+        type: string
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -147,6 +151,7 @@ jobs:
         CI_EXPECTED_API: ${{ matrix.api }}
         CI_AVD_NAME: shiftreport-ci-api${{ matrix.api }}
         CI_EMULATOR_OPERATION: ${{ inputs.operation }}
+        CI_INSTRUMENTATION_CASES: ${{ inputs.instrumentation_cases }}
       with:
         api-level: ${{ matrix.api }}
         target: default

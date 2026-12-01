@@ -40,17 +40,16 @@ object PdfTextWrapper {
                     // Force-break a single word that is too wide
                     var remaining = word
                     while (paint.measureText(remaining) > maxWidth && remaining.isNotEmpty()) {
-                        val count = paint.breakText(remaining, true, maxWidth, null)
-                        if (count <= 0) {
-                            // breakText can return 0 on some pathological inputs
-                            // (e.g. zero-width joining chars). Emit one char
-                            // and continue so we never loop forever. Preserve surrogate pairs.
-                            val cut = Character.charCount(remaining.codePointAt(0))
-                            lines += remaining.substring(0, cut)
-                            remaining = remaining.substring(cut)
-                            continue
+                        var cut = paint.breakText(remaining, true, maxWidth, null).coerceIn(0, remaining.length)
+                        if (cut in 1 until remaining.length && Character.isHighSurrogate(remaining[cut - 1]) &&
+                            Character.isLowSurrogate(remaining[cut])) cut--
+                        // Arabic joining can change a prefix's width after cutting it
+                        // out of the word. Measure that actual standalone line again.
+                        while (cut > 0 && paint.measureText(remaining, 0, cut) > maxWidth) {
+                            cut = remaining.offsetByCodePoints(cut, -1)
                         }
-                        val cut = count.coerceAtMost(remaining.length)
+                        // A single code point wider than the column must still advance.
+                        if (cut == 0) cut = Character.charCount(remaining.codePointAt(0))
                         lines += remaining.substring(0, cut)
                         remaining = remaining.substring(cut)
                     }

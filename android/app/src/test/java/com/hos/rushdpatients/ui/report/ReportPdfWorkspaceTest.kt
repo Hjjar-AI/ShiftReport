@@ -97,8 +97,8 @@ class ReportPdfWorkspaceTest {
         val captured = built.copy(summary = built.summary.copy(shiftDate = before))
         val file = reviewed(captured)
         val bytes = file.readBytes()
-        assertEquals("مناوبة الأربعاء • 2025-12-31", PdfReportContext.lines(captured.summary).single())
-        assertEquals("مناوبة الخميس • 2026-01-01", com.hos.rushdpatients.util.ShiftDate.arabicLabel(after))
+        assertEquals("مناوبة الأربعاء • \u20662025-12-31\u2069", PdfReportContext.lines(captured.summary).single())
+        assertEquals("مناوبة الخميس • \u20662026-01-01\u2069", com.hos.rushdpatients.util.ShiftDate.arabicLabel(after))
         assertEquals(file, workspace.checkedPdf(captured))
         assertArrayEquals(bytes, file.readBytes())
         assertThrows(ReportChangedSinceReviewException::class.java) { runBlocking {

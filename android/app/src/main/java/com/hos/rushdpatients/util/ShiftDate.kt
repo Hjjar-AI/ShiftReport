@@ -31,6 +31,7 @@ object ShiftDate {
             DayOfWeek.FRIDAY -> "الجمعة"
             DayOfWeek.SATURDAY -> "السبت"
         }
-        return "مناوبة $weekday • $date"
+        // Keep ISO date groups in LTR order inside the surrounding Arabic label.
+        return "مناوبة $weekday • \u2066$date\u2069"
     }
 }
