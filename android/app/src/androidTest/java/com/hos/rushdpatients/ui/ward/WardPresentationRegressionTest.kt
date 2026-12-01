@@ -69,7 +69,8 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         save.assertIsNotEnabled()
         val displacement = gender.fetchSemanticsNode().boundsInRoot.center.y - name.fetchSemanticsNode().boundsInRoot.center.y
         assertTrue(displacement < 0)
-        name.performTouchInput { swipe(center, center + Offset(0f, displacement - 12f), durationMillis = 450) }
+        // Cross the row midpoint even after the recognizer consumes touch slop.
+        name.performTouchInput { swipe(center, center + Offset(0f, displacement - height / 2f), durationMillis = 450) }
         save.assertIsEnabled()
         assertTrue(name.fetchSemanticsNode().boundsInRoot.center.y < gender.fetchSemanticsNode().boundsInRoot.center.y)
         compose.onNodeWithText(label(R.string.ui_cancel)).performClick()

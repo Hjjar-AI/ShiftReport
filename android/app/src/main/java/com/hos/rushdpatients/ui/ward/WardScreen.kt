@@ -307,6 +307,7 @@ private fun WardWorkspaceContent(
             }
         })
     BackHandler(enabled = !patientDestination) { viewMode = WardViewMode.ALL }
+    BackHandler(enabled = drawerState.isOpen) { closeDrawer() }
     LaunchedEffect(viewMode) {
         if (viewMode == WardViewMode.ACTIVITY) viewMode = WardViewMode.ALL
     }

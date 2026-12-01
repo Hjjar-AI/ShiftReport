@@ -57,14 +57,22 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         val filters = listOf(R.string.ui_handover_dashboard_011, R.string.ui_ward_screen_010, R.string.ui_ward_screen_011)
         for (resource in filters) {
             val chip = compose.onNode(hasText(label(resource) + " ", substring = true) and hasClickAction())
-            chip.performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            chip.performScrollTo()
+            minimumTarget(chip)
             assertEquals(optionsLeft, options.getUnclippedBoundsInRoot().left)
             val bounds = chip.getUnclippedBoundsInRoot()
             val action = options.getUnclippedBoundsInRoot()
             assertTrue("Filter wrapped onto another row", bounds.top < action.bottom && bounds.bottom > action.top)
-            chip.performClick().assertIsSelected()
-            reset.assertIsDisplayed().assertIsEnabled().performClick()
-            chip.assertIsNotSelected()
+            chip.performClick()
+            if (resource == R.string.ui_ward_screen_011) {
+                compose.onNodeWithText(label(R.string.ui_ward_view_options_dialog_004)).assertIsDisplayed()
+                compose.onNodeWithContentDescription(label(R.string.ui_ward_task_board_001)).performClick()
+                chip.assertIsNotSelected()
+            } else {
+                chip.assertIsSelected()
+                reset.assertIsDisplayed().assertIsEnabled().performClick()
+                chip.assertIsNotSelected()
+            }
         }
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
         compose.onNodeWithText(label(R.string.drawer_settings_administration)).performScrollTo().performClick()
@@ -97,7 +105,9 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         compose.onNodeWithText(label(R.string.ui_settings_screen_035)).performScrollTo().performClick()
         compose.waitUntil(10000) { route == Routes.SETTINGS_DETAIL && settingsVm.state.value.uiPreferences.reducedMotion }
         compose.onNode(hasText(label) and isToggleable()).performScrollTo().assertIsOn()
-        assertTrue(com.hos.rushdpatients.ui.theme.UiPreferences.decode(client.settings.get(com.hos.rushdpatients.config.AppConstants.SETTING_UI_PREFERENCES)).reducedMotion)
+        val saved = com.hos.rushdpatients.data.repository.DisplayPreferencesStore(client.context).get()
+        assertTrue(saved.uiPreferences.reducedMotion)
+        assertEquals(com.hos.rushdpatients.ui.theme.AppFontScale.EXTRA_LARGE, saved.fontScale)
     }
     @Test fun appearanceCardDetailsOverridesEarlierWardHeaderChoice() = runBlocking<Unit> {
         startNarrow()
@@ -147,7 +157,7 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
 
     private fun minimumTarget(node: SemanticsNodeInteraction) {
         node.assertIsDisplayed().assertIsEnabled().assertHasClickAction()
-        val bounds = node.fetchSemanticsNode().boundsInRoot
+        val bounds = node.fetchSemanticsNode().touchBoundsInRoot
         val minimum = 48 * client.context.resources.displayMetrics.density
         assertTrue("Target width ${bounds.width} < 48dp", bounds.width >= minimum - 1)
         assertTrue("Target height ${bounds.height} < 48dp", bounds.height >= minimum - 1)

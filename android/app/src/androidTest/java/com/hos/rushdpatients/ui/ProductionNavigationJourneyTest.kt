@@ -60,6 +60,7 @@ class ProductionNavigationJourneyTest : ProductionUiFixture() {
             compose.onNode(hasText(label(resource)) and hasClickAction() and drawer).assertDoesNotExist()
         }
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).assertIsNotDisplayed()
         compose.onNode(hasText(label(R.string.ward_save_pdf_online)) and hasClickAction())
             .assertIsEnabled().performClick()
         compose.waitUntil(15000) { route == Routes.REPORT_PREVIEW && !report.state.value.loading }

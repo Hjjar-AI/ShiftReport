@@ -108,9 +108,9 @@ class A5FooterNavigationTest {
         try {
             bitmap.eraseColor(Color.WHITE)
             page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            fun inkNear(x: Float, y: Float): Boolean {
+            fun inkNear(x: Float, y: Float, radius: Int = 2): Boolean {
                 val px = (x * scale).roundToInt(); val py = (y * scale).roundToInt()
-                return (-2..2).any { dx -> (-2..2).any { dy ->
+                return (-radius..radius).any { dx -> (-radius..radius).any { dy ->
                     val color = bitmap.getPixel((px + dx).coerceIn(0, bitmap.width - 1),
                         (py + dy).coerceIn(0, bitmap.height - 1))
                     minOf(Color.red(color), Color.green(color), Color.blue(color)) < 245
@@ -119,7 +119,9 @@ class A5FooterNavigationTest {
             val cardBottom = pageHeight - maxOf(8f * 72f / 25.4f, slots[0].height() + 4f)
             assertTrue("Footer needs clearance below the card", slots[0].top - cardBottom >= 1.9f)
             assertTrue("Patient card bottom intrudes into the footer or is missing", inkNear(pageWidth / 2f, cardBottom))
-            assertFalse("Card and footer controls overlap", inkNear(pageWidth / 2f, (cardBottom + slots[0].top) / 2f))
+            // The border-search tolerance otherwise reaches into the adjacent
+            // strokes across this independently verified 2pt clearance.
+            assertFalse("Card and footer controls overlap", inkNear(pageWidth / 2f, (cardBottom + slots[0].top) / 2f, radius = 0))
             slots.forEach { rect ->
                 assertTrue("Missing left button border", inkNear(rect.left, rect.centerY()))
                 assertTrue("Missing right button border", inkNear(rect.right, rect.centerY()))

@@ -66,6 +66,7 @@ class DemoWorkspaceInteractionTest {
         }
         drawerButton(text(R.string.assignments_export_title)).assertExists()
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).assertIsNotDisplayed()
         compose.onNode(hasText(text(R.string.ward_save_pdf_online)) and hasClickAction()).performClick()
         compose.onNodeWithText(text(R.string.ui_shift_doctor_picker_001)).assertExists()
         compose.onNode(hasText(text(R.string.ward_save_pdf_online), substring = true) and hasClickAction().not()).assertExists()
