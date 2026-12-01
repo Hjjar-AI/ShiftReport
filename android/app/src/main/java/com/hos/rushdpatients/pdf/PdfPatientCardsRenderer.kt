@@ -103,7 +103,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
         generatedLabel = PdfReportContext.createdAt(options)
         shiftDateLabel = com.hos.rushdpatients.util.ShiftDate.arabicLabel(summary.shiftDate)
         // Preserve the totals' bullet spacing in the single-line header.
-        indexSummaryLabel = "المرضى: ${summary.patientCount} (نفسية: ${summary.psychoCount})" +
+        indexSummaryLabel = "المرضى: ${summary.patientCount} (نفسي: ${summary.psychoCount})" +
             " \u00a0•\u00a0مرافقون: ${summary.escortCount}"
         // A5 portrait is enforced here for every caller, independently of saved table options.
         palette = PdfPalette.resolve(options)
