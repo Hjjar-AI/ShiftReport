@@ -2,7 +2,6 @@ package com.hos.rushdpatients.ui
 
 import android.graphics.Bitmap
 import android.os.Build
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,7 +38,7 @@ class NativeDeviceLayoutTest : ProductionUiFixture() {
                 "multiWindow=${Build.VERSION.SDK_INT >= 24 && activity.isInMultiWindowMode}\n"
         }
         File(directory, "$name.txt").writeText(configuration)
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        val bitmap = requireNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
         try { File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         finally { bitmap.recycle() }
     }
@@ -51,7 +50,7 @@ class NativeDeviceLayoutTest : ProductionUiFixture() {
         val next = label(R.string.ui_report_preview_screen_017, label(R.string.ui_report_review_send_step))
         compose.onNodeWithText(label(R.string.ui_shift_doctor_picker_001)).assertExists()
         compose.onNodeWithText(next).assertIsDisplayed().assertIsEnabled().assertHasClickAction()
-        compose.onNodeWithText(label(R.string.ui_cancel)).assertIsDisplayed().assertHasClickAction()
+        compose.onNodeWithContentDescription(label(R.string.ui_back)).assertIsDisplayed().assertHasClickAction()
         record("report-before-recreation")
         recreateActivity()
         compose.waitUntil(10000) { route == Routes.REPORT_PREVIEW && !report.state.value.loading }

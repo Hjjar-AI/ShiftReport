@@ -20,6 +20,7 @@ OPERATIONS = {
     'compile-debug': [':app:compileDebugSources', ':app:hiltJavaCompileDebug'],
     'compile-release': [':app:compileReleaseSources', ':app:hiltJavaCompileRelease'],
     'jvm': [':app:testDebugUnitTest'],
+    'coverage': ['-Pshiftreport.coverage=true', ':app:testDebugUnitTest', ':app:jvmCoverageReport'],
     'all': [':app:compileDebugSources', ':app:hiltJavaCompileDebug',
             ':app:compileReleaseSources', ':app:hiltJavaCompileRelease', ':app:testDebugUnitTest'],
     'lint': ['-I', str(ROOT / '.github/production-lint.init.gradle'), ':app:lintDebug'],
@@ -117,10 +118,15 @@ def preflight(workers=1, *, compile_only=False):
     return cpus, available, swap_free
 
 
-def base_command(workers=1):
+def base_command(workers=1, verification_scope=None):
     temporary = require_hosted()
     namespace = temporary / 'shiftreport-hosted'
-    if (Path(os.environ['CI_PROJECT_CACHE']).resolve() != namespace / 'project-cache'
+    if verification_scope is not None:
+        if not re.fullmatch(r'[a-z][a-z0-9-]{0,40}', verification_scope):
+            raise ValueError('Invalid owned verification scope')
+        namespace = namespace / 'mutations' / verification_scope
+        namespace.mkdir(parents=True, exist_ok=True)
+    elif (Path(os.environ['CI_PROJECT_CACHE']).resolve() != namespace / 'project-cache'
             or Path(os.environ['CI_APP_BUILD']).resolve() != namespace / 'build/app'):
         raise ValueError('Unexpected hosted output namespace')
     return [str(ANDROID / 'gradlew'), '--project-cache-dir', str(namespace / 'project-cache'),
@@ -245,7 +251,7 @@ def run(operation):
             sleep(delay)
     finally:
         for name in ('reports', 'test-results'):
-            if name == 'test-results' and operation not in ('jvm', 'all'):
+            if name == 'test-results' and operation not in ('jvm', 'all', 'coverage'):
                 continue
             if (build / name).is_dir():
                 shutil.copytree(build / name, directory / name, dirs_exist_ok=True)
@@ -254,11 +260,25 @@ def run(operation):
     if result.returncode:
         print(f'Operation {operation} failed; see retained gradle.log.', file=sys.stderr)
         return result.returncode
-    if operation in ('jvm', 'all'):
+    if operation in ('jvm', 'all', 'coverage'):
         import xml.etree.ElementTree as ET
         results = sorted((build / 'test-results/testDebugUnitTest').glob('TEST-*.xml'))
         if not results or sum(int(ET.parse(path).getroot().get('tests', '0')) for path in results) == 0:
             raise ValueError('Missing/empty JVM results; no pass claimed')
+    if operation == 'coverage':
+        import xml.etree.ElementTree as ET
+        report = build / 'reports/jacoco/jvmCoverageReport/jvmCoverageReport.xml'
+        if not report.is_file():
+            raise ValueError('Coverage report missing')
+        tree = ET.parse(report).getroot()
+        counters = {node.get('type'): dict(missed=int(node.get('missed')), covered=int(node.get('covered')))
+                    for node in tree.findall('counter') if node.get('type') in ('LINE', 'BRANCH')}
+        if not {'LINE', 'BRANCH'} <= counters.keys() or not all(sum(c.values()) for c in counters.values()):
+            raise ValueError('Empty line/branch coverage report')
+        (directory / 'coverage-summary.json').write_text(json.dumps(dict(
+            source=os.environ['GITHUB_SHA'], scope='JVM-exercised production code; not device coverage',
+            policy='measurement only; no percentage threshold', counters=counters,
+            generatedExclusions=['R', 'BuildConfig', 'Hilt/Dagger/Room generated', 'serialization generated']), indent=2) + '\n')
     if operation in ('debug-apk', 'debug-update-apk', 'demo-apk', 'release-apk', 'instrumentation-apk'):
         variant = 'debugUpdate' if operation == 'debug-update-apk' else operation.removesuffix('-apk')
         location = 'outputs/apk/androidTest/debug' if operation == 'instrumentation-apk' else f'outputs/apk/{variant}'

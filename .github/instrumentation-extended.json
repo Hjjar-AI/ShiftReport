@@ -1,0 +1,534 @@
+{
+  "com.hos.rushdpatients.config.CrossClientInteropTest": [
+    "desktopEncryptedBundleDecryptsAndRetainsClinicalTasks",
+    "desktopProtectedJoinImportsAndAndroidJoinIsExportedForReverseCheck",
+    "desktopEncryptedTextDecodesAndAndroidTextIsExportedForReverseCheck",
+    "desktopBackupRestoresAndAndroidBackupAndEncryptedFileAreExported"
+  ],
+  "com.hos.rushdpatients.config.ProjectDataCipherTest": [
+    "encryptedTextRoundTripUsesFreshNonces",
+    "tamperedPayloadAndWrongKeyFailExplicitly",
+    "encryptedFilesRoundTripButPdfRemainsReadable",
+    "unencryptedProjectPassesThroughAndGeneratedKeysAreIndependent",
+    "emptyEncryptedTextRemainsAnAuthenticatedEnvelope",
+    "unicodeTabsNulAndLineEndingsSurviveEncryptedText",
+    "missingProjectKeyCannotReadExistingEncryptedText",
+    "requiredEncryptionRejectsPlainTextWhenProjectIsProtected",
+    "unprotectedProjectRetainsPlainTextEvenWithRequiredFlag",
+    "repeatedDocumentEncryptionUsesFreshNoncesAndRetainsSourceBytes",
+    "damagedDocumentNeverOverwritesCiphertextWithPartialPlaintext",
+    "wrongDocumentKeyPreservesEncryptedFileForRecovery",
+    "textEnvelopeCannotBeSubstitutedForEncryptedDocument",
+    "pdfDetectionUsesReadableHeaderRatherThanFileExtension",
+    "compressedMultilineTextRetainsCompleteLongContent"
+  ],
+  "com.hos.rushdpatients.config.ProjectProvisioningManagerTest": [
+    "protectedJsonRoundTripPreservesConnectionAndKeyOnly",
+    "wrongPasswordTamperingAndEmptyFilesAreRejectedAndWiped",
+    "stagingSurvivesManagerRecreationAndDiscardRemovesOnlyThatExport",
+    "invalidProjectAndShortPasswordsAreRejectedWithoutRetainingPassword",
+    "unicodePasswordRoundTripWipesBothCallerBuffers",
+    "repeatedExportsUseFreshSaltAndNonce",
+    "discardedStagingDoesNotDeleteAnotherPendingExport",
+    "unencryptedProjectJoinRemainsPasswordProtectedWithoutInventingDataKey",
+    "failedPasswordAttemptLeavesProtectedFileAvailableForCorrectPassword"
+  ],
+  "com.hos.rushdpatients.data.db.DoctorDaoTest": [
+    "upsertAndReadBack",
+    "getByTelegramIdFindsMatchingDoctor",
+    "duplicateTelegramIdDoesNotInsertOrOverwriteDoctor",
+    "upsertWithSamePrimaryKeyReplacesRow",
+    "duplicateFullNameRetainsDistinctIdsAndTelegramBindings",
+    "getAdminsReturnsOnlyRankGreaterThanZero",
+    "getNonAdminsReturnsOnlyRankZero",
+    "getMaxRankReturnsHighestRank",
+    "getMaxRankReturnsZeroWhenNoDoctors",
+    "softDeleteClearsTelegramIdAndRank",
+    "softDeleteHidesFromGetAll",
+    "countExcludesSoftDeleted",
+    "countAllCountsEverythingIncludingSoftDeleted"
+  ],
+  "com.hos.rushdpatients.data.db.EncryptedDatabasePersistenceTest": [
+    "encryptedRowsAndDeviceKeySurviveCloseAndReopen",
+    "wrongKeyCannotReadOrReplaceEncryptedRows",
+    "missingKeyNeverCreatesReplacementForExistingClinicalStorage",
+    "initialSchemaRetainsGroupedLabsTasksAndNonUniqueLabelsOnReopen"
+  ],
+  "com.hos.rushdpatients.data.db.PatientDaoTest": [
+    "upsertReadAndShiftIsolation",
+    "deletedPatientsStayInRecycleAndDisappearFromLiveCount",
+    "replaceSnapshotOnlyDeletesMissingPatientsInSelectedShift",
+    "emptyRetainedSnapshotDeletesAllInThatShiftOnly",
+    "storedOrderAndDuplicateAdmissionNumbersArePreserved",
+    "missingParentShiftFailsForeignKeyCheck"
+  ],
+  "com.hos.rushdpatients.data.db.ProcessDeathTransactionTest": [
+    "processDeathBeforeCommitPreservesOldStateWithoutPartialPendingMarker",
+    "processDeathAfterCommitPreservesBothNewStateAndPendingMarker"
+  ],
+  "com.hos.rushdpatients.data.db.ProcessDeathWorkflowTest": [
+    "deathAfterUnknownReceiptCommitBlocksChangedContentAfterRestart",
+    "deathAfterSentReceiptCommitBlocksAccidentalDuplicateAfterRestart",
+    "deathAfterExportStagingAllowsExplicitRecoveryFromEncryptedBytes",
+    "deathAfterVerifiedExportBeforeDiscardRetainsExactDestinationAndRecoverableStaging",
+    "deathAfterSyntheticAcceptanceBeforeConfirmationKeepsUnknownAndBlocksRepeat",
+    "deathAfterDraftCommitRetainsMultilineAndUnfinishedTaskWithoutClinicalSave",
+    "deathDuringActualBackupRestoreRollsBackClinicalRevisionAndPendingTogether",
+    "deathAfterActualBackupRestoreRetainsCommittedClinicalRevisionAndPending",
+    "deathDuringActualDownloadUndoRetainsDownloadedRowsAndUndoTicket",
+    "deathAfterActualDownloadUndoRetainsRestoredRowsAndDerivedPendingWithoutTicket"
+  ],
+  "com.hos.rushdpatients.data.db.RecycleRetentionTest": [
+    "exactCutoffIsInclusiveAndActiveRecentPatientsAndOtherSettingsSurvive",
+    "draftCleanupFailureRollsBackPatientPurgeAndCanRetry",
+    "cancellationRollsBackBothRowsAndDrafts",
+    "restoreBeforeSweepPreservesPatientAndSweepBeforeRestoreCannotResurrectIt"
+  ],
+  "com.hos.rushdpatients.data.db.SettingsAndSyncStateDaoTest": [
+    "settingsUpsertObserveAndDeleteAreKeyScoped",
+    "syncChannelsRetainIndependentOffsetsAndReceipts"
+  ],
+  "com.hos.rushdpatients.data.db.ShiftDaoTest": [
+    "rosterUsesLastSaveWinsAndRejectsMissingSection",
+    "sortAndRosterWritesPreserveEachOtherWithoutRevisionGating",
+    "publicationLineageAndDeliveryReceiptsRemainIndependent",
+    "latestAndRecentUseShiftDate"
+  ],
+  "com.hos.rushdpatients.data.repository.AuditAndSettingsRepositoryTest": [
+    "auditHistoryIsPatientScopedAndNewestFirst",
+    "globalAuditRespectsLimitAndIncludesProjectEvents",
+    "legacyAuditRetainsActorClinicalBeforeAfterAndDetailWithoutNewWrites",
+    "legacyProjectAuditIsRetainedWithoutNewProjectEvents",
+    "booleanSettingsRejectMalformedValuesAndRespectCallerDefaults",
+    "overflowingNumericSettingsUseDefaultsWithoutCorruptingOtherKeys",
+    "lockTimeoutReadsAndWritesStayWithinOneToSixtyMinutes",
+    "batchPreferenceWritePreservesOtherKeysAndObservesDeletion"
+  ],
+  "com.hos.rushdpatients.data.repository.ClinicalPipelineTest": [
+    "clinicalSaveCsvReportBackupUndoRestoreSequenceKeepsContentAndAllowsLastSaveWins",
+    "failedPatientWriteRollsBackPatientEditRevisionAndAudit",
+    "failedPatientWriteRollsBackDeleteAndAudit",
+    "failedPatientWriteRollsBackAdditionAndAudit",
+    "maximumBackupRevisionRejectsRestoreWithoutOverflowOrPartialWrites"
+  ],
+  "com.hos.rushdpatients.data.repository.DoctorMutationRepositoryTest": [
+    "realAddHashesPinMarksPendingWithoutCreatingAudit",
+    "liveDemotionBlocksMutationDespiteAdminSession",
+    "staleDoctorCannotOverwriteNewerEdit",
+    "activePatientProtectsDoctorButLegacyTaskOwnerDoesNotBlockDeletion",
+    "permanentAdminAndEqualRankAreProtectedFromDemotion",
+    "wrongActorCannotPromote",
+    "importPreviewRechecksRegistryAndActor",
+    "importPreservesLocalIdentityAndPinButIgnoresImportedSecrets",
+    "changedTelegramIdentityInvalidatesOldPinOnImport",
+    "importCannotCreateTwoRowsForOneLocalIdentity",
+    "importCannotGrantRankAtOrAboveExecutingAdmin",
+    "thirtyThreeRowCsvImportCommitsThroughRealRepository",
+    "importCannotCreateOrPromoteAnotherPermanentOwner",
+    "importKeepsExistingPermanentOwnerDespiteIncomingDemotion",
+    "lowerAdminCannotPresetOwnerPinOrReplaceLinkedIdentity"
+  ],
+  "com.hos.rushdpatients.data.repository.PatientFormCommitTest": [
+    "failedEditCleanupRollsBackClinicalWriteAndKeepsRecoverableDraft",
+    "failedAddCleanupCannotCommitPatientOrRenumberExistingRows"
+  ],
+  "com.hos.rushdpatients.data.repository.PatientRepositoryTest": [
+    "lastSaveWinsWithoutRevisionConflict",
+    "deleteAndRestoreRequireMatchingSectionAndDeletionState",
+    "missingDeletedAndWrongSectionSavesPreserveStoredRows",
+    "staleClinicalSaveKeepsLatestStoredAssignmentMarking"
+  ],
+  "com.hos.rushdpatients.data.repository.WardAssignmentSafetyTest": [
+    "wrongRoleAddIsRejectedBelowUi",
+    "roleChangedSinceEditorOpenedBlocksSave",
+    "deletedResponsibleDoctorPreventsRecycleRestore",
+    "staleRolePreventsCopyIntoAnotherSection"
+  ],
+  "com.hos.rushdpatients.data.repository.WardMutationRepositoryTest": [
+    "firstOpenOfFreshWardStoresDefaultAndRenumbersExistingRows",
+    "clinicalCompletionDoesNotCreateAttributionOrAuditStamps",
+    "lastClinicalSaveWinsWithoutAuditOrRevisionPrompt",
+    "storedSectionDateDoesNotLockEditingButMissingSectionIsRejected"
+  ],
+  "com.hos.rushdpatients.data.repository.WardMutationSafetyTest": [
+    "legacyTaskOwnerDoesNotBlockPatientSave",
+    "checklistCompletionNeedsNoActorStampOrLegacyPendingMarker",
+    "completedTaskAttributionCannotBeRewrittenByLaterDraft",
+    "reopeningTaskClearsCompletionAndKeepsDescription",
+    "legacyTaskOwnerNameIsPreservedWhileDescriptionIsTrimmed",
+    "duplicatePatientAdditionCannotOverwriteClinicalData",
+    "invalidRostersCannotChangeShiftOrPendingState",
+    "lastValidRosterSaveWins",
+    "lastValidSortSavePreservesClinicalContent",
+    "wrongShiftDeleteCannotRecyclePatientOrWriteAudit",
+    "crossSectionDuplicateAdditionCannotMoveOrDropStoredPatients"
+  ],
+  "com.hos.rushdpatients.domain.auth.PasswordHasherTest": [
+    "randomSaltRetainsVerificationAndRejectsWrongPassword",
+    "arabicAndSupplementaryPasswordRetainsVerification",
+    "surroundingWhitespaceRemainsSignificant",
+    "changedDerivedHashCannotAuthenticateOriginalPassword",
+    "unexpectedStoredComponentCountIsRejected",
+    "storedSaltAndHashHaveCurrentCryptographicLengths"
+  ],
+  "com.hos.rushdpatients.domain.auth.SessionPersistenceTest": [
+    "encryptedSessionSurvivesRecreationAndUnlockUpdatesTimestamp",
+    "clearRemovesSessionWithoutChangingOtherNamespacedPreferences"
+  ],
+  "com.hos.rushdpatients.domain.backup.BackupRestoreSafetyTest": [
+    "restorePreservesContentAndLaterClinicalSaveRemainsLastSaveWins",
+    "changedResponsibleRoleRejectsRestoreWithoutAnyWrites",
+    "legacyDeletedTaskOwnerDoesNotBlockRestore",
+    "crossShiftIdentityRejectsRestoreAndRollsBackPendingMarker",
+    "malformedFileAndShortPasswordAlwaysWipeCallerArray"
+  ],
+  "com.hos.rushdpatients.domain.backup.EncryptedBackupManagerTest": [
+    "exportUsesFreshSaltAndNonceAndClearsCallerPassword",
+    "corruptOrWrongPasswordBackupLeavesClinicalRecordsUntouched",
+    "validBackupRestoresClinicalContentFromReviewedProjectRegistry",
+    "restorePreservesHistoricalAssignmentDateInsteadOfMarkingToday"
+  ],
+  "com.hos.rushdpatients.domain.export.DocumentProviderFailureTest": [
+    "normalProviderWritesAndVerifiesExactBytes",
+    "revokedWritePermissionRetainsRecoverableStaging",
+    "unavailableDestinationRetainsRecoverableStaging",
+    "simulatedFullStorageRetainsRecoverableStaging",
+    "partialProviderWriteCannotReportSuccess",
+    "corruptedReadbackCannotReportSuccess",
+    "revokedReadbackPermissionCannotReportSuccess"
+  ],
+  "com.hos.rushdpatients.domain.export.PendingExportStoreTest": [
+    "encryptedStagingSurvivesRecreationAndWritesVerifiedBytes",
+    "tamperedCiphertextCannotOverwriteDestination",
+    "discardAndInvalidIdsCannotAccessOtherFiles",
+    "identicalPlaintextProducesDifferentAuthenticatedStagingFiles",
+    "discardingOneExportPreservesOtherPendingExports",
+    "truncatedCiphertextCannotOverwriteExistingDestination",
+    "stagingCleanupRemovesExpiredExportAndKeepsFreshSibling",
+    "malformedStagingIdsCannotReadOrDeleteSiblingFile"
+  ],
+  "com.hos.rushdpatients.domain.report.ReportBuilderTest": [
+    "missingShiftRejectsBothExportPaths",
+    "clinicalReportRequiresRosterEvenWhenWardIsEmpty",
+    "unresolvedRosterDoesNotProduceClinicalReport",
+    "assignmentsExportAllowsEmptyRosterAndRetainsPatients",
+    "emptyWardWithRosterHasZeroTotalsAndOneSummary",
+    "totalsExcludeDeletedPatientsAndOtherShiftsAndIncludeDualDiagnosis",
+    "longRosterFollowsShiftOrderRatherThanRegistryOrder",
+    "historicalAssignmentsRetainDeletedDoctorNames",
+    "configuredSortKeepsPriorityFirstAndRenumbersOnlyReportRows",
+    "explicitManualSortUsesStoredPositions",
+    "persistedClinicalFieldsAndBothTaskStatesReachRenderedReport",
+    "buildingBothExportsDoesNotMutateClinicalOrPublicationState"
+  ],
+  "com.hos.rushdpatients.domain.report.ReportSnapshotConsistencyTest": [
+    "concurrentRosterAndClinicalChangeCannotMixReportSnapshots",
+    "assignmentsExportUsesSameConsistentSnapshotBoundary",
+    "cancelledReportReleasesTransactionForPendingClinicalWriter"
+  ],
+  "com.hos.rushdpatients.pdf.A5FooterNavigationTest": [
+    "enlargedButtonsKeepTwentyPointGapsFullHitAreasAndCorrectPatientDestinations",
+    "continuationPagesKeepEnlargedFooterLinksToAdjacentPatientsAndIndex",
+    "singlePatientContinuationsKeepOnlyIndexActiveAndBothOtherButtonsVisible"
+  ],
+  "com.hos.rushdpatients.pdf.PdfRenderingTest": [
+    "longArabicClassicReportPaginatesAndEveryPageRenders",
+    "a5CardsIncludeIndexAndRenderEveryPatientPage",
+    "a5TreatmentAlignsLatinAndNumericLinesLeftAndArabicLinesRight",
+    "smallPaperClassicWithLongClinicalTextAndFortyTasksRendersEveryContinuation",
+    "a5CardsRenderLightAndPreserveLongClinicalContinuationPages",
+    "arabicWeekdayHeadersFitEveryDayInTheExistingIndexDateSlot"
+  ],
+  "com.hos.rushdpatients.pdf.PdfTextWrappingTest": [
+    "longUnbrokenClinicalTextNeverEscapesColumnAfterThousandLines",
+    "narrowColumnsDoNotSplitUtf16SurrogatePairs",
+    "arabicClinicalLinesRetainEveryNonWhitespaceCharacterWithinMeasuredWidth",
+    "invalidColumnWidthsFailExplicitly"
+  ],
+  "com.hos.rushdpatients.sync.DoctorSyncCoordinatorTest": [
+    "fullRegistryPullPreservesLocalPinAndRecordsBaseline",
+    "pendingLocalRegistryChangesAreReplacedWithLocalUndo",
+    "publishedRegistryNeedsLinkedPermanentSuccessor",
+    "publishedAuthorityRequiresMatchingLiveTelegramIdentity",
+    "publishedIdentitySwapReplacesBindingsAndUndoIsLocal"
+  ],
+  "com.hos.rushdpatients.sync.EmptyStartCoordinatorTest": [
+    "prepareDoesNotUploadOrDeleteAnything",
+    "successfulResetClearsOnlyClinicalStateAndPreservesAccountsSettingsAndReceipts",
+    "changedPatientRejectsReviewBeforeUpload",
+    "changedDraftRejectsReviewBeforeUpload",
+    "changedShiftRejectsReviewBeforeUpload",
+    "liveDemotionRejectsPreviouslyReviewedReset",
+    "signedOutActorCannotConfirm",
+    "changedPublishedRegistryRejectsReview",
+    "uploadFailureConsumesReviewWithoutDeletingLocalRecords",
+    "cancellationDuringUploadPropagatesAndKeepsRecords",
+    "missingUploadReceiptCannotDeleteRecords",
+    "editDuringUploadPreventsPinnedReplacement",
+    "authorityRevokedDuringUploadPreventsPinnedReplacement",
+    "pinnedWriteFailureCannotDeleteLocalRecords",
+    "editDuringPinnedWriteKeepsLocalWorkEvenAfterRemoteReset",
+    "baselineWriteFailureRollsBackDeletionSettingsAndSyncCursor",
+    "usedReviewCannotRunAgain"
+  ],
+  "com.hos.rushdpatients.sync.IndependentClientsWorkflowTest": [
+    "secondClientRetrievesActualUploadedBytesIntoIndependentDatabase",
+    "bothUploadPathsReviewTheSameFullSortAndFetchAdoptsItAfterInitialization",
+    "secondPublicationThenFirstRetrievalPreservesExactEditedClinicalContent",
+    "manualPeerDownloadReplacesPendingEditsWithLocalUndo",
+    "explicitLocalPublicationRetainsDocumentedLastSuccessfulWriterScope",
+    "reviewedSnapshotRemainsLastSuccessfulWriteWhenPeerPublishesAfterReview",
+    "sameProjectReconnectOnOneClientPreservesBothClinicalWorkspaces",
+    "protectedFileForAnotherProjectCannotReplaceClientScope",
+    "uploadResponseLossLeavesUploadedFileUnreferencedAndLocalEditsPending",
+    "downloadResponseFailurePreservesRowsCursorAndUndoState",
+    "sendResponseLossRetainsUnknownReceiptAndBlocksAutomaticRetry",
+    "indexWriteFailureBeforeAcceptanceKeepsPreviousRemoteSnapshotAndLocalPendingEdit",
+    "acceptedIndexWithLostResponseRemainsRetrievableByIndependentPeer",
+    "simulatedStorageExhaustionDuringSnapshotApplyRollsBackClinicalAndSettingsTogether",
+    "localEditRacingDownloadWinsLocallyAndPreventsRemoteApply"
+  ],
+  "com.hos.rushdpatients.sync.LocalDownloadUndoTest": [
+    "restartRetainsUndoAndRestoresWithNewRevision",
+    "patientEditAfterDownloadBlocksUndoWithoutLosingToken",
+    "shiftEditAfterDownloadBlocksUndo",
+    "changedSecondShiftPreventsPartialMultiShiftUndo",
+    "firstDownloadUndoLeavesEmptyShiftAndPreservesDeliveryEvidence",
+    "undoPreservesCapturedAssignmentDateWithoutRestampingToday",
+    "changedRegistryBlocksUndoWithoutPartialClinicalRestore"
+  ],
+  "com.hos.rushdpatients.sync.PatientRetrievalCoordinatorTest": [
+    "downloadAppliesSnapshotAndPersistsCursorAndUndo",
+    "pendingLocalDataIsReplacedAndUndoRestoresIt",
+    "localEditDuringNetworkDownloadCannotBeOverwritten",
+    "corruptRemoteFileLeavesRowsCursorAndUndoUntouched",
+    "currentPinReplacesHigherKnownDocumentId",
+    "currentPinReplacesBaselineWithoutOlderMessageApproval",
+    "coupledRegistryReplacementAndUndoRestoreOnlyLocalState",
+    "sameDateWardIdsRemainDistinctAndUndoRestoresSelection"
+  ],
+  "com.hos.rushdpatients.sync.PermanentAdminTransferSyncTest": [
+    "confirmedHandoverPublishesReviewedBytesAndPreservesPinsPatientsAndDrafts",
+    "ordinaryPublishedAdminCannotPrepareTransfer",
+    "pendingLocalChangesCannotBeBundledIntoHandover",
+    "changedProjectOrRemotePointerInvalidatesReviewBeforeUpload",
+    "changedSessionOrRecipientIdentityInvalidatesReviewBeforeUpload",
+    "revocationDuringUploadCannotUpdatePinnedIndex",
+    "uploadFailureLeavesRolesAndPendingStateRecoverable",
+    "failedIndexWriteLeavesRolesUnchangedAndAllowsFreshReview",
+    "lostConfirmationRecoversByFetchAndCannotPublishSameTransferAgain",
+    "cancellationBeforeUploadPropagatesWithoutRoleOrPendingChanges",
+    "fetchAcceptsSuccessorAfterMissingFormerOwnerRemoval",
+    "ordinaryPublicationCannotBypassDedicatedTransferReview",
+    "mismatchedRemoteReadbackDoesNotApplyLocalRoles",
+    "localBookkeepingFailureRollsBackBothRolesAndFetchRecoversPublishedTransfer"
+  ],
+  "com.hos.rushdpatients.ui.NativeDeviceLayoutTest": [
+    "nativeWindowReportKeepsRosterAndFooterReachableAcrossRecreation",
+    "nativeWindowEditorKeepsFocusedDraftAndFooterAfterRecreation",
+    "unfinishedInlineTaskAndMultilineDraftSurviveBackgroundAndRecreationThenSaveOnce"
+  ],
+  "com.hos.rushdpatients.ui.ProductionNavigationJourneyTest": [
+    "recreatedReportConfirmationNeverSendsAndRequiresPreviewAgain",
+    "backgroundAndResumeWhileEditingRetainsDraftWithoutSavingOrSending",
+    "signOutFromRealSettingsReturnsToLoginAndRemovesClinicalNavigation"
+  ],
+  "com.hos.rushdpatients.ui.ProjectSetupOverrideTest": [
+    "cancelLeavesOldPinAndFilesUntouched",
+    "confirmCreatesFreshRegistryAndInitializesProject",
+    "pinChangedAfterDialogCannotBeOverriddenWithoutNewReview",
+    "recreationRetainsReviewWithoutPublishingAndStillAllowsCancel",
+    "twoHundredPercentFontKeepsWarningAndActionsReachable"
+  ],
+  "com.hos.rushdpatients.ui.StorageAccessGateTest": [
+    "skipCannotBypassPendingStorageAndReadyDoesNotReplayIntro",
+    "expiredDeadlineCannotBypassPendingStorage",
+    "failedStorageShowsPreservationAndRetryWithoutExposingException",
+    "recreationRechecksStorageButRetainsSkippedLaunchState"
+  ],
+  "com.hos.rushdpatients.ui.about.SplashIntroScreenTest": [
+    "quickTapSkipsIntro",
+    "longHoldDoesNotSkipOrExposePauseControls",
+    "accessibilityClickSkipsWithoutHoldActions"
+  ],
+  "com.hos.rushdpatients.ui.about.SplashRecreationTest": [
+    "timerExpiresAndRecreationRetainsOriginalDeadline",
+    "quickSkipSurvivesActualActivityRecreation",
+    "backgroundResumeDoesNotStartAnotherFiveSecondDeadline"
+  ],
+  "com.hos.rushdpatients.ui.components.ReportSendConfirmationTest": [
+    "publicationNeedsExplicitEnabledConfirmation",
+    "unavailableSendCannotInvokeConfirmationAndCancelRemainsAvailable",
+    "receiptCardsLabelNewestFirstAndExtraCopyNeedsSeparateConfirmation"
+  ],
+  "com.hos.rushdpatients.ui.components.StatusAccessibilityTest": [
+    "statusTextRemainsVisibleWithoutCustomAnnouncementsAndRetryIsLabelled"
+  ],
+  "com.hos.rushdpatients.ui.demo.DemoWorkflowDeviceTest": [
+    "clinicalFetchUndoResetNeverWriteSettingsOrSessionFiles",
+    "doctorEntryDiscardsPinTelegramAndCustomTitleWhileRetainingClinicalRole",
+    "generalAndSupervisorPreviewShareExactBytesAndRejectLaterClinicalChanges",
+    "simulatedSelectedDeliveryCreatesOnlyMemoryReceiptsAndResetDiscardsThem",
+    "demoClassicCardsAndEmptyRosterAssignmentsProduceRenderableMarkedArtifacts"
+  ],
+  "com.hos.rushdpatients.ui.demo.DemoWorkspaceInteractionTest": [
+    "sharedBulkFoldAndUnfoldRepeatAndRetainCollapsedStateAfterRecreation",
+    "sharedTwoStepReportReviewSurvivesRecreationWithoutSending",
+    "sharedAssignmentsDrawerRouteOpensLocalPreviewWithoutReportRoster"
+  ],
+  "com.hos.rushdpatients.ui.doctors.DoctorImportWorkflowTest": [
+    "providerSelectedThirtyThreeRowCsvBuildsPreviewThenCommitsThroughProductionViewModel",
+    "revokedProviderPermissionShowsImportErrorAndPreservesRegistry",
+    "malformedCsvCannotCreatePartialImportPreview",
+    "oversizedProviderInputIsRejectedBeforeRegistryMutation",
+    "cancellingImportPreviewCannotCommitLaterCallback"
+  ],
+  "com.hos.rushdpatients.ui.doctors.DoctorPickerContractTest": [
+    "documentContractResultReachesProductionPreviewWithoutAutoCommit",
+    "cancelledSystemContractPreservesRegistryAndShowsNoImportError",
+    "unavailableSelectedDocumentShowsErrorWithoutPartialRegistryMutation",
+    "revokedSelectedDocumentGrantShowsErrorWithoutPartialRegistryMutation",
+    "delayedPickerResultAfterActivityRecreationStillUsesIsolatedViewModel",
+    "pickerResultAfterBackgroundPrivacyRestoresRegistrationAndOpenTools",
+    "adminRevokedAfterImportPreviewCannotCommitFromOpenConfirmation",
+    "actorDeletedAfterImportPreviewCannotCommitFromOpenConfirmation",
+    "exportPickerResultAfterAdminRevocationCannotWriteStagedRegistry"
+  ],
+  "com.hos.rushdpatients.ui.login.PinUnlockInteractionTest": [
+    "pinFiltersNonDigitsSubmitsWithImeAndClearsImmediately",
+    "biometricPromptsOnceOnResumeAndAllowsExplicitRetryAndSignOut"
+  ],
+  "com.hos.rushdpatients.ui.login.VerificationClipboardTest": [
+    "enteredCodeSubmitsWithoutCopyingToClipboard",
+    "expiryDisablesSubmissionWithoutChangingClipboard",
+    "leavingVerificationDiscardsEnteredCode",
+    "leavingVerificationPreservesUserClipboardContent"
+  ],
+  "com.hos.rushdpatients.ui.report.ReportSelectionInteractionTest": [
+    "summaryContainsEveryDoctorWithoutTwoNameCollapse",
+    "longRosterRemainsReachableAtLargeFont",
+    "emptyRosterStillOffersActionableDoctorSelection",
+    "busyRosterDisablesSelectionWithoutHidingNames",
+    "destinationControlsInitiallyCollapseWithoutChangingFormat",
+    "expandingAndCollapsingDestinationsDoesNotChangeSelections",
+    "selectAllExcludesUnconfiguredSupervisorDestination",
+    "reportFormatChangesOnlyAfterExplicitExpandedToggle",
+    "lockedReportFormatCannotBeChangedFromExpandedControls",
+    "busyDestinationHeaderCannotExposeMutationControls"
+  ],
+  "com.hos.rushdpatients.ui.theme.UiPreferencesCompositionTest": [
+    "reducedMotionDisablesAllProfileAnimationsWithoutChangingSpacing",
+    "turningReducedMotionOffRestoresSelectedProfileDurations",
+    "currentStyleNormalizesRetiredDensityAndKeepsControlSize",
+    "localControlOverridesKeepBehaviorAndDoNotLeakToSibling",
+    "layoutThresholdNeverShrinksForSmallerFonts",
+    "layoutThresholdGrowsWithLargeFonts"
+  ],
+  "com.hos.rushdpatients.ui.ward.FetchDataDialogTest": [
+    "titleActionAndExplanationClearlyDescribeFetchingWithoutSideEffects",
+    "cancelDismissesWithoutFetchingOrPublishing",
+    "correctedActionDismissesThenFetchesExactlyOnceWithoutPublishing",
+    "pendingLocalChangesUseTheSameFetchActionAndNeverPublish"
+  ],
+  "com.hos.rushdpatients.ui.ward.FoldSafePaneLayoutTest": [
+    "rtlVerticalFoldPlacesBothPanesOutsideHinge",
+    "horizontalFoldNeverPlacesPrimaryContentAcrossHinge",
+    "hingeAppearanceAndRemovalKeepDraftMounted"
+  ],
+  "com.hos.rushdpatients.ui.ward.HandoverDashboardInteractionTest": [
+    "activityCenterIsAbsentForNonAdmin",
+    "retiredClinicalActivityIsAbsentForAdminToo",
+    "localPresentationCanHideSynchronizationAction",
+    "urgentMetricOpensUrgentFilter",
+    "retiredOverdueMetricIsAbsent",
+    "pendingTaskMetricOpensPendingTasksRatherThanPublishing"
+  ],
+  "com.hos.rushdpatients.ui.ward.PatientCardActionsTest": [
+    "expandedCardOmitsFullFileKeepsEditAndExpansion",
+    "readOnlyExpandedCardHasNoEditOrFullFileAction",
+    "admissionNumberIsBelowCompanionDetailsAndOmittedWhenEmptyInBothCardStates",
+    "wardHeaderUsesDisplayDayInsteadOfStoredDateAndKeepsArabicFirstOnTheRight"
+  ],
+  "com.hos.rushdpatients.ui.ward.PatientCardExpansionTest": [
+    "firstIndividualExpansionRetainsIntermediateHeight",
+    "bulkExpansionCompletesWithoutWaitingForMotionDuration",
+    "individualCollapseAnimatesAndFollowingBulkExpansionIsImmediate"
+  ],
+  "com.hos.rushdpatients.ui.ward.PatientEditorInteractionTest": [
+    "realSavePreservesLabsAndStructuredTasksInRtlEditor",
+    "savingDisablesBothFooterActionsAtLargeFont",
+    "emptyAddDiagnosisShowsArabicExampleForTheSelectedType",
+    "taskCheckboxChangesOnlyDraftCompletionAndNeverCreatesActorMetadata",
+    "delayedDraftCallbackForPreviousPatientCannotReplaceCurrentEditor",
+    "taskAccessibilityNamesAndToggleStateFollowCompletionAndBusyState",
+    "failedDraftReadCannotAutosaveOrDiscardBeforeSuccessfulRetry"
+  ],
+  "com.hos.rushdpatients.ui.ward.PatientGridScrollTest": [
+    "collapsedCardsScrollThroughLargeWardWithoutAnEmbeddedBackToTopBar",
+    "expandedCardsRemainScrollableAtLargeFontAndProduceReviewArtifact"
+  ],
+  "com.hos.rushdpatients.ui.ward.ProductionAdaptiveScreensTest": [
+    "narrowLargeFontDrawerStillNavigatesToRealSettings",
+    "largeFontSettingsTogglePersistsAcrossNavigationAndWidthChange",
+    "appearanceCardDetailsOverridesEarlierWardHeaderChoice",
+    "largeFontDoctorFormKeepsSaveReachableWhileTypingWithIme",
+    "shortLargeFontReportKeepsDoctorSelectorAndFooterActionReachable",
+    "twoHundredPercentReportFontKeepsLabelledFooterTargetsReachable",
+    "focusedEditorDraftSurvivesWindowResizeWithLargeFontAndFixedSaveCancel"
+  ],
+  "com.hos.rushdpatients.ui.ward.RecycleBinInteractionTest": [
+    "loadingAndErrorNeverMasqueradeAsEmptyAndRetryIsActionable",
+    "busyOrReadOnlyBinCannotRestoreAndDismissRemainsAvailable"
+  ],
+  "com.hos.rushdpatients.ui.ward.ShiftDoctorPickerInteractionTest": [
+    "emptySelectionCannotSaveAndDoesNotConfirmOnOpen",
+    "residentsSortAlphabeticallyBeforeOneFinalSupervisorSection",
+    "residentOnlyRosterOmitsSupervisorHeadingAndKeepsSelectionThroughSearch",
+    "checkingDoctorEnablesSaveAndConfirmsExplicitSelection",
+    "clearingLastDoctorDisablesSave",
+    "largeExistingRosterIsRetainedWithoutFixedCap",
+    "deletedDoctorsAreNotOfferedForSelection",
+    "arabicSearchFindsNormalizedNameAndPreservesHiddenSelection",
+    "cleanCancelDismissesWithoutConfirming",
+    "dirtyCancelRequiresExplicitDiscardConfirmation",
+    "savingDisablesSelectionSearchAndDismissal",
+    "savingChangedRosterDoesNotOpenRevisionConflictDialog",
+    "explicitRosterReplacementConfirmsOnlySelectedDoctors"
+  ],
+  "com.hos.rushdpatients.ui.ward.StaleEditReviewInteractionTest": [
+    "reviewDisplaysBothVersionsWithoutApplyingEither",
+    "unavailableRecordDisablesBothReplacementActionsButAllowsReturn",
+    "keepDraftRequiresExplicitActionAndDoesNotUseSavedVersion",
+    "useSavedRequiresExplicitActionAndDoesNotKeepDraft",
+    "doctorReviewShowsChangeBetweenTwoUnavailableSupervisors"
+  ],
+  "com.hos.rushdpatients.ui.ward.WardPresentationRegressionTest": [
+    "wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice",
+    "dragIsDiscardedOnCancelAndAccessibleMoveSavesFromWardOptions",
+    "repeatedBulkExpansionAndCollapseSurviveRecreationWithoutChangingPatients",
+    "bulkCollapseClearsAnIndividualOverrideAndNextExpansionWorks",
+    "floatingBackToTopAppearsAtSeventhPatientAndReturnsToStart"
+  ],
+  "com.hos.rushdpatients.ui.ward.WardTaskBoardInteractionTest": [
+    "readOnlyTasksRemainVisibleButCannotBeCompleted",
+    "completionPassesExactPatientRevisionAndTaskWithoutOptimisticMutation",
+    "openingPatientUsesTaskPatientIdentityWithoutCompletingIt",
+    "completedTasksAreExcludedFromPendingBoard",
+    "legacyTaskOwnersDoNotFilterChecklist",
+    "noSessionDoesNotOfferPersonalOwnershipFilter",
+    "emptyBoardOffersCloseWithoutAnyCompletionAction"
+  ],
+  "com.hos.rushdpatients.util.Pbkdf2CompatibilityTest": [
+    "sha256VectorOneIteration",
+    "sha256VectorTwoIterations",
+    "sha256Vector4096Iterations",
+    "zeroIterationsAreRejected",
+    "negativeIterationsAreRejected",
+    "emptySaltIsRejected",
+    "unsupportedKeyLengthIsRejected",
+    "suppliedPasswordAndSaltRemainOwnedByCaller",
+    "returnedKeysDoNotShareMutableStorage",
+    "embeddedNulIsNotSilentlyDiscarded",
+    "unicodeDerivedKeyAuthenticatesCiphertextAndRejectsWrongPassword"
+  ]
+}

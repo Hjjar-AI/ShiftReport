@@ -3,7 +3,7 @@ name: 07 - Verify - Emulator with visual evidence
   workflow_dispatch:
     inputs:
       confirm:
-        description: 'Options: false = skip; true = authorize application builds, any selected instrumentation build, emulator downloads and selected offline phases on API 23 and 35. Default: false. No physical devices or live Telegram.'
+        description: 'Options: false = skip; true = authorize selected builds, reviewed offline tests and owned emulator phases. Default: false. No physical devices or live Telegram.'
         type: boolean
         default: false
       operation:
@@ -15,13 +15,23 @@ name: 07 - Verify - Emulator with visual evidence
         - both
         default: capture
       api:
-        description: 'Options: both = run API 23 and 35 serially; 23 = run Android 6 only; 35 = run Android 15 only. Default: both. Choose only the affected API when retaining an unchanged successful job.'
+        description: 'Options: both = API 23/35; all = API 23/29/34/35/36; 23 = Android 6; 29 = Android 10; 34 = Android 14; 35 = Android 15; 36 = Android 16; 37 = requires a published image. Default: both.'
         type: choice
         options:
         - both
+        - all
         - '23'
+        - '29'
+        - '34'
         - '35'
+        - '36'
+        - '37'
         default: both
+      profile:
+        description: 'Options: core = existing focused inventory; extended = all reviewed offline cases in batches of at most 50, with expanded visual journeys. Default: core.'
+        type: choice
+        options: [core, extended]
+        default: core
       cache_image:
         description: 'Options: false = use normal SDK provisioning; true = reuse the selected API SDK system image cache. Default: false.'
         type: boolean
@@ -41,7 +51,36 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 jobs:
+  plan:
+    if: ${{ inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.inventory.outputs.matrix }}
+      parallel: ${{ steps.inventory.outputs.parallel }}
+    steps:
+    - name: Check out reviewed inventories
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Validate explicit cases and available images
+      id: inventory
+      env:
+        CI_CASE_PROFILE: ${{ inputs.profile }}
+        CI_API_SELECTION: ${{ inputs.api }}
+        CI_EMULATOR_OPERATION: ${{ inputs.operation }}
+        CI_INSTRUMENTATION_CASES: ${{ inputs.instrumentation_cases }}
+      run: python3 .github/scripts/emulator_inventory.py
+    - name: Retain inventory and availability result
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: emulator-inventory-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: ci-output/emulator-plan/
+        retention-days: 1
+        if-no-files-found: warn
   build:
+    needs: plan
     if: ${{ inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -105,7 +144,7 @@ jobs:
         retention-days: 1
         if-no-files-found: warn
   emulator:
-    needs: build
+    needs: [plan, build]
     if: ${{ inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -114,9 +153,8 @@ jobs:
       actions: read
     strategy:
       fail-fast: false
-      max-parallel: 1
-      matrix:
-        api: ${{ fromJSON(inputs.api == 'both' && '[23,35]' || inputs.api == '23' && '[23]' || inputs.api == '35' && '[35]' || 'invalid-api-selection') }}
+      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
     - name: Check out repository
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -139,6 +177,7 @@ jobs:
     - name: Verify the selected APK provenance before starting an AVD
       env:
         CI_EMULATOR_OPERATION: ${{ inputs.operation }}
+        CI_DEMO_MINIFICATION: ${{ inputs.demo_minification }}
       run: python3 .github/scripts/run-emulator.py verify-inputs
     - name: Enable KVM on the ephemeral hosted runner
       shell: bash
@@ -156,15 +195,19 @@ jobs:
       uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
       env:
         CI_EXPECTED_API: ${{ matrix.api }}
-        CI_AVD_NAME: shiftreport-ci-api${{ matrix.api }}
+        CI_AVD_NAME: shiftreport-ci-api${{ matrix.api }}-batch${{ matrix.batch }}
         CI_EMULATOR_OPERATION: ${{ inputs.operation }}
         CI_INSTRUMENTATION_CASES: ${{ inputs.instrumentation_cases }}
+        CI_DEMO_MINIFICATION: ${{ inputs.demo_minification }}
+        CI_CASE_PROFILE: ${{ inputs.profile }}
+        CI_CASE_BATCH: ${{ matrix.batch }}
+        CI_CASE_BATCHES: ${{ matrix.batches }}
       with:
         api-level: ${{ matrix.api }}
         target: default
         arch: x86_64
         profile: pixel_2
-        avd-name: shiftreport-ci-api${{ matrix.api }}
+        avd-name: shiftreport-ci-api${{ matrix.api }}-batch${{ matrix.batch }}
         emulator-port: 5554
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
@@ -173,7 +216,7 @@ jobs:
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: emulator-diagnostics-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        name: emulator-diagnostics-api${{ matrix.api }}-batch${{ matrix.batch }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
         path: |
           ci-output/emulator/**/*.json
           ci-output/emulator/**/*.xml
@@ -189,7 +232,7 @@ jobs:
       if: ${{ !cancelled() }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
-        name: emulator-media-api${{ matrix.api }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        name: emulator-media-api${{ matrix.api }}-batch${{ matrix.batch }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
         path: |
           ci-output/emulator/**/*.png
           ci-output/emulator/**/*.mp4

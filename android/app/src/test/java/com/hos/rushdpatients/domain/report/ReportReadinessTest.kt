@@ -18,5 +18,18 @@ class ReportReadinessTest {
         val missing = Fixtures.patient(initialDiagnosis = " ", treatmentPlan = "")
         assertEquals(setOf(missing.id, "second"),
             ReportReadiness.incompletePatientIds(listOf(missing, missing.copy(id = "second"))))
+        val complete = Fixtures.patient(responsibleResidentId = "r", responsibleSpecialistId = "s")
+        val independent = listOf(
+            complete.copy(responsibleSpecialistId = null), complete.copy(responsibleSpecialistId = " "),
+            complete.copy(responsibleResidentId = null), complete.copy(responsibleResidentId = " "),
+            complete.copy(initialDiagnosis = ""), complete.copy(initialDiagnosis = " "),
+            complete.copy(treatmentPlan = ""), complete.copy(treatmentPlan = " "),
+            complete.copy(followUp = ""), complete.copy(followUp = " ")
+        )
+        independent.forEachIndexed { index, patient ->
+            assertEquals("Independent required field $index", setOf(patient.id),
+                ReportReadiness.incompletePatientIds(listOf(patient, patient)))
+        }
+        assertTrue(ReportReadiness.incompletePatientIds(listOf(complete)).isEmpty())
     }
 }

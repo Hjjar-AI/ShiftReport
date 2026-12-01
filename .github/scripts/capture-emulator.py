@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import secrets
 import struct
+import sys
 import subprocess
 import tempfile
 import time
@@ -201,7 +202,7 @@ def text_pixel_evidence(png, bounds):
     raw = zlib.decompress(compressed)
     if len(raw) != (stride + 1) * height:
         raise EvidenceError('Screenshot pixel data is incomplete')
-    previous, ink = bytearray(stride), 0
+    previous, histogram = bytearray(stride), [0] * 16
     for y in range(bounds['bottom']):
         start = y * (stride + 1)
         filter_kind = raw[start]
@@ -227,13 +228,16 @@ def text_pixel_evidence(png, bounds):
         if y >= bounds['top']:
             for x in range(bounds['left'], bounds['right']):
                 pixel = row[x * channels:(x + 1) * channels]
-                if max(pixel[:3]) < 180 and (channels == 3 or pixel[3] >= 128):
-                    ink += 1
+                if channels == 3 or pixel[3] >= 128:
+                    luminance = (54 * pixel[0] + 183 * pixel[1] + 19 * pixel[2]) >> 8
+                    histogram[luminance // 16] += 1
         previous = row
     pixels = (bounds['right'] - bounds['left']) * (bounds['bottom'] - bounds['top'])
+    background = max(range(16), key=lambda band: histogram[band])
+    ink = sum(count for band, count in enumerate(histogram) if abs(band - background) >= 3)
     if ink < max(12, pixels // 200):
         raise EvidenceError('Demo heading is laid out but missing from screenshot pixels')
-    return dict(sampledPixels=pixels, darkPixels=ink)
+    return dict(sampledPixels=pixels, contrastPixels=ink, backgroundLuminanceBand=background)
 
 
 def wait_for_text_pixels(output, name, bounds, report):
@@ -343,9 +347,11 @@ def wait_for(package, label_values, contains=False, node_class=None, *, capture_
 def disable_network_radios(report):
     started = time.monotonic()
     deadline = started + 30
-    modern = report['api'] == '35'
+    modern = int(report['api']) >= 35
     expected = dict(wifi_on='0', mobile_data='0')
     commands = [('svc', 'wifi', 'disable'), ('svc', 'data', 'disable')]
+    if int(report['api']) in (29, 34):
+        commands.append(('settings', 'put', 'global', 'mobile_data', '0'))
     if modern:
         # A telephony disable request alone can leave mobile_data=1 on this
         # image. Request airplane mode through ConnectivityService (which also
@@ -415,7 +421,10 @@ def verified_build_apk(kind):
     expected = dict(operation=kind + '-apk', sourceCommit=os.environ['GITHUB_SHA'],
                     run=os.environ['GITHUB_RUN_ID'], attempt=os.environ['GITHUB_RUN_ATTEMPT'],
                     apk=apk.name, sha256=digest,
-                    versionProperties=(ROOT / 'android/gradle/app-version.properties').read_text().strip())
+                    versionProperties=(ROOT / 'android/gradle/app-version.properties').read_text().strip(),
+                    demoMinified=os.environ.get('CI_DEMO_MINIFICATION', 'enabled') == 'enabled' if kind == 'demo' else None)
+    if os.environ.get('CI_DEMO_MINIFICATION', 'enabled') not in ('enabled', 'disabled'):
+        raise EvidenceError('Unknown Demo minification mode')
     if receipt != expected or (directory / 'SHA256SUMS.txt').read_text().splitlines() != [f'{digest}  {apk.name}']:
         raise EvidenceError('APK source/run/attempt/version/checksum provenance mismatch')
     return apk
@@ -681,6 +690,9 @@ def main(kind=None):
             if normal_hash == large_hash:
                 raise EvidenceError('Large-text capture is identical to the normal capture')
             report['captures'].append('demo-large-text')
+            if os.environ.get('CI_CASE_PROFILE', 'core') == 'extended':
+                from demo_journeys import run as run_journeys
+                run_journeys(sys.modules[__name__], package, output, report, anchor_text)
         else:
             raw, _ = wait_for(package, labels('ui_project_setup_screen_039'),
                               capture_context=(output, report))

@@ -1,0 +1,47 @@
+[
+  {
+    "className": "com.hos.rushdpatients.pdf.NativePdfViewerTest",
+    "method": "installedViewerReceivesActualReadGrantForDemoPdf",
+    "reason": "external PDF viewer acceptance"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.ProductionNavigationJourneyTest",
+    "method": "protectedJoinLoginEditReviewAndExplicitPublishUseProductionRootAndGraph",
+    "reason": "validated online connectivity required"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.ProductionNavigationJourneyTest",
+    "method": "actorDeactivatedWhileSendConfirmationIsOpenCannotPublishOrDeliver",
+    "reason": "validated online connectivity required"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.doctors.DoctorImportWorkflowTest",
+    "method": "ownersOriginalPrivateCsvCommitsOnlyIntoIsolatedRegistry",
+    "reason": "owner-private CSV opt-in"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.doctors.RealDocumentProviderImportTest",
+    "method": "realSystemPickerGrantReachesPreviewAndIsolatedCommit",
+    "reason": "explicit real/private provider opt-in"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.doctors.RealDocumentProviderImportTest",
+    "method": "originalPrivateCsvThroughNativePickerCommitsOnlyIntoIsolatedRegistry",
+    "reason": "explicit real/private provider opt-in"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.login.PhysicalBiometricTest",
+    "method": "nativeCancellationReachesCancelCallbackWithoutSuccess",
+    "reason": "physical enrolled biometric interaction"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.login.PhysicalBiometricTest",
+    "method": "enrolledFingerprintReachesProductionSuccessCallback",
+    "reason": "physical enrolled biometric interaction"
+  },
+  {
+    "className": "com.hos.rushdpatients.ui.ward.PatientScrollPerformanceTest",
+    "method": "recordFrameDurationsDuringNativePatientCardScrolling",
+    "reason": "device-specific API24+ performance acceptance"
+  }
+]

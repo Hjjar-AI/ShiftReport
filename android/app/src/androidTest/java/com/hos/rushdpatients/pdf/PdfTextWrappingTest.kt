@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.random.Random
 
 @RunWith(AndroidJUnit4::class)
 class PdfTextWrappingTest {
@@ -32,6 +33,31 @@ class PdfTextWrappingTest {
             assertEquals(text.filterNot(Char::isWhitespace), lines.joinToString("").filterNot(Char::isWhitespace))
             assertTrue(lines.all { paint.measureText(it) <= width + 0.1f })
             if ("\n\n" in text) assertTrue("Explicit blank paragraph was lost", lines.any { it.isEmpty() })
+        }
+        val seed = 0x52555348
+        val random = Random(seed)
+        val tokens = listOf("عربي", "English", "123", "١٢٣", "(5 mg)", "َ", "ّ", "💊", "👩‍⚕️",
+            " ", "\n", "\n\n", "W".repeat(90), "نتيجة".repeat(20))
+        repeat(256) { sample ->
+            val raw = buildString { repeat(random.nextInt(0, 81)) { append(tokens[random.nextInt(tokens.size)]) } }
+            val text = raw.substring(0, raw.offsetByCodePoints(0, minOf(256, raw.codePointCount(0, raw.length))))
+            for (width in listOf(1f, 80f, 150f, 240f)) {
+                val context = "seed=$seed sample=$sample width=$width"
+                val lines = PdfTextWrapper.wrap(text, paint, width)
+                assertEquals(context, text.filterNot(Char::isWhitespace), lines.joinToString("").filterNot(Char::isWhitespace))
+                for (line in lines) {
+                    assertTrue("Invalid UTF16: $context", line.indices.all { index ->
+                        when {
+                            Character.isHighSurrogate(line[index]) -> index + 1 < line.length && Character.isLowSurrogate(line[index + 1])
+                            Character.isLowSurrogate(line[index]) -> index > 0 && Character.isHighSurrogate(line[index - 1])
+                            else -> true
+                        }
+                    })
+                    assertTrue("Line overflow: $context", paint.measureText(line) <= width + .1f ||
+                        line.codePointCount(0, line.length) == 1)
+                }
+                if ("\n\n" in text) assertTrue("Blank paragraph lost: $context", lines.any(String::isEmpty))
+            }
         }
     }
     @Test fun invalidColumnWidthsFailExplicitly() {

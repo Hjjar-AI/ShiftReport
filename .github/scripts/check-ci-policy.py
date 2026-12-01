@@ -189,23 +189,37 @@ def main():
                      and artifacts[0].get('path') == 'ci-output/${{ matrix.operation }}/',
                      f'{name}: independent operations require distinct artifacts')
             if name == 'emulator.yml' and job_id == 'emulator':
-                need(job.get('needs') == 'build' and not any(
+                need(job.get('needs') == ['plan', 'build'] and not any(
                     step.get('uses') == ANDROID_SETUP or 'hosted-android.py' in step.get('run', '')
                     for step in job['steps']),
                     f'{name}: AVD jobs must reuse the build job APKs without Gradle execution')
                 need(any(step.get('run') == 'python3 .github/scripts/run-emulator.py verify-inputs'
-                         and step.get('env') == {'CI_EMULATOR_OPERATION': '${{ inputs.operation }}'}
+                         and step.get('env') == {'CI_EMULATOR_OPERATION': '${{ inputs.operation }}',
+                                                 'CI_DEMO_MINIFICATION': '${{ inputs.demo_minification }}'}
                          for step in job['steps']), f'{name}: verify shared APK source/run/attempt/checksums before the AVD')
                 need(any(step.get('run') == 'gh run download "$GITHUB_RUN_ID" --name "emulator-apks-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_SHA" --dir ci-output'
                          for step in job['steps']), f'{name}: only this run and attempt APK bundle may be downloaded')
                 strategy = job.get('strategy', {})
-                need(strategy.get('max-parallel') == 1 and strategy.get('fail-fast') is False
-                     and strategy.get('matrix') == {'api': "${{ fromJSON(inputs.api == 'both' && '[23,35]' || inputs.api == '23' && '[23]' || inputs.api == '35' && '[35]' || 'invalid-api-selection') }}"},
-                     f'{name}: explicit serial API matrix required')
-                api_input = data['on']['workflow_dispatch']['inputs']['api']
-                need(api_input['type'] == 'choice' and api_input['options'] == ['both', '23', '35']
-                     and api_input['default'] == 'both',
-                     f'{name}: explicit API selection must preserve the default full matrix')
+                need(strategy.get('max-parallel') == '${{ fromJSON(needs.plan.outputs.parallel) }}'
+                     and strategy.get('fail-fast') is False
+                     and strategy.get('matrix') == '${{ fromJSON(needs.plan.outputs.matrix) }}',
+                     f'{name}: reviewed inventory matrix and bounded parallelism required')
+                inputs = data['on']['workflow_dispatch']['inputs']
+                need(inputs['api']['type'] == 'choice'
+                     and inputs['api']['options'] == ['both', 'all', '23', '29', '34', '35', '36', '37']
+                     and inputs['api']['default'] == 'both'
+                     and inputs['profile']['options'] == ['core', 'extended']
+                     and inputs['profile']['default'] == 'core',
+                     f'{name}: explicit API/profile selections must preserve core defaults')
+                planner = data['jobs'].get('plan', {})
+                inventory_steps = [step for step in planner.get('steps', []) if step.get('id') == 'inventory']
+                need(len(inventory_steps) == 1
+                     and inventory_steps[0].get('run') == 'python3 .github/scripts/emulator_inventory.py'
+                     and inventory_steps[0].get('env') == {
+                         'CI_CASE_PROFILE': '${{ inputs.profile }}', 'CI_API_SELECTION': '${{ inputs.api }}',
+                         'CI_EMULATOR_OPERATION': '${{ inputs.operation }}',
+                         'CI_INSTRUMENTATION_CASES': '${{ inputs.instrumentation_cases }}'},
+                     f'{name}: allowlisted case/image planner required')
                 runners = [step for step in job['steps'] if step.get('uses', '').startswith('reactivecircus/android-emulator-runner@')]
                 need(len(runners) == 1 and runners[0].get('with', {}).get('emulator-port') == 5554
                      and runners[0].get('with', {}).get('script') == 'python3 .github/scripts/run-emulator.py',

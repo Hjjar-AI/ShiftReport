@@ -2,7 +2,7 @@ name: Cache a ShiftReport emulator system image
 description: Reuse the selected SDK package with a fresh AVD for every run
 inputs:
   api-level:
-    description: Android SDK image API, 23 or 35
+    description: Android SDK image API, 23/29/34/35/36, or published 37
     required: true
 runs:
   using: composite
@@ -14,7 +14,7 @@ runs:
         CI_IMAGE_API: ${{ inputs.api-level }}
       run: |
         set -euo pipefail
-        case "$CI_IMAGE_API" in 23|35) ;; *) exit 2 ;; esac
+        case "$CI_IMAGE_API" in 23|29|34|35|36|37) ;; *) exit 2 ;; esac
         printf 'path=%s/system-images/android-%s/default/x86_64\n' "$ANDROID_HOME" "$CI_IMAGE_API" >> "$GITHUB_OUTPUT"
     - name: Restore and retain the SDK image
       if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}

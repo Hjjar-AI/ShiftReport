@@ -11,6 +11,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+from emulator_inventory import current_batch
+
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / 'ci-output/instrumentation'
 
@@ -18,6 +20,7 @@ OUTPUT = ROOT / 'ci-output/instrumentation'
 def load_capture():
     spec = importlib.util.spec_from_file_location('capture', ROOT / '.github/scripts/capture-emulator.py')
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
@@ -118,49 +121,21 @@ def run_instrumentation(capture, selection, target, report):
 
 def instrument(capture):
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    selection = json.loads((ROOT / '.github/instrumentation-selection.json').read_text())
-    allowed = {
-        'com.hos.rushdpatients.config.ProjectDataCipherTest',
-        'com.hos.rushdpatients.config.ProjectProvisioningManagerTest',
-        'com.hos.rushdpatients.data.db.EncryptedDatabasePersistenceTest',
-        'com.hos.rushdpatients.domain.auth.PasswordHasherTest',
-        'com.hos.rushdpatients.ui.demo.DemoWorkspaceInteractionTest',
-        'com.hos.rushdpatients.ui.demo.DemoWorkflowDeviceTest',
-        'com.hos.rushdpatients.util.Pbkdf2CompatibilityTest',
-        'com.hos.rushdpatients.ui.report.ReportSelectionInteractionTest',
-        'com.hos.rushdpatients.pdf.PdfRenderingTest',
-        'com.hos.rushdpatients.pdf.PdfTextWrappingTest',
-        'com.hos.rushdpatients.pdf.A5FooterNavigationTest',
-        'com.hos.rushdpatients.ui.ward.PatientCardActionsTest',
-        'com.hos.rushdpatients.ui.ward.PatientCardExpansionTest',
-        'com.hos.rushdpatients.ui.ward.ProductionAdaptiveScreensTest',
-        'com.hos.rushdpatients.ui.ward.WardPresentationRegressionTest',
-        'com.hos.rushdpatients.ui.components.ReportSendConfirmationTest',
-        'com.hos.rushdpatients.ui.ProductionNavigationJourneyTest',
-    }
-    if not isinstance(selection, dict) or set(selection) != allowed:
-        raise capture.EvidenceError('Only the reviewed offline instrumentation classes are selectable')
-    if any(not isinstance(methods, list) or not methods or len(set(methods)) != len(methods)
-           or any(not isinstance(method, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', method)
-                  for method in methods) for methods in selection.values()):
-        raise capture.EvidenceError('A nonempty explicit method inventory is required')
-    expected = {(cls, method) for cls, methods in selection.items() for method in methods}
-    requested = os.environ.get('CI_INSTRUMENTATION_CASES', '').strip()
-    if requested:
-        cases = requested.split(',')
-        selected = {tuple(case.split('#')) for case in cases}
-        if len(selected) != len(cases) or not selected <= expected:
-            raise capture.EvidenceError('Requested cases must be distinct reviewed offline methods')
-        selection = {cls: [method for method in methods if (cls, method) in selected]
-                     for cls, methods in selection.items()}
-        selection = {cls: methods for cls, methods in selection.items() if methods}
-        expected = selected
+    cases = current_batch()
+    selection = {}
+    for cls, method in cases:
+        selection.setdefault(cls, []).append(method)
+    expected = set(cases)
     tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
     analyzer = Path(os.environ['ANDROID_HOME']) / 'cmdline-tools/latest/bin/apkanalyzer'
     installed = {}
     report = dict(source=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
                   attempt=os.environ['GITHUB_RUN_ATTEMPT'], api=os.environ['CI_EXPECTED_API'],
-                  expected=len(expected), results=[], cleanupErrors=[], phase='owned AVD verification')
+                  expected=len(expected), profile=os.environ.get('CI_CASE_PROFILE', 'core'),
+                  batch=int(os.environ.get('CI_CASE_BATCH', '0')),
+                  inventory=[dict(className=cls, method=method) for cls, method in cases],
+                  exclusions=json.loads((ROOT / '.github/instrumentation-exclusions.json').read_text()),
+                  results=[], cleanupErrors=[], phase='owned AVD verification')
     ownership_verified = False
     started = None
     try:
@@ -274,7 +249,7 @@ def main(capture):
         raise capture.EvidenceError('Unknown emulator operation')
     failures = []
     reasons = {}
-    if mode in ('capture', 'both'):
+    if mode in ('capture', 'both') and int(os.environ.get('CI_CASE_BATCH', '0')) == 0:
         for kind in ('debug', 'demo'):
             phase = kind + '-capture'
             try:

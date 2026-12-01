@@ -2,6 +2,8 @@ import com.android.build.api.artifact.SingleArtifact
 import java.io.StringReader
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.testing.jacoco.plugins.JacocoPluginExtension
+import org.gradle.testing.jacoco.tasks.JacocoReport
 
 plugins {
     id("com.android.application")
@@ -263,6 +265,29 @@ androidComponents {
         }
         tasks.matching { it.name == "assemble$variantTaskName" }.configureEach {
             dependsOn(exportApk)
+        }
+    }
+}
+
+// Opt-in JVM measurement only. Ordinary compilation/test/artifact tasks retain their instrumentation.
+if (providers.gradleProperty("shiftreport.coverage").orNull == "true") {
+    apply(plugin = "jacoco")
+    extensions.configure<JacocoPluginExtension> { toolVersion = "0.8.16" }
+    tasks.register<JacocoReport>("jvmCoverageReport") {
+        dependsOn("testDebugUnitTest")
+        executionData(layout.buildDirectory.file("jacoco/testDebugUnitTest.exec"))
+        val generated = listOf("**/R.class", "**/R\$*.class", "**/BuildConfig.*",
+            "**/*_Factory.*", "**/*_MembersInjector.*", "**/Hilt_*", "**/Dagger*",
+            "**/*_Impl*", "**/*\$\$serializer*")
+        classDirectories.from(
+            fileTree(layout.buildDirectory.dir("tmp/kotlin-classes/debug")) { exclude(generated) },
+            fileTree(layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")) { exclude(generated) }
+        )
+        sourceDirectories.from(layout.projectDirectory.dir("src/main/java"))
+        reports { xml.required.set(true); html.required.set(true) }
+        doLast {
+            check(classDirectories.files.any { it.exists() }) { "Missing JVM coverage classes" }
+            check(executionData.files.any { it.isFile && it.length() > 0 }) { "Missing JVM coverage execution data" }
         }
     }
 }
