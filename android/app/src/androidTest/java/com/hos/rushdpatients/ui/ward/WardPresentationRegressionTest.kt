@@ -2,6 +2,7 @@ package com.hos.rushdpatients.ui.ward
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,7 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         launch()
         compose.waitUntil(15000) { route == Routes.WARD && !ward.state.value.loading }
         compose.waitForIdle()
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).assertIsNotDisplayed()
     }
     private fun bulk(expand: Boolean) {
         compose.onNodeWithContentDescription(label(if (expand) R.string.ui_ward_navigation_chrome_006
