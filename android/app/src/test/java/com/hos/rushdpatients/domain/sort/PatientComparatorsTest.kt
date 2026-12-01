@@ -14,7 +14,7 @@ class PatientComparatorsTest {
     )
 
     @Test
-    fun `default sorts each priority group by gender name and diagnosis and renumbers rows`() {
+    fun `default sorts priority groups by gender and name while saved diagnosis ties retain their order`() {
         val womenWithSameName = listOf(
             "addiction" to DiagnosisType.ADDICTION,
             "dual" to DiagnosisType.DUAL,
@@ -28,10 +28,19 @@ class PatientComparatorsTest {
         val patients = group + priority
 
         val ordered = PatientComparators.ordered(patients, SortSpec.DEFAULT, doctors)
-        val expected = listOf("first-name", "psychiatric", "dual", "addiction", "man")
+        val expected = listOf("first-name", "addiction", "dual", "psychiatric", "man")
         assertEquals(expected.map { "star-$it" } + expected, ordered.map { it.id })
         assertEquals((1..patients.size).toList(), ordered.map { it.sortOrder })
         assertEquals(List(patients.size) { 1 }, patients.map { it.sortOrder })
+
+        val savedDiagnosisSort = SortSpec(listOf(
+            SortLevel(SortField.GENDER, SortDirection.DESC),
+            SortLevel(SortField.NAME),
+            SortLevel(SortField.DIAGNOSIS)
+        ))
+        val savedExpected = listOf("first-name", "psychiatric", "dual", "addiction", "man")
+        assertEquals(savedExpected.map { "star-$it" } + savedExpected,
+            PatientComparators.ordered(patients, savedDiagnosisSort, doctors).map { it.id })
     }
 
     @Test

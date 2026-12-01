@@ -140,14 +140,16 @@ class WardMutationRepository @Inject constructor(
     suspend fun applyDefaultSortOnce(shiftId: String) = mutate(shiftId) {
         val settings = database.settingDao()
         val key = AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED
-        if (settings.get(key) != null) return@mutate
+        // Renew the one-time reset for the two-field default; later user choices stay saved.
+        val appliedDefault = "sex_then_name"
+        if (settings.get(key) == appliedDefault) return@mutate
         val shift = shifts.getLatest()?.takeIf { it.id == shiftId } ?: throw StaleShiftEditException()
         val sortSpecJson = SortSpecCodec.encode(SortSpec.DEFAULT)
         if (shift.sortSpecJson != sortSpecJson) {
             shifts.updateSortSpec(shiftId, sortSpecJson)
         }
         savePatientOrder(shiftId, SortSpec.DEFAULT)
-        settings.put(SettingEntity(key, "true"))
+        settings.put(SettingEntity(key, appliedDefault))
     }
 
     suspend fun setShiftSort(

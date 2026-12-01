@@ -40,11 +40,14 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
             else R.string.ui_patient_card_028)).assertExists()
     }
     @Test fun wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice() {
-        runBlocking { client.shifts.updateSortSpec("today", SortSpecCodec.encode(SortSpec.SUPERVISOR)) }
+        runBlocking {
+            client.settings.putBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, true)
+            client.shifts.updateSortSpec("today", SortSpecCodec.encode(SortSpec.SUPERVISOR))
+        }
         start()
         assertEquals(SortSpec.DEFAULT, ward.state.value.sortSpec)
         assertEquals(SortSpecCodec.encode(SortSpec.DEFAULT), runBlocking { client.shifts.getById("today")?.sortSpecJson })
-        assertTrue(runBlocking { client.settings.getBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, false) })
+        assertEquals("sex_then_name", runBlocking { client.settings.get(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED) })
 
         runBlocking { client.wardMutations.setShiftSort("today", SortSpecCodec.encode(SortSpec.EMPTY), null) }
         compose.waitUntil(10000) { ward.state.value.sortSpec == SortSpec.EMPTY }
@@ -79,7 +82,7 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         compose.runOnIdle { assertTrue(move.action()) }
         save.assertIsEnabled().performClick()
         compose.waitUntil(10000) { ward.state.value.sortSpec.levels.firstOrNull()?.field == SortField.NAME }
-        assertEquals(listOf(SortField.NAME, SortField.GENDER, SortField.DIAGNOSIS),
+        assertEquals(listOf(SortField.NAME, SortField.GENDER),
             ward.state.value.sortSpec.levels.map { it.field })
     }
     @Test fun repeatedBulkExpansionAndCollapseSurviveRecreationWithoutChangingPatients() {

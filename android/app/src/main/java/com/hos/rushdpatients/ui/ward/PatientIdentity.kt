@@ -32,13 +32,14 @@ import com.hos.rushdpatients.ui.theme.uiLayoutScale
 internal object PatientIdentityText {
     fun details(
         uiText: UiStrings, patient: Patient, dayLabel: LocalDate = ShiftDate.current(),
-        showAdmissionHistory: Boolean = true
+        showAdmissionHistory: Boolean = true,
+        showAdmissionNumber: Boolean = true
     ): String = buildList {
         add(buildString {
             append(if (patient.gender == Gender.MALE) uiText(R.string.ui_male) else uiText(R.string.ui_female))
             patient.ageOn(dayLabel)?.let { append(uiText(R.string.ui_patient_identity_004, uiNumber(it))) }
         })
-        if (patient.admittanceNumber.isNotBlank()) {
+        if (showAdmissionNumber && patient.admittanceNumber.isNotBlank()) {
             val label = if (showAdmissionHistory) R.string.ui_patient_identity_005 else R.string.ui_patient_identity_003
             add(uiText(label, uiNumber(patient.admittanceNumber)))
         }
@@ -76,30 +77,38 @@ internal fun PatientIdentityHeading(patient: Patient, modifier: Modifier = Modif
     trailingContent: @Composable () -> Unit) {
     val uiText = rememberUiStrings()
     val dayLabel = LocalWardDayLabel.current
+    val detailStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal)
     val details: @Composable () -> Unit = {
-        FlowRow(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny),
-            horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
-            if (pinned) Icon(AppIcons.Bookmark, contentDescription = uiText(R.string.ui_patient_identity_001), modifier = Modifier.size(UiSize.iconSmall))
-            if (patient.isPriority) Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
-                Icon(AppIcons.Star, contentDescription = null,
-                    tint = com.hos.rushdpatients.ui.theme.LocalClinicalColors.current.warning, modifier = Modifier.size(UiSize.iconSmall))
-                AppText(uiText(R.string.ui_patient_identity_002), style = MaterialTheme.typography.labelMedium,
-                    color = com.hos.rushdpatients.ui.theme.LocalClinicalColors.current.warning)
+        Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny),
+                horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
+                if (pinned) Icon(AppIcons.Bookmark, contentDescription = uiText(R.string.ui_patient_identity_001), modifier = Modifier.size(UiSize.iconSmall))
+                if (patient.isPriority) Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+                    Icon(AppIcons.Star, contentDescription = null,
+                        tint = com.hos.rushdpatients.ui.theme.LocalClinicalColors.current.warning, modifier = Modifier.size(UiSize.iconSmall))
+                    AppText(uiText(R.string.ui_patient_identity_002), style = MaterialTheme.typography.labelMedium,
+                        color = com.hos.rushdpatients.ui.theme.LocalClinicalColors.current.warning)
+                }
+                val metadata = PatientIdentityText.details(uiText, patient, dayLabel, showAdmissionHistory,
+                    showAdmissionNumber = false)
+                AppText(patientFieldText(metadata), style = detailStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            val metadata = PatientIdentityText.details(uiText, patient, dayLabel, showAdmissionHistory)
-            AppText(patientFieldText(metadata),
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal),
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (patient.admittanceNumber.isNotBlank()) {
+                val label = if (showAdmissionHistory) R.string.ui_patient_identity_005 else R.string.ui_patient_identity_003
+                AppText(patientFieldText(uiText(label, uiNumber(patient.admittanceNumber))), style = detailStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
     val minimumInlineWidth = UiLayout.patientFieldPairMinWidth * uiLayoutScale()
     BoxWithConstraints(modifier) {
         val fullWidthDetails = hasActions && maxWidth < minimumInlineWidth
-        Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+        Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.medium)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(UiSpacing.medium)) {
                     PatientName("${uiNumber(patient.sortOrder)} • ${patient.displayName}")
                     if (!fullWidthDetails) details()
                 }

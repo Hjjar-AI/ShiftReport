@@ -45,19 +45,31 @@ class PatientCardActionsTest {
         compose.onNodeWithText("نتيجة توضيحية").assertExists()
         compose.runOnIdle { assertEquals(0, edits) }
     }
-    @Test fun companionFollowsAdmissionNumberInBothCardStates() {
-        val patient = Patient(name = "شاي", gender = Gender.FEMALE, birthDate = LocalDate.of(1990, 1, 1),
-            admittanceNumber = "١٢", hasCompanion = true, initialDiagnosis = "تشخيص توضيحي")
+    @Test fun admissionNumberIsBelowCompanionDetailsAndOmittedWhenEmptyInBothCardStates() {
+        var patient by mutableStateOf(Patient(name = "شاي", gender = Gender.FEMALE, birthDate = LocalDate.of(1990, 1, 1),
+            admittanceNumber = "١٢", hasCompanion = true, initialDiagnosis = "تشخيص توضيحي"))
         val expected = label(R.string.ui_female) + label(R.string.ui_patient_identity_004, "36") +
-            " • " + label(R.string.ui_patient_identity_003, "12") + " • " + label(R.string.ui_patient_card_021)
+            " • " + label(R.string.ui_patient_card_021)
+        val admission = label(R.string.ui_patient_identity_003, "12")
         compose.setContent { RushdPatientsTheme {
             CompositionLocalProvider(LocalWardDayLabel provides LocalDate.of(2026, 1, 1)) {
                 PatientCard(PatientCardState(patient, expanded = expanded), PatientCardActions.None)
             }
         } }
-        compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed()
-        compose.runOnIdle { expanded = false }
-        compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed()
-        compose.onNodeWithText(label(R.string.ui_patient_card_021), useUnmergedTree = true).assertDoesNotExist()
+        for (cardExpanded in listOf(true, false)) {
+            compose.runOnIdle { expanded = cardExpanded }
+            val detailsNode = compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed()
+            val admissionNode = compose.onNodeWithText(admission, useUnmergedTree = true).assertIsDisplayed()
+            assertTrue(admissionNode.fetchSemanticsNode().boundsInRoot.top >=
+                detailsNode.fetchSemanticsNode().boundsInRoot.bottom)
+            compose.onNodeWithText(label(R.string.ui_patient_card_021), useUnmergedTree = true).assertDoesNotExist()
+        }
+        compose.runOnIdle { patient = patient.copy(admittanceNumber = "") }
+        for (cardExpanded in listOf(true, false)) {
+            compose.runOnIdle { expanded = cardExpanded }
+            compose.onNodeWithText(expected, useUnmergedTree = true).assertIsDisplayed()
+            compose.onAllNodes(hasText(label(R.string.ui_patient_identity_003, "").trim(), substring = true),
+                useUnmergedTree = true).assertCountEquals(0)
+        }
     }
 }

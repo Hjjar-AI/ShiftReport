@@ -7,10 +7,17 @@ import java.time.LocalDate
 
 object PatientComparators {
 
+    // Keep the diagnosis ranking of saved three-rule definitions independent of today's default.
+    private val wardDiagnosisTieBreak = SortSpec(listOf(
+        SortLevel(SortField.GENDER, SortDirection.DESC),
+        SortLevel(SortField.NAME),
+        SortLevel(SortField.DIAGNOSIS)
+    ))
+
     fun forSpec(
         spec: SortSpec,
         doctorNames: Map<String, String>,
-        customOrder: CustomOrder = if (spec == SortSpec.DEFAULT) CustomOrder.WARD_DEFAULT else CustomOrder.DEFAULT
+        customOrder: CustomOrder = if (spec == wardDiagnosisTieBreak) CustomOrder.WARD_DEFAULT else CustomOrder.DEFAULT
     ): Comparator<Patient> {
         if (spec.isEmpty) {
             return compareBy<Patient> { it.sortOrder }

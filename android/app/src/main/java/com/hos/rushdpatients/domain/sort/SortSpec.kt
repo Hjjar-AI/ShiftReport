@@ -41,8 +41,7 @@ data class SortSpec(
         )
         val DEFAULT: SortSpec = SortSpec(listOf(
             SortLevel(SortField.GENDER, SortDirection.DESC),
-            SortLevel(SortField.NAME),
-            SortLevel(SortField.DIAGNOSIS)
+            SortLevel(SortField.NAME)
         ))
 
         val EMPTY: SortSpec = SortSpec(emptyList())

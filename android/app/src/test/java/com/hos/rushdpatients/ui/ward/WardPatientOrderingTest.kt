@@ -120,6 +120,10 @@ class WardPatientOrderingTest {
         assertFalse(editor.canSave)
         editor.restoreDefault()
         assertEquals(SortSpec.DEFAULT, editor.spec)
+        assertEquals(listOf(SortLevel(SortField.GENDER, SortDirection.DESC), SortLevel(SortField.NAME)),
+            editor.rows.filter { it.enabled }.map { it.level })
+        assertEquals(setOf(SortField.DIAGNOSIS, SortField.DAYS_OF_ADMITTANCE, SortField.SUPERVISOR),
+            editor.rows.filterNot { it.enabled }.map { it.field }.toSet())
         assertTrue(editor.canSave)
         editor.rows.filter { it.enabled }.forEach { editor.setEnabled(it.field, false) }
         assertEquals(SortSpec.EMPTY, editor.spec)

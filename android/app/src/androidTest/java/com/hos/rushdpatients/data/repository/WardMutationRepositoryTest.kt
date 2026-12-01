@@ -49,10 +49,29 @@ class WardMutationRepositoryTest : DatabaseFixture() {
         mutations().applyDefaultSortOnce("today")
 
         assertEquals(SortSpecCodec.encode(SortSpec.DEFAULT), shifts.getById("today")?.sortSpecJson)
-        assertTrue(settings().getBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, false))
+        assertEquals("sex_then_name", settings().get(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED))
         val ordered = patients().getForShift("today")
         assertEquals(listOf("coffee" to 1, "tea" to 2), ordered.map { it.id to it.sortOrder })
         assertEquals("Hb 12", ordered.last().labs)
+
+        for (earlierChoice in listOf(SortSpec.EMPTY, SortSpec.SUPERVISOR)) {
+            settings().putBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, true)
+            shifts.updateSortSpec("today", SortSpecCodec.encode(earlierChoice))
+            mutations().applyDefaultSortOnce("today")
+            assertEquals(SortSpecCodec.encode(SortSpec.DEFAULT), shifts.getById("today")?.sortSpecJson)
+            assertEquals(ordered, patients().getForShift("today"))
+            assertEquals("sex_then_name", settings().get(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED))
+        }
+
+        for (laterChoice in listOf(SortSpec.EMPTY, SortSpec.SUPERVISOR)) {
+            val encoded = SortSpecCodec.encode(laterChoice)
+            mutations().setShiftSort("today", encoded, actor)
+            val beforeReopen = patients().getForShift("today")
+            repeat(2) { mutations().applyDefaultSortOnce("today") }
+            assertEquals(encoded, shifts.getById("today")?.sortSpecJson)
+            assertEquals(beforeReopen, patients().getForShift("today"))
+            assertEquals("sex_then_name", settings().get(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED))
+        }
     }
     @Test fun clinicalCompletionDoesNotCreateAttributionOrAuditStamps() = runBlocking<Unit> {
         seedCurrent()
