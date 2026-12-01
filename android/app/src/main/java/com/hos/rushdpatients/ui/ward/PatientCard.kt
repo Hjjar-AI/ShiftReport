@@ -169,7 +169,7 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
                 onDelete = onDelete
             )
 
-            if (expanded || patient.badges.isNotEmpty() || taskCounts.pending > 0) FlowRow(
+            if (patient.badges.isNotEmpty() || taskCounts.pending > 0) FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(UiSpacing.tiny),
                 verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)
@@ -188,7 +188,6 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
                     uiPlural(R.plurals.patient_badges_more, patient.badges.size - visibleBadges.size),
                     com.hos.rushdpatients.ui.theme.toneColors(com.hos.rushdpatients.ui.theme.Tone.NEUTRAL)
                 )
-                if (expanded) DiagnosisChip(patient.diagnosisType)
                 if (taskCounts.pending > 0) {
                     AppChip(uiPlural(R.plurals.patient_tasks_pending, taskCounts.pending), com.hos.rushdpatients.ui.theme.toneColors(com.hos.rushdpatients.ui.theme.Tone.PENDING))
                 }
@@ -202,8 +201,9 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
 
             if (!expanded) {
                 CollapsedDiagnosis(patient)
-            } else if (patient.initialDiagnosis.isNotBlank()) {
-                AppClinicalSection(uiText(R.string.ui_patient_card_024), patient.initialDiagnosis)
+            } else {
+                AppClinicalSection(uiText(R.string.ui_patient_card_024) + " • " + patient.diagnosisType.uiLabel(uiText),
+                    patient.initialDiagnosis, emptyText = "")
             }
 
 

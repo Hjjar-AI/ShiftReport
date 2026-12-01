@@ -21,13 +21,11 @@ internal enum class DemoDestination(@StringRes private val titleRes: Int) {
 internal fun DemoDrawer(
     state: DemoWardState, ward: WardUiState, busy: Boolean,
     onAction: (WardDrawerAction) -> Unit,
-    onUndoFetch: (() -> Unit)?, onActor: () -> Unit, onReset: () -> Unit, onExit: () -> Unit,
-    onPublishData: () -> Unit = {}
+    onUndoFetch: (() -> Unit)?, onActor: () -> Unit, onReset: () -> Unit, onExit: () -> Unit
 ) {
     val uiText = rememberUiStrings()
     WardDrawer(ward, state.actor.fullName, isAdmin = true, isPermanentAdmin = false,
-        online = false, uploadAvailable = true, onAction = onAction,
-        onPublishData = onPublishData, additionalActions = {
+        online = false, onAction = onAction, additionalActions = {
             AppNotice(uiText(R.string.demo_simulation_notice))
             if (onUndoFetch != null) AppTextButton(onClick = onUndoFetch, enabled = !busy) {
                 AppText(uiText(R.string.demo_undo_fetch))

@@ -75,9 +75,11 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
     private data class IndexEntry(val page: Int, val rect: RectF)
     private data class CardPage(val patientIndex: Int, val page: Int, val rects: List<RectF>)
     private data class BadgeCell(val width: Float, val lines: List<String>, val foreground: Int, val background: Int, val border: Int)
+    private data class PanelLine(val text: String, val badge: BadgeCell? = null)
     private data class Section(
         val title: String, val text: String, val keepTogether: Boolean = false,
-        val alwaysShow: Boolean = false, val alignByTextDirection: Boolean = false
+        val alwaysShow: Boolean = false, val alignByTextDirection: Boolean = false,
+        val badgeCells: List<BadgeCell> = emptyList()
     )
 
     suspend fun export(
@@ -99,7 +101,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
     ): Int {
         pageTotal = totalPages
         generatedLabel = PdfReportContext.createdAt(options)
-        shiftDateLabel = summary.shiftDate.toString()
+        shiftDateLabel = com.hos.rushdpatients.util.ShiftDate.arabicLabel(summary.shiftDate)
         // Preserve the totals' bullet spacing in the single-line header.
         indexSummaryLabel = "المرضى: ${summary.patientCount} (حالات نفسية: ${summary.psychoCount})" +
             " \u00a0•\u00a0مرافقون: ${summary.escortCount}"
@@ -217,7 +219,8 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                     Triple("القبول",
                         PdfPatientContent.buildAdmitCell(patient, summary.shiftDate, includeNumber = false,
                             dayLabel = "يوم إقامة"), left + 2 * columnWidth + columnGap),
-                    Triple("بيانات المريض", PdfPatientContent.buildPatientCell(patient, includeName = false, reportDate = summary.shiftDate), right)
+                    Triple("بيانات المريض", PdfPatientContent.buildPatientCell(patient, includeName = false,
+                        reportDate = summary.shiftDate, includePriority = false), right)
                 )
                 val introLines = introColumns.mapIndexed { column, value ->
                     if (column == 0) teamNames else PdfTextWrapper.wrap(value.second, body, columnWidth)
@@ -278,48 +281,15 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                 val badgeXPadding = 4f
                 val badgeYPadding = 2f
                 val badgeGap = 4f
-                val visibleBadges = patient.badges.filter { it.text.isNotBlank() }
-                val maximumBadgeWidth = if (visibleBadges.size > 1) (right - left - badgeGap) / 2f else right - left
-                suspend fun drawBadgeRow(cells: List<BadgeCell>) {
-                    val count = cells.maxOf { it.lines.size }
-                    val fullHeight = count * badgeLineHeight + 2 * badgeYPadding
-                    if (y + fullHeight > bottom) { newPage(documentLabel, index = false); cardHeader() }
-                    var offset = 0
-                    while (offset < count) {
-                        var capacity = ((bottom - y - 2 * badgeYPadding) / badgeLineHeight).toInt()
-                        if (capacity < 1) {
-                            newPage(documentLabel, index = false); cardHeader()
-                            capacity = ((bottom - y - 2 * badgeYPadding) / badgeLineHeight).toInt()
-                        }
-                        check(capacity > 0) { "لا توجد مساحة لعرض شارة المريض" }
-                        val take = minOf(capacity, count - offset)
-                        val height = take * badgeLineHeight + 2 * badgeYPadding
-                        var end = right
-                        cells.forEach { cell ->
-                            val lines = cell.lines.drop(offset).take(take)
-                            if (lines.isNotEmpty()) {
-                                val rect = RectF(end - cell.width, y, end, y + height)
-                                val background = Paint(fill).apply { color = cell.background }
-                                val border = Paint(outline).apply { color = cell.border }
-                                val textPaint = Paint(badgePaint).apply { color = cell.foreground }
-                                canvas.drawRoundRect(rect, 5f, 5f, background)
-                                canvas.drawRoundRect(rect, 5f, 5f, border)
-                                lines.forEachIndexed { lineIndex, line ->
-                                    canvas.drawText(clinicalRtl(line), end - badgeXPadding,
-                                        y + (height - lines.size * badgeLineHeight) / 2f + lineIndex * badgeLineHeight - textPaint.fontMetrics.top, textPaint)
-                                }
-                            }
-                            end -= cell.width + badgeGap
-                        }
-                        y += height + 3f
-                        offset += take
-                        if (offset < count) { newPage(documentLabel, index = false); cardHeader() }
+                val maximumBadgeWidth = (right - left - sectionColumnGap) / 2f
+                val badgeLabels = buildList<Pair<String, PatientBadgePriority?>> {
+                    if (patient.isPriority) add("[أولوية]" to null)
+                    patient.badges.filter { it.text.isNotBlank() }.forEach { badge ->
+                        val severity = badge.priority?.takeUnless { it == PatientBadgePriority.LOW }?.arabicLabel
+                        add((if (severity != null) "${badge.text} • $severity" else badge.text) to badge.priority)
                     }
                 }
-                var badgeRow = mutableListOf<BadgeCell>()
-                var usedWidth = 0f
-                visibleBadges.forEach { badge ->
-                    val priority = badge.priority
+                val badgeCells = badgeLabels.map { (label, priority) ->
                     val (foreground, background, border) = when (priority) {
                         PatientBadgePriority.HIGH -> with(LightClinicalColors) {
                             Triple(onUrgentContainer.toArgb(), urgentContainer.toArgb(), urgent.toArgb())
@@ -329,21 +299,19 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                         }
                         PatientBadgePriority.LOW, null -> Triple(palette.text, palette.summary, palette.border)
                     }
-                    val severity = priority?.takeUnless { it == PatientBadgePriority.LOW }?.arabicLabel
-                    val label = if (severity != null) "${badge.text} • $severity" else badge.text
                     val cellWidth = minOf(maximumBadgeWidth,
                         label.lineSequence().maxOf { badgePaint.measureText(clinicalRtl(it)) } + 2 * badgeXPadding)
-                    if (badgeRow.isNotEmpty() && usedWidth + badgeGap + cellWidth > right - left + 0.01f) {
-                        drawBadgeRow(badgeRow); badgeRow = mutableListOf(); usedWidth = 0f
-                    }
-                    badgeRow += BadgeCell(cellWidth, PdfTextWrapper.wrap(label, badgePaint, cellWidth - 2 * badgeXPadding),
+                    BadgeCell(cellWidth, PdfTextWrapper.wrap(label, badgePaint, cellWidth - 2 * badgeXPadding),
                         foreground, background, border)
-                    usedWidth += (if (badgeRow.size > 1) badgeGap else 0f) + cellWidth
                 }
-                if (badgeRow.isNotEmpty()) drawBadgeRow(badgeRow)
                 val taskSection = Section("المهام (${tasks.size})", taskText, keepTogether = true)
                 val sections = listOf(
-                    Section("التشخيص • ${patient.diagnosisType.arabicLabel}", patient.initialDiagnosis, alwaysShow = true),
+                    Section("التشخيص • ${patient.diagnosisType.arabicLabel}", patient.initialDiagnosis, alwaysShow = true)
+                ) + listOfNotNull(
+                    badgeCells.takeIf { it.isNotEmpty() }?.let {
+                        Section("الشارات والأولوية", "", keepTogether = true, badgeCells = it)
+                    }
+                ) + listOf(
                     Section(PdfStrings.HEADER_TREATMENT, patient.treatmentPlan, alignByTextDirection = true),
                     Section("المتابعة", patient.followUp)
                 ) + patient.effectiveLabGroups.map { group ->
@@ -352,12 +320,12 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                         group.results, keepTogether = true, alwaysShow = label.isNotBlank(), alignByTextDirection = true)
                 }
                 val orderedSections = sections + taskSection
-                val visibleSections = orderedSections.filter { it.alwaysShow || it.text.isNotBlank() }
+                val visibleSections = orderedSections.filter { it.alwaysShow || it.text.isNotBlank() || it.badgeCells.isNotEmpty() }
                 suspend fun drawPanelColumns(panels: List<Section>) {
                     val cellWidth = (right - left - sectionColumnGap) / 2f
                     val panelBody = Paint(body).apply { color = Color.BLACK }
                     val leftAlignedBody = Paint(panelBody).apply { textAlign = Paint.Align.LEFT }
-                    val panelLineHeight = PdfTextWrapper.lineHeight(panelBody)
+                    val panelTextLineHeight = PdfTextWrapper.lineHeight(panelBody)
                     val panelGap = 3f
                     val labelXPadding = 3f
                     val labelYPadding = 1.5f
@@ -367,7 +335,13 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                     var column = 0
                     val panelRule = Paint(outline).apply { color = 0xFF7E8B9C.toInt(); strokeWidth = .5f }
                     panels.forEach { section ->
-                        val lines = if (section.text.isBlank()) emptyList() else PdfTextWrapper.wrap(section.text, panelBody, cellWidth)
+                        val lines = if (section.badgeCells.isNotEmpty()) {
+                            section.badgeCells.flatMap { cell -> cell.lines.map { PanelLine(it, cell) } }
+                        } else if (section.text.isBlank()) emptyList() else {
+                            PdfTextWrapper.wrap(section.text, panelBody, cellWidth).map { PanelLine(it) }
+                        }
+                        val panelLineHeight = if (section.badgeCells.isNotEmpty())
+                            badgeLineHeight + 2 * badgeYPadding + badgeGap else panelTextLineHeight
                         var offset = 0
                         var first = true
                         while (first || offset < lines.size) {
@@ -403,16 +377,39 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                             val capacity = ((bottom - top - labelHeight) / panelLineHeight).toInt().coerceAtLeast(0)
                             val take = minOf(capacity, lines.size - offset)
                             check(offset == lines.size || take > 0) { "لا توجد مساحة لعرض المحتوى" }
+                            val bodyTop = top + labelHeight
+                            // Paint each visible badge slice together, including across column/page breaks.
+                            var badgeStart = 0
+                            while (badgeStart < take) {
+                                val badge = lines[offset + badgeStart].badge ?: break
+                                var badgeEnd = badgeStart + 1
+                                while (badgeEnd < take && lines[offset + badgeEnd].badge === badge) badgeEnd++
+                                val rect = RectF(end - badge.width, bodyTop + badgeStart * panelLineHeight,
+                                    end, bodyTop + badgeEnd * panelLineHeight - badgeGap)
+                                val background = Paint(fill).apply { color = badge.background }
+                                val border = Paint(outline).apply { color = badge.border }
+                                canvas.drawRoundRect(rect, 5f, 5f, background)
+                                canvas.drawRoundRect(rect, 5f, 5f, border)
+                                badgeStart = badgeEnd
+                            }
                             repeat(take) { index ->
                                 val line = lines[offset + index]
-                                val leftAlign = section.alignByTextDirection &&
-                                    !TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(line, 0, line.length)
-                                canvas.drawText(
-                                    if (leftAlign) "\u200E$line" else clinicalRtl(line),
-                                    if (leftAlign) start else end,
-                                    top + labelHeight + index * panelLineHeight - panelBody.fontMetrics.top,
-                                    if (leftAlign) leftAlignedBody else panelBody
-                                )
+                                val badge = line.badge
+                                if (badge != null) {
+                                    val textPaint = Paint(badgePaint).apply { color = badge.foreground }
+                                    canvas.drawText(clinicalRtl(line.text), end - badgeXPadding,
+                                        bodyTop + index * panelLineHeight + badgeYPadding - textPaint.fontMetrics.top,
+                                        textPaint)
+                                } else {
+                                    val leftAlign = section.alignByTextDirection &&
+                                        !TextDirectionHeuristics.FIRSTSTRONG_LTR.isRtl(line.text, 0, line.text.length)
+                                    canvas.drawText(
+                                        if (leftAlign) "\u200E${line.text}" else clinicalRtl(line.text),
+                                        if (leftAlign) start else end,
+                                        bodyTop + index * panelLineHeight - panelBody.fontMetrics.top,
+                                        if (leftAlign) leftAlignedBody else panelBody
+                                    )
+                                }
                             }
                             offset += take
                             columnY[column] = top + labelHeight + take * panelLineHeight + panelGap
@@ -467,22 +464,22 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
         var pageTop = if (index) 10f * 72f / 25.4f else topMargin
         if (index) {
             val totalsBasePaint = Paint(heading).apply { textSize = 14f }
-            val datePaint = Paint(heading).apply { textSize = 16f; textAlign = Paint.Align.LEFT }
+            val dateBasePaint = Paint(heading).apply { textSize = 16f; textAlign = Paint.Align.LEFT }
             val dateColumnWidth = (right - left - gap) / 3f
             val totalsColumnWidth = right - left - gap - dateColumnWidth
             val totalsPaint = PdfTextFitter.singleLine(directed(indexSummaryLabel), totalsBasePaint, totalsColumnWidth)
-            val dateLines = PdfTextWrapper.wrap(shiftDateLabel, datePaint, dateColumnWidth)
+            val dateText = clinicalRtl(shiftDateLabel)
+            val datePaint = PdfTextFitter.singleLine(dateText, dateBasePaint, dateColumnWidth, minimumSize = 1f)
             val totalsLineHeight = PdfTextWrapper.lineHeight(totalsPaint)
-            val dateLineHeight = PdfTextWrapper.lineHeight(datePaint)
-            val headerHeight = maxOf(totalsLineHeight, dateLines.size * dateLineHeight)
+            // Reserve the existing date height so fitting the longer label never moves the index frame.
+            val dateLineHeight = PdfTextWrapper.lineHeight(dateBasePaint)
+            val headerHeight = maxOf(totalsLineHeight, dateLineHeight)
             pageTop = maxOf(pageTop, headerHeight + 2 * titlePadding)
             val headerTopGap = topMargin
             val headerTop = (pageTop - headerHeight) / 2f + headerTopGap
             pageTop += headerTopGap
             canvas.drawText(directed(indexSummaryLabel), right, headerTop - totalsPaint.fontMetrics.top, totalsPaint)
-            dateLines.forEachIndexed { line, value ->
-                canvas.drawText(directed(value), left, headerTop - datePaint.fontMetrics.top + line * dateLineHeight, datePaint)
-            }
+            canvas.drawText(dateText, left, headerTop - datePaint.fontMetrics.top, datePaint)
         }
         val card = RectF(margin, pageTop, width - margin, cardBottom)
         canvas.drawRoundRect(card, 4f, 4f, fill)

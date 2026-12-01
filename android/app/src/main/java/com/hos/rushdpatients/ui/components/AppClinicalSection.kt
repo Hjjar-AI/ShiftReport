@@ -4,9 +4,12 @@ import com.hos.rushdpatients.ui.theme.UiOpacity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.hos.rushdpatients.ui.theme.UiSpacing
 
@@ -26,9 +29,12 @@ fun AppClinicalSection(title: String, content: String, modifier: Modifier = Modi
     val value = if (content.isBlank()) emptyText ?: return else content
     Column(modifier, verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
         if (showHeading) AppInsetSurface(InsetLevel.STRONG, shape = MaterialTheme.shapes.extraSmall) {
-            AppSectionHeader(title, titleColor = MaterialTheme.colorScheme.onSurface)
+            AppSectionHeader(title, modifier = Modifier.padding(vertical = UiSpacing.micro),
+                titleColor = MaterialTheme.colorScheme.onSurface)
         }
-        AppText(value, role = if (kind == ClinicalTextKind.LABS) AppTextRole.LABS else AppTextRole.CLINICAL,
+        if (value.isNotEmpty()) AppText(value, role = if (kind == ClinicalTextKind.LABS) AppTextRole.LABS else AppTextRole.CLINICAL,
+            modifier = if (showHeading) Modifier.fillMaxWidth() else Modifier,
+            textAlign = TextAlign.Start,
             maxLines = maxLines, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
     }
 }

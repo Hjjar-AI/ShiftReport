@@ -1,6 +1,10 @@
 package com.hos.rushdpatients.ui.ward
 
 import androidx.compose.ui.test.*
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.ResolvedTextDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.R
@@ -24,7 +28,44 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         compose.waitUntil(10000) { route == Routes.WARD && !ward.state.value.loading }
     }
     @Test fun narrowLargeFontDrawerStillNavigatesToRealSettings() {
+        runBlocking {
+            val sample = requireNotNull(client.patients.getById("tea"))
+            client.patients.upsertAll((1..24).map { index -> sample.copy(id = "filter-$index",
+                responsibleResidentId = if (index <= 12) client.actor.id else null,
+                tasks = listOf(com.hos.rushdpatients.data.model.PatientTask("task-$index", "فحص تجريبي"))) }, "today")
+        }
         startNarrow()
+        val shiftLabel = com.hos.rushdpatients.util.ShiftDate.arabicLabel(ward.dayLabel.value)
+        val dateLayouts = mutableListOf<TextLayoutResult>()
+        compose.onNodeWithText(shiftLabel, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(dateLayouts) }
+        assertEquals(ResolvedTextDirection.Rtl, dateLayouts.single().getParagraphDirection(0))
+        assertFalse("Arabic shift weekday/date must wrap without clipping", dateLayouts.single().hasVisualOverflow)
+        for ((resource, expected) in listOf(R.string.sync_upload_data_only to "حفظ البيانات شبكيا",
+            R.string.ward_save_pdf_online to "حفظها شبكيا وإرسال PDF")) {
+            assertEquals(expected, label(resource))
+            val node = compose.onNodeWithText(expected, useUnmergedTree = true)
+            val layouts = mutableListOf<TextLayoutResult>()
+            node.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals(ResolvedTextDirection.Rtl, layout.getParagraphDirection(0))
+            assertFalse("Save action label must wrap without clipping", layout.hasVisualOverflow)
+        }
+        val options = compose.onNodeWithContentDescription(label(R.string.ui_ward_patient_list_controls_004), substring = true)
+        val reset = compose.onNodeWithContentDescription(label(R.string.ui_ward_patient_list_controls_005), substring = true)
+        val optionsLeft = options.getUnclippedBoundsInRoot().left
+        val filters = listOf(R.string.ui_handover_dashboard_011, R.string.ui_ward_screen_010, R.string.ui_ward_screen_011)
+        for (resource in filters) {
+            val chip = compose.onNode(hasText(label(resource) + " ", substring = true) and hasClickAction())
+            chip.performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+            assertEquals(optionsLeft, options.getUnclippedBoundsInRoot().left)
+            val bounds = chip.getUnclippedBoundsInRoot()
+            val action = options.getUnclippedBoundsInRoot()
+            assertTrue("Filter wrapped onto another row", bounds.top < action.bottom && bounds.bottom > action.top)
+            chip.performClick().assertIsSelected()
+            reset.assertIsDisplayed().assertIsEnabled().performClick()
+            chip.assertIsNotSelected()
+        }
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
         compose.onNodeWithText(label(R.string.drawer_settings_administration)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.ui_ward_drawer_018)).performScrollTo().assertIsDisplayed().performClick()
@@ -37,6 +78,16 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         compose.waitUntil(10000) { route == Routes.SETTINGS && settingsVm.state.value.doctorName.isNotEmpty() }
         compose.onNodeWithText(label(R.string.ui_settings_screen_035)).performScrollTo().performClick()
         compose.waitUntil(10000) { route == Routes.SETTINGS_DETAIL }
+        compose.onNodeWithText("صغير").assertDoesNotExist()
+        val fonts = listOf(R.string.ui_app_font_scale_002 to com.hos.rushdpatients.ui.theme.AppFontScale.NORMAL,
+            R.string.ui_app_font_scale_003 to com.hos.rushdpatients.ui.theme.AppFontScale.LARGE,
+            R.string.ui_app_font_scale_004 to com.hos.rushdpatients.ui.theme.AppFontScale.EXTRA_LARGE)
+        for ((resource, font) in fonts) {
+            val option = compose.onNodeWithText(label(resource))
+            option.performScrollTo().assertIsDisplayed().performClick()
+            compose.waitUntil(10000) { settingsVm.state.value.fontScale == font }
+            option.assertIsSelected()
+        }
         val label = label(R.string.ui_reduced_motion)
         compose.onNode(hasText(label) and isToggleable()).performScrollTo().performClick()
         compose.waitUntil(10000) { settingsVm.state.value.uiPreferences.reducedMotion }

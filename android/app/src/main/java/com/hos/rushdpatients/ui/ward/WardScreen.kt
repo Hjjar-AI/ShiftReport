@@ -419,7 +419,6 @@ private fun WardWorkspaceContent(
                     isAdmin = isAdmin,
                     isPermanentAdmin = isAdmin && state.doctors.any { it.id == currentDoctorId && it.isPermanentAdmin && !it.isDeleted },
                     online = online,
-                    onPublishData = { closeDrawer { viewModel.reviewPendingPublication() } },
                     onAction = { action -> closeDrawer {
                         navigation.openDrawerAction(action, state.shift?.id, isAdmin,
                             onRecycleBin = { showRecycleBin = true })

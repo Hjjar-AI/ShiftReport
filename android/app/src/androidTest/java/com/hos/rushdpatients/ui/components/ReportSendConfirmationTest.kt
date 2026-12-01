@@ -29,11 +29,12 @@ import org.junit.Rule
 class ReportSendConfirmationTest {
     @get:Rule val compose = createComposeRule()
     private fun label(id: Int) = ApplicationProvider.getApplicationContext<Context>().getString(id)
+    private var pdfOnly by mutableStateOf(false)
     private fun show(enabled: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme { ReportSendConfirmation(listOf("وجهة تجريبية"), "PDF", 1, enabled,
-                    onConfirm = onConfirm, onDismiss = onDismiss) }
+                MaterialTheme { ReportSendConfirmation(listOf("وجهة تجريبية"), if (pdfOnly) "PDF" else "نص", 1, enabled,
+                    onConfirm = onConfirm, onDismiss = onDismiss, pdfOnly = pdfOnly) }
             }
         }
     }
@@ -42,14 +43,27 @@ class ReportSendConfirmationTest {
         show(true, { confirmed = true }, {})
         compose.onNodeWithText("وجهة تجريبية", substring = true).assertExists()
         compose.runOnIdle { assertFalse(confirmed) }
-        compose.onNode(hasText(label(R.string.ui_report_send_confirmation_008)) and hasClickAction()).performClick()
-        compose.runOnIdle { assertTrue(confirmed) }
+        for (pdf in listOf(false, true)) {
+            compose.runOnIdle { pdfOnly = pdf; confirmed = false }
+            val resource = if (pdf) R.string.ward_save_pdf_online else R.string.ui_report_send_confirmation_008
+            val expected = if (pdf) "حفظها شبكيا وإرسال PDF" else "حفظها شبكيا وإرسال التقرير"
+            assertEquals(expected, label(resource))
+            compose.onNode(hasText(expected) and hasClickAction().not() and hasAnyAncestor(isDialog())).assertExists()
+            compose.runOnIdle { assertFalse(confirmed) }
+            compose.onNode(hasText(expected) and hasClickAction()).performClick()
+            compose.runOnIdle { assertTrue(confirmed) }
+        }
     }
     @Test fun unavailableSendCannotInvokeConfirmationAndCancelRemainsAvailable() {
         var confirmations = 0
         var dismissed = false
         show(false, { confirmations++ }, { dismissed = true })
-        compose.onNode(hasText(label(R.string.ui_report_send_confirmation_008)) and hasClickAction()).assertIsNotEnabled()
+        for (pdf in listOf(false, true)) {
+            compose.runOnIdle { pdfOnly = pdf }
+            val resource = if (pdf) R.string.ward_save_pdf_online else R.string.ui_report_send_confirmation_008
+            compose.onNode(hasText(label(resource)) and hasClickAction()).assertIsNotEnabled()
+            compose.runOnIdle { assertEquals(0, confirmations) }
+        }
         compose.onNodeWithText(label(R.string.ui_cancel)).performClick()
         compose.runOnIdle { assertEquals(0, confirmations); assertTrue(dismissed) }
     }

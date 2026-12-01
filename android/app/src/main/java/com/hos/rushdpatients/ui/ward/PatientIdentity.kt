@@ -79,8 +79,8 @@ internal fun PatientIdentityHeading(patient: Patient, modifier: Modifier = Modif
     val dayLabel = LocalWardDayLabel.current
     val detailStyle = MaterialTheme.typography.labelSmall.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Normal)
     val details: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
-            FlowRow(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny),
+        Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
+            FlowRow(verticalArrangement = Arrangement.spacedBy(UiSpacing.small),
                 horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
                 if (pinned) Icon(AppIcons.Bookmark, contentDescription = uiText(R.string.ui_patient_identity_001), modifier = Modifier.size(UiSize.iconSmall))
                 if (patient.isPriority) Row(verticalAlignment = Alignment.CenterVertically,

@@ -42,7 +42,9 @@ class UiPreferencesTest {
         }
     }
     @Test fun fontSizesArePositiveAndStrictlyIncreasing() {
-        assertTrue(AppFontScale.entries.all { it.multiplier > 0f })
+        assertEquals(listOf(AppFontScale.NORMAL, AppFontScale.LARGE, AppFontScale.EXTRA_LARGE), AppFontScale.entries)
+        assertEquals(AppFontScale.NORMAL, AppFontScale.fromSetting("SMALL"))
+        assertTrue(AppFontScale.entries.all { it.multiplier >= 1f })
         assertTrue(AppFontScale.entries.zipWithNext().all { (a, b) -> a.multiplier < b.multiplier })
     }
 }

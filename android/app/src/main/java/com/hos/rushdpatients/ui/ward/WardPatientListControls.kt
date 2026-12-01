@@ -13,9 +13,9 @@ import com.hos.rushdpatients.ui.components.rememberUiStrings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import com.hos.rushdpatients.ui.components.AppIconButton
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -30,7 +30,7 @@ import com.hos.rushdpatients.ui.theme.UiSpacing
 import com.hos.rushdpatients.ui.theme.UiControlSize
 
 /** View-only list controls. Saved sorting remains an explicit, separate action. */
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WardPatientListControls(
     visibleCount: Int,
@@ -53,11 +53,11 @@ internal fun WardPatientListControls(
             uiText(R.string.ui_ward_patient_list_controls_001, uiNumber(visibleCount), uiNumber(totalCount)),
             groupingLabel
         ).joinToString(" • ")
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top,
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(UiSpacing.controlGap)) {
-            FlowRow(Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(UiSpacing.controlGap),
-                verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(UiSpacing.controlGap)) {
                 listOf(DashboardFilter.MINE to uiText(R.string.ui_handover_dashboard_011),
                     DashboardFilter.UNASSIGNED to uiText(R.string.ui_ward_screen_010), DashboardFilter.TASK_PENDING to uiText(R.string.ui_ward_screen_011)
                 ).forEach { (preset, label) -> AppFilterChip(

@@ -44,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.hos.rushdpatients.R
-import com.hos.rushdpatients.ui.components.UiAction
 import com.hos.rushdpatients.ui.components.uiNumber
 import com.hos.rushdpatients.ui.theme.UiOpacity
 import com.hos.rushdpatients.ui.theme.UiSpacing
@@ -64,9 +63,7 @@ internal fun WardDrawer(
     isPermanentAdmin: Boolean,
     online: Boolean,
     onAction: (WardDrawerAction) -> Unit,
-    onPublishData: () -> Unit = {},
-    additionalActions: @Composable () -> Unit = {},
-    uploadAvailable: Boolean = online
+    additionalActions: @Composable () -> Unit = {}
 ) {
     val uiText = rememberUiStrings()
     val dayLabel = LocalWardDayLabel.current
@@ -119,27 +116,15 @@ internal fun WardDrawer(
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())
                     .padding(top = UiSpacing.screen),
                     verticalArrangement = Arrangement.spacedBy(UiSpacing.screen)) {
-                    DrawerSectionLabel(uiText(R.string.drawer_quick_actions))
-                    com.hos.rushdpatients.ui.components.AppButton(
-                        onClick = { onAction(WardDrawerAction.REPORT) }, enabled = state.shift != null,
-                        modifier = Modifier.fillMaxWidth()) {
-                        com.hos.rushdpatients.ui.components.AppActionLabel(UiAction.SEND_REPORT)
+                    if (isAdmin) {
+                        DrawerSectionLabel(uiText(R.string.drawer_quick_actions))
+                        com.hos.rushdpatients.ui.components.AppOutlinedButton(
+                            onClick = { onAction(WardDrawerAction.ASSIGNMENTS) }, enabled = state.shift != null,
+                            modifier = Modifier.fillMaxWidth()) {
+                            AppText(uiText(R.string.assignments_export_title))
+                        }
+                        com.hos.rushdpatients.ui.components.AppDivider()
                     }
-
-                    com.hos.rushdpatients.ui.components.AppOutlinedButton(
-                        onClick = onPublishData,
-                        enabled = state.shift != null && uploadAvailable && !state.loading && !state.saving && !state.syncing,
-                        modifier = Modifier.fillMaxWidth()) {
-                        AppText(uiText(R.string.sync_upload_data_only))
-                    }
-
-                    if (isAdmin) com.hos.rushdpatients.ui.components.AppOutlinedButton(
-                        onClick = { onAction(WardDrawerAction.ASSIGNMENTS) }, enabled = state.shift != null,
-                        modifier = Modifier.fillMaxWidth()) {
-                        AppText(uiText(R.string.assignments_export_title))
-                    }
-
-                    com.hos.rushdpatients.ui.components.AppDivider()
                     DrawerToolGroup(uiText(R.string.drawer_data_files), AppIcons.FolderOpen, dataFilesMenuExpanded,
                         onToggle = { dataFilesMenuExpanded = !dataFilesMenuExpanded }) {
                         WardDrawerRow(uiText(R.string.ui_ward_drawer_013), AppIcons.Sync) { onAction(WardDrawerAction.DATA_MANAGEMENT) }

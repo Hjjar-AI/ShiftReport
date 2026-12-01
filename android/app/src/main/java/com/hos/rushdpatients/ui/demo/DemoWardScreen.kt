@@ -81,8 +81,7 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
             navigation.openDrawerAction(action, state.shiftId, isAdmin = true,
                 onRecycleBin = { showRecycle = true })
         } }, onUndoFetch = if (viewModel.canUndoFetch) ({ viewModel.undoFetch() }) else null, onActor = { close { showActor = true } },
-            onReset = { close { showReset = true } }, onExit = { close { showExit = true } },
-            onPublishData = { close { viewModel.controller.reviewPendingPublication() } })
+            onReset = { close { showReset = true } }, onExit = { close { showExit = true } })
     }
     BackHandler(enabled = !busy && viewModel.editor.dialog == null && tab != DemoDestination.REPORT && tab != DemoDestination.ASSIGNMENTS) {
         if (main && tab == DemoDestination.PATIENTS) {

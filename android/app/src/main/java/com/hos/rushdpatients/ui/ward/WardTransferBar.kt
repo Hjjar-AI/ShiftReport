@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.hos.rushdpatients.ui.components.AppIcons
 import com.hos.rushdpatients.ui.components.ButtonEmblem
@@ -27,6 +28,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.rememberUiStrings
 import com.hos.rushdpatients.ui.theme.UiSpacing
@@ -42,7 +44,7 @@ internal fun WardTransferBar(fetchEnabled: Boolean, reportEnabled: Boolean,
         val actionModifier = Modifier.weight(1f).fillMaxHeight()
         TransferAction(uiText(R.string.ui_patient_fetch_reminder_003), AppIcons.CloudDownload, fetchEnabled, onFetch, actionModifier)
         TransferAction(uiText(R.string.sync_upload_data_only), AppIcons.CloudUpload, uploadEnabled, onUpload, actionModifier)
-        TransferAction(uiText(R.string.ui_report_send_confirmation_001), UiAction.SEND_REPORT.icon, reportEnabled, onReport, actionModifier)
+        TransferAction(uiText(R.string.ward_save_pdf_online), UiAction.SEND_REPORT.icon, reportEnabled, onReport, actionModifier)
     }
 }
 
@@ -50,10 +52,12 @@ internal fun WardTransferBar(fetchEnabled: Boolean, reportEnabled: Boolean,
 @Composable
 private fun TransferAction(label: String, icon: ImageVector, enabled: Boolean, onOpen: () -> Unit, modifier: Modifier) {
     val haptics = LocalHapticFeedback.current
+    val scheme = MaterialTheme.colorScheme
+    val containerAlpha = UiOpacity.transferContainer * UiOpacity.content(enabled)
+    val contentColor = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = UiOpacity.disabledContent)
     Surface(modifier = modifier, shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (enabled) MaterialTheme.colorScheme.onSecondaryContainer
-            else MaterialTheme.colorScheme.onSurfaceVariant) {
+        color = scheme.primary.copy(alpha = containerAlpha).compositeOver(scheme.surface),
+        contentColor = contentColor) {
         Box(Modifier.combinedClickable(enabled = enabled, role = Role.Button,
             onClickLabel = label, onClick = onOpen,
             onLongClickLabel = label, onLongClick = {
@@ -62,9 +66,9 @@ private fun TransferAction(label: String, icon: ImageVector, enabled: Boolean, o
             }).heightIn(min = UiSpacing.touchTarget).padding(UiSpacing.small),
             contentAlignment = Alignment.Center) {
             ButtonEmblem(icon,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = if (enabled) UiOpacity.emblem else UiOpacity.emblemFaint))
+                tint = contentColor.copy(alpha = if (enabled) UiOpacity.emblem else UiOpacity.emblemFaint))
             AppText(label, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium)
+                style = MaterialTheme.typography.labelMedium.copy(textDirection = TextDirection.Rtl))
         }
     }
 }

@@ -59,6 +59,7 @@ internal fun ReportSendingReview(state: ReportUiState, generalSelected: Boolean,
     showSendingReview: Boolean, onToggleReview: () -> Unit, busy: Boolean,
     onReviewPatients: (String, Set<String>) -> Unit, showChanges: Boolean, onToggleChanges: () -> Unit,
     pdfSelected: Boolean, exportPdf: Boolean, onExportPdf: (Boolean) -> Unit,
+    actionLabel: String,
     recoveryContent: @Composable () -> Unit) {
     val uiText = rememberUiStrings()
     AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -72,7 +73,7 @@ internal fun ReportSendingReview(state: ReportUiState, generalSelected: Boolean,
                 selectedTargets.forEach { target ->
                     AppText(uiText(R.string.ui_report_preview_screen_064, target.doctorName, uiNumber(target.patientCount)))
                 }
-                AppText(uiText(R.string.ui_report_preview_screen_066),
+                AppText(uiText(R.string.ui_report_preview_screen_066, actionLabel),
                     style = MaterialTheme.typography.bodySmall)
                 recoveryContent()
                 state.registryChangeSummary?.let { summary ->

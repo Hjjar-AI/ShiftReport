@@ -24,11 +24,15 @@ class PdfTextWrappingTest {
         assertTrue(lines.all { !Character.isHighSurrogate(it.last()) && !Character.isLowSurrogate(it.first()) })
     }
     @Test fun arabicClinicalLinesRetainEveryNonWhitespaceCharacterWithinMeasuredWidth() {
-        val text = "نتيجة تجريبية — مراجعة 12.5 mg\nمتابعة طبية تجريبية ".repeat(20)
-        val width = 150f
-        val lines = PdfTextWrapper.wrap(text, paint, width)
-        assertEquals(text.filterNot(Char::isWhitespace), lines.joinToString("").filterNot(Char::isWhitespace))
-        assertTrue(lines.all { paint.measureText(it) <= width + 0.1f })
+        val texts = listOf("نتيجة تجريبية — مراجعة 12.5 mg\nمتابعة طبية تجريبية ".repeat(20),
+            "(12) English ثم عربي ".repeat(20) + "\n\n" + "(12) عربي ثم English ".repeat(20),
+            "138 / 4.1\n" + "Hb12.5نتيجة💊".repeat(40))
+        for (text in texts) for (width in listOf(80f, 150f, 240f)) {
+            val lines = PdfTextWrapper.wrap(text, paint, width)
+            assertEquals(text.filterNot(Char::isWhitespace), lines.joinToString("").filterNot(Char::isWhitespace))
+            assertTrue(lines.all { paint.measureText(it) <= width + 0.1f })
+            if ("\n\n" in text) assertTrue("Explicit blank paragraph was lost", lines.any { it.isEmpty() })
+        }
     }
     @Test fun invalidColumnWidthsFailExplicitly() {
         listOf(0f, -1f, Float.NaN, Float.POSITIVE_INFINITY).forEach { width ->

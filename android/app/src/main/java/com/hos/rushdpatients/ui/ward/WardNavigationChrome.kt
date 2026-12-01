@@ -10,6 +10,7 @@ import com.hos.rushdpatients.ui.components.rememberUiStrings
 import com.hos.rushdpatients.ui.components.AppCompactTopBar
 import com.hos.rushdpatients.ui.components.uiNumber
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -18,6 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import com.hos.rushdpatients.util.ShiftDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,8 +43,11 @@ internal fun WardHeader(
             }, style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() }, maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-            state.shift?.date?.let { AppText(uiNumber(dayLabel), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+            if (state.shift != null) {
+                AppText(uiNumber(ShiftDate.arabicLabel(dayLabel)), modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Rtl),
+                    textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }, navigation = {
             AppIconButton(label = uiText(R.string.ui_ward_navigation_chrome_004),
             icon = AppIcons.Menu,

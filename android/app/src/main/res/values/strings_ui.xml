@@ -329,7 +329,7 @@
     <string name="ui_report_preview_screen_007" formatted="false">"افتح معاينة التقرير أولاً"</string>
     <string name="ui_report_preview_screen_009" formatted="false">"أكمل بيانات التقرير وراجع الملاحظات أعلاه"</string>
     <string name="ui_report_preview_screen_012" formatted="false">"مشاركة التقرير"</string>
-    <string name="ui_report_preview_screen_013">"رفع للشبكة وإرسال تقرير • %1$s"</string>
+    <string name="ui_report_preview_screen_013">"%1$s • %2$s"</string>
     <string name="ui_report_preview_screen_015" formatted="false">"نصي"</string>
     <string name="ui_report_preview_screen_017">"التالي • %1$s"</string>
     <string name="ui_report_preview_screen_018" formatted="false">"جار تحميل التقرير…"</string>
@@ -364,7 +364,7 @@
     <string name="ui_report_preview_screen_062" formatted="false">"مراجعة الإرسال"</string>
     <string name="ui_report_preview_screen_063" formatted="false">"أطباء المناوبة: "</string>
     <string name="ui_report_preview_screen_064">"مجموعة %1$s • %2$s مريض • PDF"</string>
-    <string name="ui_report_preview_screen_066" formatted="false">"بعد الضغط على «رفع للشبكة وإرسال تقرير» ستظهر مراجعة التأكيد النهائي للنشر والتسليم."</string>
+    <string name="ui_report_preview_screen_066">"بعد الضغط على «%1$s» ستظهر مراجعة التأكيد النهائي للنشر والتسليم."</string>
     <string name="ui_report_preview_screen_077" formatted="false">"معاينة التقرير العام"</string>
     <string name="ui_report_preview_screen_081" formatted="false">"سجل تسليم هذه المناوبة — هذا الجهاز"</string>
     <string name="ui_report_preview_screen_082" formatted="false">"افحص تليجرام أولاً. انتهاء المهلة أو غياب الإيصال المحلي لا يثبت عدم الوصول. الحسم للمرسل أو لمدير نشط."</string>
@@ -570,8 +570,8 @@
     <string name="ui_app_value_comparison_001" formatted="false">"فارغ"</string>
     <string name="ui_app_value_comparison_002">"%1$s: %2$s"</string>
     <string name="ui_confirm" formatted="false">"تأكيد"</string>
-    <string name="ui_report_send_confirmation_001" formatted="false">"رفع للشبكة وإرسال تقرير"</string>
-    <string name="ui_report_send_confirmation_008" formatted="false">رفع للشبكة وإرسال تقرير</string>
+    <string name="ui_report_send_confirmation_001" formatted="false">"حفظها شبكيا وإرسال التقرير"</string>
+    <string name="ui_report_send_confirmation_008" formatted="false">حفظها شبكيا وإرسال التقرير</string>
     <string name="ui_password_field_001" formatted="false">"إخفاء كلمة المرور"</string>
     <string name="ui_password_field_002" formatted="false">"إظهار كلمة المرور"</string>
     <string name="ui_admin_view_model_001" formatted="false">"غير مصرح لك بتنفيذ هذا الإجراء"</string>
@@ -790,7 +790,6 @@
     <string name="ui_app_theme_preset_003" formatted="false">"وردي"</string>
     <string name="ui_app_theme_preset_006" formatted="false">"بترولي"</string>
     <string name="ui_app_theme_preset_008" formatted="false">"عنبري"</string>
-    <string name="ui_app_font_scale_001" formatted="false">"صغير"</string>
     <string name="ui_app_font_scale_002" formatted="false">"عادي"</string>
     <string name="ui_app_font_scale_003" formatted="false">"كبير"</string>
     <string name="ui_app_font_scale_004" formatted="false">"كبير جداً"</string>
@@ -825,7 +824,7 @@
     <string name="ui_edit" formatted="false">"تحرير"</string>
     <string name="ui_ui_action_002" formatted="false">"الملف الكامل"</string>
     <string name="ui_review" formatted="false">"مراجعة"</string>
-    <string name="ui_send_report" formatted="false">"رفع للشبكة وإرسال تقرير"</string>
+    <string name="ui_send_report" formatted="false">"حفظها شبكيا وإرسال التقرير"</string>
     <string name="ui_label_diagnosis_type_001" formatted="false">"نفسي"</string>
     <string name="ui_label_diagnosis_type_002" formatted="false">"إدمان"</string>
     <string name="ui_label_diagnosis_type_003" formatted="false">"مزدوج"</string>

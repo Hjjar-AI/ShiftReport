@@ -118,6 +118,8 @@ internal fun ReportWorkspace(
     val selectedTargets = state.supervisorTargets.filter { it.doctorId in selectedSupervisorIds && it.chatId != null }
     val supervisorMode = selectedTargets.isNotEmpty()
     val pdfSelected = supervisorMode || state.reportAsPdf
+    val reportActionLabel = uiText(if (!generalSelected || state.reportAsPdf)
+        R.string.ward_save_pdf_online else R.string.ui_send_report)
     val flowGate = reportFlowGate(state, step, supervisorMode, selectedTargets, reviewedText, state.openedPdfUris, generalSelected)
     val busy = flowGate.busy
     // A read-only load can be left; operations that save or deliver keep their navigation guard.
@@ -234,7 +236,7 @@ internal fun ReportWorkspace(
     Scaffold(
         topBar = {
             Column {
-                AppTopBar(title = uiText(R.string.ui_report_preview_screen_013, step.arabicLabel(uiText)),
+                AppTopBar(title = uiText(R.string.ui_report_preview_screen_013, reportActionLabel, step.arabicLabel(uiText)),
                     onBack = ::previousStep, backEnabled = !navigationBlocked)
                 if (viewModel.simulation) AppNotice(uiText(R.string.demo_simulation_notice))
                 ReportFlowProgress(step)
@@ -265,7 +267,7 @@ internal fun ReportWorkspace(
                                 else uiText(R.string.report_full_preview_action),
                             loading = state.previewingPdf, enabled = !busy && destinationReady,
                             modifier = Modifier.fillMaxWidth(), onClick = ::openPreview)
-                        else -> LoadingButton(text = UiAction.SEND_REPORT.label(uiText), loading = state.sending,
+                        else -> LoadingButton(text = reportActionLabel, loading = state.sending,
                             emblem = UiAction.SEND_REPORT.icon,
                             modifier = Modifier.fillMaxWidth(), enabled = sendDisabledReason == null,
                             onClick = {
@@ -330,7 +332,8 @@ internal fun ReportWorkspace(
                         showSendingReview, onToggleReview = { showSendingReview = !showSendingReview },
                         busy = busy, onReviewPatients = onReviewPatients, showChanges = showChanges,
                         onToggleChanges = { showChanges = !showChanges }, pdfSelected = pdfSelected,
-                        exportPdf = exportPdf, onExportPdf = { exportPdf = it }, recoveryContent = recoveryContent)
+                        exportPdf = exportPdf, onExportPdf = { exportPdf = it }, actionLabel = reportActionLabel,
+                        recoveryContent = recoveryContent)
                 }
                 if (step == ReportFlowStep.PREVIEW) {
                     ReportFullPreview(reviewed = fullReportPreviewed,
@@ -374,6 +377,7 @@ internal fun ReportWorkspace(
             review.includeGeneral || it.responsibleSpecialistId in confirmedSupervisorIds
         }.mapTo(linkedSetOf()) { it.id }
         ReportSendConfirmation(destinations = destinations, format = format, exportPdf = review.exportPdf,
+            pdfOnly = !review.includeGeneral || review.generalAsPdf,
             warningCount = state.incompletePatientIds.intersect(reportPatientIds).size,
             patientCount = reportPatientIds.size,
             enabled = sendDisabledReason == null && targetsUnchanged && destinations.isNotEmpty(),

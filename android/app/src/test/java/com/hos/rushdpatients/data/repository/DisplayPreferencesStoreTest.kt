@@ -78,6 +78,16 @@ class DisplayPreferencesStoreTest {
         nextLaunch.initialize { error("Initialized choices must not read protected settings again") }
         assertEquals(restored, nextLaunch.state.value.preferences)
         assertEquals(1, commits.get())
+
+        disk["font_scale"] = "SMALL"
+        val retiredChoice = DisplayPreferencesStore(context)
+        retiredChoice.load()
+        assertEquals(restored.copy(fontScale = AppFontScale.NORMAL), retiredChoice.get())
+        assertEquals(1, commits.get())
+        retiredChoice.update { it.copy(fontScale = AppFontScale.LARGE) }
+        val laterLaunch = DisplayPreferencesStore(context)
+        laterLaunch.load()
+        assertEquals(restored.copy(fontScale = AppFontScale.LARGE), laterLaunch.get())
     }
 
     @Test fun repeatedLoadKeepsReadySnapshotInsteadOfShowingDefaultsOrLoading() = runBlocking {

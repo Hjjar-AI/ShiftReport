@@ -18,6 +18,11 @@ class PdfPatientContentTest {
     @Test fun `diagnosis retains category clinical text and every badge`() {
         val patient = Fixtures.patient(initialDiagnosis = "تشخيص كامل").copy(
             badges = listOf(PatientBadge("تنبيه أول"), PatientBadge("تنبيه ثان", PatientBadgePriority.HIGH)))
+        val priorityPatient = patient.copy(isPriority = true)
+        assertTrue(PdfPatientContent.buildPatientCell(priorityPatient).contains("[أولوية]"))
+        val cardIntroduction = PdfPatientContent.buildPatientCell(priorityPatient, includeName = false, includePriority = false)
+        assertFalse(cardIntroduction.contains("أولوية"))
+        assertEquals(PdfPatientContent.buildPatientCell(patient, includeName = false), cardIntroduction)
         val content = PdfPatientContent.buildDiagnosisCell(patient)
         listOf(patient.diagnosisType.arabicLabel, patient.initialDiagnosis, "تنبيه أول", "تنبيه ثان").forEach {
             assertTrue(content.contains(it))

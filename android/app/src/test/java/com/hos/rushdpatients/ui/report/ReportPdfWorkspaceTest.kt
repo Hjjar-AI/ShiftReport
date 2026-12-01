@@ -31,10 +31,10 @@ class ReportPdfWorkspaceTest {
     private val actor = Fixtures.doctor()
     private val built = BuiltReport(shift, listOf(Fixtures.patient()), listOf(actor), mapOf(actor.id to actor.fullName),
         ReportSummary(1, 1, 0, shift.date, listOf(actor)), listOf("synthetic"))
-    private suspend fun reviewed(): File {
+    private suspend fun reviewed(snapshot: BuiltReport = built): File {
         val file = File(directory, "reviewed.pdf").apply { writeText("synthetic reviewed artifact") }
-        workspace.replaceReview("general", ReviewedPdf(file, workspace.pdfDigest(file), ReportReview.exportFingerprint(built),
-            workspace.loadPdfOptions(), PdfStyle.CARDS, built))
+        workspace.replaceReview("general", ReviewedPdf(file, workspace.pdfDigest(file), ReportReview.exportFingerprint(snapshot),
+            workspace.loadPdfOptions(), PdfStyle.CARDS, snapshot))
         return file
     }
     @After fun cleanup() { directory.deleteRecursively() }
@@ -89,6 +89,23 @@ class ReportPdfWorkspaceTest {
         assertTrue(file.isFile)
         coEvery { display.get() } answers { selectedDisplay }
         assertEquals(file, workspace.checkedPdf(built))
+    }
+
+    @Test fun `captured shift weekday stays with reviewed bytes and changing report day requires review`() = runBlocking<Unit> {
+        val before = com.hos.rushdpatients.util.ShiftDate.current(java.time.LocalDateTime.of(2026, 1, 1, 9, 29, 59))
+        val after = com.hos.rushdpatients.util.ShiftDate.current(java.time.LocalDateTime.of(2026, 1, 1, 9, 30))
+        val captured = built.copy(summary = built.summary.copy(shiftDate = before))
+        val file = reviewed(captured)
+        val bytes = file.readBytes()
+        assertEquals("مناوبة الأربعاء • 2025-12-31", PdfReportContext.lines(captured.summary).single())
+        assertEquals("مناوبة الخميس • 2026-01-01", com.hos.rushdpatients.util.ShiftDate.arabicLabel(after))
+        assertEquals(file, workspace.checkedPdf(captured))
+        assertArrayEquals(bytes, file.readBytes())
+        assertThrows(ReportChangedSinceReviewException::class.java) { runBlocking {
+            workspace.checkedPdf(captured.copy(summary = captured.summary.copy(shiftDate = after)))
+        } }
+        assertArrayEquals(bytes, file.readBytes())
+        assertEquals(file, workspace.checkedPdf(captured))
     }
 
 }

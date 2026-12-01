@@ -3,6 +3,7 @@ package com.hos.rushdpatients.util
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.DayOfWeek
 
 object ShiftDate {
     private val rolloverTime: LocalTime = LocalTime.of(9, 30)
@@ -17,4 +18,19 @@ object ShiftDate {
         } else {
             now.toLocalDate()
         }
+
+    /** Format an already selected display/report day without consulting the clock again. */
+    fun arabicLabel(date: LocalDate): String {
+        val dayOfWeek: DayOfWeek = date.dayOfWeek
+        val weekday = when (dayOfWeek) {
+            DayOfWeek.SUNDAY -> "الأحد"
+            DayOfWeek.MONDAY -> "الاثنين"
+            DayOfWeek.TUESDAY -> "الثلاثاء"
+            DayOfWeek.WEDNESDAY -> "الأربعاء"
+            DayOfWeek.THURSDAY -> "الخميس"
+            DayOfWeek.FRIDAY -> "الجمعة"
+            DayOfWeek.SATURDAY -> "السبت"
+        }
+        return "مناوبة $weekday • $date"
+    }
 }

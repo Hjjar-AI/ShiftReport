@@ -61,17 +61,41 @@ class DemoWorkspaceInteractionTest {
 
     @Test fun sharedTwoStepReportReviewSurvivesRecreationWithoutSending() {
         drawer()
-        drawerButton(text(R.string.ui_send_report)).performScrollTo().performClick()
+        for (resource in listOf(R.string.ui_send_report, R.string.ward_save_pdf_online, R.string.sync_upload_data_only)) {
+            drawerButton(text(resource)).assertDoesNotExist()
+        }
+        drawerButton(text(R.string.assignments_export_title)).assertExists()
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(hasText(text(R.string.ward_save_pdf_online)) and hasClickAction()).performClick()
         compose.onNodeWithText(text(R.string.ui_shift_doctor_picker_001)).assertExists()
+        compose.onNode(hasText(text(R.string.ward_save_pdf_online), substring = true) and hasClickAction().not()).assertExists()
         compose.onNodeWithText(text(R.string.ui_report_preview_screen_024)).performScrollTo().performClick()
         compose.onNode(hasText(text(R.string.ui_report_preview_screen_031)) and isToggleable())
             .performScrollTo().performClick()
         compose.waitUntil(10000) { !vm.report.state.value.reportAsPdf }
+        compose.onNode(hasText(text(R.string.ui_send_report), substring = true) and hasClickAction().not()).assertExists()
+        assertTrue("Demo must have configured supervisor destinations", vm.report.state.value.supervisorTargets.any { it.chatId != null })
+        val allDestinations = compose.onNodeWithText(text(R.string.ui_report_select_all_destinations))
+        val generalResource = if (vm.report.state.value.reportsToResidents)
+            R.string.residents_report_label else R.string.project_report_label
+        val general = compose.onNode(hasText(text(generalResource)) and isToggleable())
+        allDestinations.performScrollTo().performClick()
+        compose.onNode(hasText(text(R.string.ui_send_report), substring = true) and hasClickAction().not()).assertExists()
+        general.performScrollTo().performClick().assertIsOff()
+        compose.onNode(hasText(text(R.string.ward_save_pdf_online), substring = true) and hasClickAction().not()).assertExists()
+        general.performClick().assertIsOn()
+        compose.onNode(hasText(text(R.string.ui_send_report), substring = true) and hasClickAction().not()).assertExists()
+        // Return to text-only delivery before exercising the existing confirmation/recreation guard.
+        allDestinations.performScrollTo().performClick()
+        general.performScrollTo().performClick().assertIsOn()
         compose.onNodeWithText(text(R.string.ui_report_preview_screen_017, text(R.string.ui_report_review_send_step))).performClick()
         val preview = hasText(text(R.string.report_full_preview_action)) and
             hasClickAction() and hasAnyAncestor(hasScrollAction())
         compose.onAllNodes(preview).onFirst().performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.ui_close)).performClick()
+        compose.onNodeWithText(text(R.string.ui_report_preview_screen_062)).performScrollTo().performClick()
+        compose.onNodeWithText(text(R.string.ui_report_preview_screen_066, text(R.string.ui_send_report)))
+            .performScrollTo().assertIsDisplayed()
         compose.onNode(hasText(text(R.string.ui_send_report)) and hasClickAction()).performClick()
         compose.onNode(hasText(text(R.string.ui_report_send_confirmation_001)) and hasAnyAncestor(isDialog()) and hasClickAction().not()).assertExists()
         assertTrue(vm.report.state.value.deliveryRecords.isEmpty())

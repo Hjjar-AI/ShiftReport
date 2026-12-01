@@ -11,6 +11,7 @@ object UiOpacity {
     const val containerSubtle = .35f
     const val containerStrong = .45f
     const val floatingContainer = .75f
+    const val transferContainer = .10f
     const val cardStrokeBlend = .65f
     const val cardOutlineEmphasis = .10f
     const val conflictTint = .12f

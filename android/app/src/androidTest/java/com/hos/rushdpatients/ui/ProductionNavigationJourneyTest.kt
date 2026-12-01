@@ -53,10 +53,15 @@ class ProductionNavigationJourneyTest : ProductionUiFixture() {
         compose.onNodeWithText(label(R.string.ui_save)).assertIsDisplayed().performClick()
         compose.waitUntil(10000) { !ward.state.value.saving && ward.state.value.patients.any { it.labs.contains(value) } }
     }
-    private fun openReportThroughDrawer() {
+    private fun openReportFromWard() {
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
-        compose.onNode(hasText(label(R.string.ui_send_report)) and hasClickAction() and
-            hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))).performScrollTo().performClick()
+        val drawer = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        for (resource in listOf(R.string.ui_send_report, R.string.ward_save_pdf_online, R.string.sync_upload_data_only)) {
+            compose.onNode(hasText(label(resource)) and hasClickAction() and drawer).assertDoesNotExist()
+        }
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNode(hasText(label(R.string.ward_save_pdf_online)) and hasClickAction())
+            .assertIsEnabled().performClick()
         compose.waitUntil(15000) { route == Routes.REPORT_PREVIEW && !report.state.value.loading }
     }
     private fun next(stepLabel: Int) = compose.onNodeWithText(label(R.string.ui_report_preview_screen_017, label(stepLabel)))
@@ -88,7 +93,7 @@ class ProductionNavigationJourneyTest : ProductionUiFixture() {
         compose.waitUntil(15000) { client.projects.current().initialized || setup.state.value.error != null }
         assertNull("Protected join failed", setup.state.value.error)
         loginThroughUi(); editLabs("نتيجة رحلة تجريبية", recreate = true)
-        openReportThroughDrawer(); reviewAndOpenConfirmation()
+        openReportFromWard(); reviewAndOpenConfirmation()
         compose.onNode(hasText(label(R.string.ui_report_send_confirmation_008)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.waitUntil(20000) { !report.state.value.sending && report.state.value.deliveryOutcome == ReportStepOutcome.CONFIRMED }
         assertTrue(server.deliveredTexts.joinToString().contains("نتيجة رحلة تجريبية"))
@@ -97,7 +102,7 @@ class ProductionNavigationJourneyTest : ProductionUiFixture() {
         assertTrue(snapshot.flatMap { it.patients }.single { it.id == "tea" }.labs.contains("نتيجة رحلة تجريبية"))
     }
     @Test fun recreatedReportConfirmationNeverSendsAndRequiresPreviewAgain() {
-        launch(); awaitWard(); openReportThroughDrawer(); reviewAndOpenConfirmation()
+        launch(); awaitWard(); openReportFromWard(); reviewAndOpenConfirmation()
         recreateActivity()
         compose.waitUntil(10000) { route == Routes.REPORT_PREVIEW && !report.state.value.loading }
         compose.onNode(hasText(label(R.string.ui_report_send_confirmation_001)) and
@@ -140,7 +145,7 @@ class ProductionNavigationJourneyTest : ProductionUiFixture() {
         val actor = requireNotNull(client.doctors.getById(client.actor.id)).copy(isPermanentAdmin = false)
         client.doctors.upsert(actor)
         client.sessions.start(requireNotNull(client.sessions.current()).copy(role = actor.role))
-        launch(); awaitWard(); openReportThroughDrawer(); reviewAndOpenConfirmation()
+        launch(); awaitWard(); openReportFromWard(); reviewAndOpenConfirmation()
         client.doctors.softDelete(actor.id)
         val beforeShift = client.shifts.getById("today")
         val beforePatients = client.patients.getForShift("today")

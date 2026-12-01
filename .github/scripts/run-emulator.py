@@ -124,9 +124,18 @@ def instrument(capture):
         'com.hos.rushdpatients.ui.demo.DemoWorkflowDeviceTest',
         'com.hos.rushdpatients.util.Pbkdf2CompatibilityTest',
         'com.hos.rushdpatients.ui.report.ReportSelectionInteractionTest',
+        'com.hos.rushdpatients.pdf.PdfRenderingTest',
+        'com.hos.rushdpatients.pdf.PdfTextWrappingTest',
+        'com.hos.rushdpatients.pdf.A5FooterNavigationTest',
+        'com.hos.rushdpatients.ui.ward.PatientCardActionsTest',
+        'com.hos.rushdpatients.ui.ward.PatientCardExpansionTest',
+        'com.hos.rushdpatients.ui.ward.ProductionAdaptiveScreensTest',
+        'com.hos.rushdpatients.ui.ward.WardPresentationRegressionTest',
+        'com.hos.rushdpatients.ui.components.ReportSendConfirmationTest',
+        'com.hos.rushdpatients.ui.ProductionNavigationJourneyTest',
     }
     if not isinstance(selection, dict) or set(selection) != allowed:
-        raise capture.EvidenceError('Only the reviewed offline demo/crypto/database/report-selection classes are selectable')
+        raise capture.EvidenceError('Only the reviewed offline instrumentation classes are selectable')
     if any(not isinstance(methods, list) or not methods or len(set(methods)) != len(methods)
            or any(not isinstance(method, str) or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', method)
                   for method in methods) for methods in selection.values()):

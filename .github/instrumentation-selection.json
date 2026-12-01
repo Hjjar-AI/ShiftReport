@@ -77,5 +77,61 @@
     "wrongKeyCannotReadOrReplaceEncryptedRows",
     "missingKeyNeverCreatesReplacementForExistingClinicalStorage",
     "initialSchemaRetainsGroupedLabsTasksAndNonUniqueLabelsOnReopen"
+  ],
+  "com.hos.rushdpatients.pdf.PdfRenderingTest": [
+    "longArabicClassicReportPaginatesAndEveryPageRenders",
+    "a5CardsIncludeIndexAndRenderEveryPatientPage",
+    "a5TreatmentAlignsLatinAndNumericLinesLeftAndArabicLinesRight",
+    "smallPaperClassicWithLongClinicalTextAndFortyTasksRendersEveryContinuation",
+    "a5CardsRenderLightAndPreserveLongClinicalContinuationPages",
+    "arabicWeekdayHeadersFitEveryDayInTheExistingIndexDateSlot"
+  ],
+  "com.hos.rushdpatients.pdf.PdfTextWrappingTest": [
+    "longUnbrokenClinicalTextNeverEscapesColumnAfterThousandLines",
+    "narrowColumnsDoNotSplitUtf16SurrogatePairs",
+    "arabicClinicalLinesRetainEveryNonWhitespaceCharacterWithinMeasuredWidth",
+    "invalidColumnWidthsFailExplicitly"
+  ],
+  "com.hos.rushdpatients.pdf.A5FooterNavigationTest": [
+    "enlargedButtonsKeepTwentyPointGapsFullHitAreasAndCorrectPatientDestinations",
+    "continuationPagesKeepEnlargedFooterLinksToAdjacentPatientsAndIndex",
+    "singlePatientContinuationsKeepOnlyIndexActiveAndBothOtherButtonsVisible"
+  ],
+  "com.hos.rushdpatients.ui.ward.PatientCardActionsTest": [
+    "expandedCardOmitsFullFileKeepsEditAndExpansion",
+    "readOnlyExpandedCardHasNoEditOrFullFileAction",
+    "admissionNumberIsBelowCompanionDetailsAndOmittedWhenEmptyInBothCardStates",
+    "wardHeaderUsesDisplayDayInsteadOfStoredDateAndKeepsArabicFirstOnTheRight"
+  ],
+  "com.hos.rushdpatients.ui.ward.PatientCardExpansionTest": [
+    "firstIndividualExpansionRetainsIntermediateHeight",
+    "bulkExpansionCompletesWithoutWaitingForMotionDuration",
+    "individualCollapseAnimatesAndFollowingBulkExpansionIsImmediate"
+  ],
+  "com.hos.rushdpatients.ui.ward.ProductionAdaptiveScreensTest": [
+    "narrowLargeFontDrawerStillNavigatesToRealSettings",
+    "largeFontSettingsTogglePersistsAcrossNavigationAndWidthChange",
+    "appearanceCardDetailsOverridesEarlierWardHeaderChoice",
+    "largeFontDoctorFormKeepsSaveReachableWhileTypingWithIme",
+    "shortLargeFontReportKeepsDoctorSelectorAndFooterActionReachable",
+    "twoHundredPercentReportFontKeepsLabelledFooterTargetsReachable",
+    "focusedEditorDraftSurvivesWindowResizeWithLargeFontAndFixedSaveCancel"
+  ],
+  "com.hos.rushdpatients.ui.ward.WardPresentationRegressionTest": [
+    "wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice",
+    "dragIsDiscardedOnCancelAndAccessibleMoveSavesFromWardOptions",
+    "repeatedBulkExpansionAndCollapseSurviveRecreationWithoutChangingPatients",
+    "bulkCollapseClearsAnIndividualOverrideAndNextExpansionWorks",
+    "floatingBackToTopAppearsAtSeventhPatientAndReturnsToStart"
+  ],
+  "com.hos.rushdpatients.ui.components.ReportSendConfirmationTest": [
+    "publicationNeedsExplicitEnabledConfirmation",
+    "unavailableSendCannotInvokeConfirmationAndCancelRemainsAvailable",
+    "receiptCardsLabelNewestFirstAndExtraCopyNeedsSeparateConfirmation"
+  ],
+  "com.hos.rushdpatients.ui.ProductionNavigationJourneyTest": [
+    "recreatedReportConfirmationNeverSendsAndRequiresPreviewAgain",
+    "backgroundAndResumeWhileEditingRetainsDraftWithoutSavingOrSending",
+    "signOutFromRealSettingsReturnsToLoginAndRemovesClinicalNavigation"
   ]
 }

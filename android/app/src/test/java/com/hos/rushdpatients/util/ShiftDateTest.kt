@@ -15,6 +15,26 @@ class ShiftDateTest {
         assertEquals(LocalDate.of(2025, 12, 31), ShiftDate.current(LocalDateTime.of(2026, 1, 1, 9, 29, 59)))
         assertEquals(LocalDate.of(2026, 1, 1), ShiftDate.current(LocalDateTime.of(2026, 1, 1, 9, 30)))
         assertEquals(LocalDate.of(2026, 1, 1), ShiftDate.current(LocalDateTime.of(2026, 1, 1, 23, 59)))
+        assertEquals("مناوبة الأربعاء • 2025-12-31",
+            ShiftDate.arabicLabel(ShiftDate.current(LocalDateTime.of(2026, 1, 1, 9, 29, 59))))
+        assertEquals("مناوبة الخميس • 2026-01-01",
+            ShiftDate.arabicLabel(ShiftDate.current(LocalDateTime.of(2026, 1, 1, 9, 30))))
+        val weekdays = listOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+        val originalLocale = java.util.Locale.getDefault()
+        try {
+            for (locale in listOf(java.util.Locale.ENGLISH, java.util.Locale.forLanguageTag("ar"))) {
+                java.util.Locale.setDefault(locale)
+                weekdays.forEachIndexed { index, weekday ->
+                    val capturedDay = LocalDate.of(2026, 11, 29).plusDays(index.toLong())
+                    val label = "مناوبة $weekday • $capturedDay"
+                    assertEquals(label, ShiftDate.arabicLabel(capturedDay))
+                    val summary = com.hos.rushdpatients.domain.report.ReportSummary(1, 1, 0, capturedDay, emptyList())
+                    assertTrue(com.hos.rushdpatients.pdf.PdfReportContext.overview(summary).startsWith(label))
+                    assertEquals(listOf(label), com.hos.rushdpatients.pdf.PdfReportContext.lines(summary))
+                    assertTrue(com.hos.rushdpatients.pdf.PdfReportContext.lines(summary, includeShiftDate = false).isEmpty())
+                }
+            }
+        } finally { java.util.Locale.setDefault(originalLocale) }
     }
     @Test fun `display day boundary is next calendar day at 0930`() {
         val date = LocalDate.of(2024, 2, 29)
