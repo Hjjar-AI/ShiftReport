@@ -200,6 +200,11 @@ def run(operation):
         raise HostedPreflightError('Select 1 worker, or 2 workers with compile-debug or compile-release')
     workers = int(requested_workers)
     command = base_command(workers)
+    demo_mode = os.environ.get('CI_DEMO_MINIFICATION', 'enabled')
+    if demo_mode not in ('enabled', 'disabled'):
+        raise ValueError('Unknown Demo minification mode')
+    if operation == 'demo-apk' and demo_mode == 'disabled':
+        command.append('-Pshiftreport.demoUnminified=true')
     if compile_only:
         command.append(f'-Dorg.gradle.jvmargs=-Xmx{COMPILE_HEAP_MIB}m -Dfile.encoding=UTF-8')
     command.extend(['--no-configuration-cache', *OPERATIONS[operation]])
@@ -269,9 +274,10 @@ def run(operation):
         (directory / 'build-info.json').write_text(json.dumps(dict(
             operation=operation, sourceCommit=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
             attempt=os.environ['GITHUB_RUN_ATTEMPT'], apk=package.name, sha256=checksum,
-            versionProperties=before.decode().strip()), indent=2) + '\n')
+            versionProperties=before.decode().strip(),
+            demoMinified=demo_mode == 'enabled' if variant == 'demo' else None), indent=2) + '\n')
         mapping = build / f'outputs/mapping/{variant}'
-        if variant == 'demo' and not (mapping / 'mapping.txt').is_file():
+        if variant == 'demo' and demo_mode == 'enabled' and not (mapping / 'mapping.txt').is_file():
             raise ValueError('Minified Demo mapping is required for crash diagnosis')
         if variant in ('release', 'debugUpdate', 'demo') and mapping.is_dir():
             shutil.copytree(mapping, directory / 'mapping', dirs_exist_ok=True)

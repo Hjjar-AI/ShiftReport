@@ -6,6 +6,10 @@
 
 Owner protected production key/certificate required. Local/CI inputs exist without debug fallback; signed release unverified. [Inputs](../guides/android/build.md#production-release-signing).
 
+## Android verification expansion — approved 2 December
+
+Implement the hosted same-source Demo minification diagnostic and resolve the API23 rendering blocker; broaden explicit core/extended offline inventories with batches of50 and API23/29/34/35/36 support (API37 pending image availability); extend minified visual journeys and seeded Unicode/PDF properties; add opt-in JVM coverage reports and six isolated deliberate-defect checks. Preserve all exclusions, source/provenance/offline guards and existing version pins. Remaining execution evidence belongs in the handoff; completed implementation moves to the changelog.
+
 ## Web project creation — existing pins
 
 Deferred by owner on 4 November 2026; document only, no implementation now. Web creation currently rejects a group with an existing pinned message. Remove the requirement to manually unpin it: creation should review the existing pin and require explicit confirmation before creating and pinning the new project index, retaining live group-admin/configuration/changed-pin guards. Existing group messages and files must remain; clearing the group is not required.

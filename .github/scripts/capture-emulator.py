@@ -576,6 +576,9 @@ def main(kind=None):
         if probe.returncode not in (0, 1) or probe.stdout.strip() or probe.stderr.strip():
             raise EvidenceError('Existing package found; refusing replacement or data clearing')
         apk = verified_build_apk(kind)
+        if kind == 'demo':
+            receipt = json.loads((apk.parent / 'build-info.json').read_text())
+            report['demoMinified'] = receipt.get('demoMinified', True)
         tools = Path(os.environ['ANDROID_HOME']) / 'build-tools/35.0.0'
         if kind == 'release':
             source_hash = hashlib.sha256(apk.read_bytes()).hexdigest()

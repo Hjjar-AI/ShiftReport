@@ -30,6 +30,11 @@ name: 07 - Verify - Emulator with visual evidence
         description: 'Optional comma-separated fully qualified Class#method selectors from the reviewed offline inventory. Default: empty, which runs the full inventory. Captures are unaffected.'
         type: string
         default: ''
+      demo_minification:
+        description: 'Options: enabled = normal optimized Demo; disabled = same-source hosted diagnostic only. Default: enabled. Never a shipping fallback.'
+        type: choice
+        options: [enabled, disabled]
+        default: enabled
 permissions:
   contents: read
 concurrency:
@@ -53,6 +58,8 @@ jobs:
       run: python3 .github/scripts/hosted-android.py debug-apk
     - name: Build the standalone demo only for capture
       if: ${{ inputs.operation != 'instrumentation' }}
+      env:
+        CI_DEMO_MINIFICATION: ${{ inputs.demo_minification }}
       run: python3 .github/scripts/hosted-android.py demo-apk
     - name: Build existing instrumentation only when selected
       if: ${{ inputs.operation != 'capture' }}

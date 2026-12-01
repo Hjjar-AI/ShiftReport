@@ -103,6 +103,14 @@ android {
         }
         create("demo") {
             initWith(getByName("release"))
+            if (providers.gradleProperty("shiftreport.demoUnminified").orNull == "true") {
+                require(providers.environmentVariable("GITHUB_ACTIONS").orNull == "true" &&
+                    providers.environmentVariable("RUNNER_ENVIRONMENT").orNull == "github-hosted") {
+                    "Unminified Demo is a hosted diagnostic only."
+                }
+                isMinifyEnabled = false
+                isShrinkResources = false
+            }
             applicationIdSuffix = ".demo"
             matchingFallbacks += listOf("release")
             signingConfig = signingConfigs.getByName("debug")
