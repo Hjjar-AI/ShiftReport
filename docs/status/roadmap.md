@@ -6,9 +6,9 @@
 
 Owner protected production key/certificate required. Local/CI inputs exist without debug fallback; signed release unverified. [Inputs](../guides/android/build.md#production-release-signing).
 
-## Android verification expansion — approved 2 December
+## Android 6 rendering blocker — approved 2 December
 
-Implement the hosted same-source Demo minification diagnostic and resolve the API23 rendering blocker; broaden explicit core/extended offline inventories with batches of50 and API23/29/34/35/36 support (API37 pending image availability); extend minified visual journeys and seeded Unicode/PDF properties; add opt-in JVM coverage reports and six isolated deliberate-defect checks. Preserve all exclusions, source/provenance/offline guards and existing version pins. Remaining execution evidence belongs in the handoff; completed implementation moves to the changelog.
+Resolve the ward drawer initialization failure on the optimized Android6 Demo while retaining protection against pre-offset scrim drawing. The same-source hosted minification switch and expanded verification infrastructure are implemented; their execution belongs solely in the handoff. No rendering correction is qualified yet.
 
 ## Web project creation — existing pins
 

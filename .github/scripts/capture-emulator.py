@@ -557,6 +557,18 @@ def wait_for_text_geometry(package, text, evidence, normal=None):
     raise EvidenceError('Rendered demo text geometry did not settle at the requested scale')
 
 
+def require_closed_drawer(package):
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        _, tree = hierarchy()
+        if not any(node.get('package') == package
+                   and node.get('text') in labels('drawer_settings_administration')
+                   for node in tree.iter('node')):
+            return
+        time.sleep(.5)
+    raise EvidenceError('Demo drawer unexpectedly visible')
+
+
 def main(kind=None):
     if kind is None:
         kind = os.environ.get('CI_CAPTURE_KIND', 'debug')
@@ -663,6 +675,7 @@ def main(kind=None):
             anchor_text = anchor.get('text')
             report['phase'] = 'normal demo text geometry'
             normal = wait_for_text_geometry(package, anchor_text, output / 'demo.xml')
+            require_closed_drawer(package)
             report['fontScaleEvidence'] = dict(normalSetting='1.0', largeSetting='1.3',
                                                anchorText=anchor_text, normalBounds=normal)
             report['fontScaleEvidence']['normalPixels'] = wait_for_text_pixels(output, 'demo', normal, report)
@@ -680,6 +693,7 @@ def main(kind=None):
             launch = adb('shell', 'am', 'start', '-W', '-n', f'{package}/{activity}')
             (output / 'launch-large-text.txt').write_bytes(launch.stdout + launch.stderr)
             large = wait_for_text_geometry(package, anchor_text, output / 'demo-large-text.xml', normal)
+            require_closed_drawer(package)
             report['fontScaleEvidence'].update(largeBounds=large,
                 widthRatio=round(large['width'] / normal['width'], 3),
                 heightRatio=round(large['height'] / normal['height'], 3))

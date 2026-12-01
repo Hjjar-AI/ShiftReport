@@ -24,7 +24,7 @@ class PdfTextWrappingTest {
         assertEquals(text, lines.joinToString(""))
         assertTrue(lines.all { !Character.isHighSurrogate(it.last()) && !Character.isLowSurrogate(it.first()) })
     }
-    @Test fun arabicClinicalLinesRetainEveryNonWhitespaceCharacterWithinMeasuredWidth() {
+    @Test(timeout = 60_000) fun arabicClinicalLinesRetainEveryNonWhitespaceCharacterWithinMeasuredWidth() {
         val texts = listOf("نتيجة تجريبية — مراجعة 12.5 mg\nمتابعة طبية تجريبية ".repeat(20),
             "(12) English ثم عربي ".repeat(20) + "\n\n" + "(12) عربي ثم English ".repeat(20),
             "138 / 4.1\n" + "Hb12.5نتيجة💊".repeat(40))

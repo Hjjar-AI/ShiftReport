@@ -44,13 +44,7 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         compose.onNodeWithContentDescription(label(if (expand) R.string.ui_patient_card_027
             else R.string.ui_patient_card_028)).assertExists()
     }
-    @Test fun wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice() {
-        runBlocking {
-            client.settings.putBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, true)
-            client.shifts.updateSortSpec("today", SortSpecCodec.encode(SortSpec.SUPERVISOR))
-        }
-        start()
-        compose.onNodeWithTag("ward_render_ready").assertExists()
+    private fun assertWardPixels() {
         val heading = compose.onNodeWithText(label(R.string.ui_ward_navigation_chrome_001,
             ward.state.value.patients.size.toString())).fetchSemanticsNode().boundsInWindow
         // Semantics can be placed even when the window is blank. Verify real pixels too.
@@ -62,14 +56,26 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
                 val right = heading.right.roundToInt().coerceIn(left, bitmap.width)
                 val top = heading.top.roundToInt().coerceIn(0, bitmap.height)
                 val bottom = heading.bottom.roundToInt().coerceIn(top, bitmap.height)
-                var ink = 0
+                val histogram = IntArray(16)
                 for (y in top until bottom) for (x in left until right) {
                     val pixel = bitmap.getPixel(x, y)
-                    if (maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180) ink++
+                    val luminance = (54 * Color.red(pixel) + 183 * Color.green(pixel) + 19 * Color.blue(pixel)) shr 8
+                    histogram[luminance / 16]++
                 }
-                ink >= maxOf(12, (right - left) * (bottom - top) / 200)
+                val background = histogram.indices.maxBy { histogram[it] }
+                val contrast = histogram.indices.filter { kotlin.math.abs(it - background) >= 3 }.sumOf { histogram[it] }
+                contrast >= maxOf(12, (right - left) * (bottom - top) / 200)
             } finally { bitmap.recycle() }
         }
+    }
+    @Test fun wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice() {
+        runBlocking {
+            client.settings.putBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, true)
+            client.shifts.updateSortSpec("today", SortSpecCodec.encode(SortSpec.SUPERVISOR))
+        }
+        start()
+        compose.onNodeWithTag("ward_render_ready").assertExists()
+        assertWardPixels()
         assertEquals(SortSpec.DEFAULT, ward.state.value.sortSpec)
         assertEquals(SortSpecCodec.encode(SortSpec.DEFAULT), runBlocking { client.shifts.getById("today")?.sortSpecJson })
         assertEquals("sex_then_name", runBlocking { client.settings.get(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED) })
@@ -78,6 +84,18 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         compose.waitUntil(10000) { ward.state.value.sortSpec == SortSpec.EMPTY }
         recreateActivity()
         compose.waitUntil(15000) { route == Routes.WARD && !ward.state.value.loading }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ward_render_ready").assertExists()
+        val drawer = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+        drawer.assertIsNotDisplayed()
+        assertWardPixels()
+        compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
+        compose.waitForIdle()
+        drawer.assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitForIdle()
+        drawer.assertIsNotDisplayed()
+        assertWardPixels()
         assertEquals(SortSpec.EMPTY, ward.state.value.sortSpec)
         assertEquals(SortSpecCodec.encode(SortSpec.EMPTY), runBlocking { client.shifts.getById("today")?.sortSpecJson })
     }

@@ -79,6 +79,7 @@ def main():
     deadline = time.monotonic() + 3000
     all_tests = sorted({row[4] for row in MUTATIONS})
     stages = [('baseline', None)] + [(row[0], row) for row in MUTATIONS]
+    invalid = []
     try:
         for name, mutation in stages:
             work = parent / name
@@ -117,8 +118,6 @@ def main():
                     raise ValueError('Mutation run changed a version counter')
                 build = temporary / 'shiftreport-hosted/mutations' / name / 'build/app'
                 tests = build / 'test-results/testDebugUnitTest'
-                if tests.is_dir():
-                    shutil.copytree(tests, directory / 'test-results')
                 counts = outcomes(tests)
                 status = classify(counts, result.returncode, mutation is not None)
                 row = dict(id=name, status=status, exitCode=result.returncode, **counts)
@@ -127,9 +126,22 @@ def main():
                 report['results'].append(row)
                 if status != ('killed' if mutation else 'passed'):
                     raise ValueError('Deliberate defect verification failed: ' + name + ' (' + status + ')')
+            except Exception as error:
+                reason = str(error) if isinstance(error, (ValueError, TimeoutError)) else type(error).__name__
+                invalid.append(name)
+                if not report['results'] or report['results'][-1]['id'] != name:
+                    report['results'].append(dict(id=name, status='invalid', reason=reason))
+                if mutation is None:
+                    raise  # A failing baseline cannot establish detection of any defect.
             finally:
+                build = temporary / 'shiftreport-hosted/mutations' / name / 'build/app'
+                tests = build / 'test-results/testDebugUnitTest'
+                if tests.is_dir():
+                    shutil.copytree(tests, directory / 'test-results', dirs_exist_ok=True)
                 # Only this invocation's worktree, after retaining its patch/XML/logs.
                 subprocess.run(['git', 'worktree', 'remove', '--force', str(work)], cwd=ROOT, check=True)
+        if invalid:
+            raise ValueError('Unqualified deliberate defects: ' + ', '.join(invalid))
     except Exception as error:
         report['failure'] = str(error) if isinstance(error, (ValueError, TimeoutError)) else type(error).__name__
         raise

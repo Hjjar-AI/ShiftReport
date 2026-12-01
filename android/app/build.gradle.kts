@@ -269,7 +269,7 @@ androidComponents {
     }
 }
 
-// Opt-in JVM measurement only. Ordinary compilation/test/artifact tasks retain their instrumentation.
+// Opt-in JVM measurement only. Ordinary builds do not attach the coverage agent.
 if (providers.gradleProperty("shiftreport.coverage").orNull == "true") {
     apply(plugin = "jacoco")
     extensions.configure<JacocoPluginExtension> { toolVersion = "0.8.16" }

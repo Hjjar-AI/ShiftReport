@@ -1,8 +1,10 @@
 """Deterministic evidence/selection checks; no Gradle, ADB, network or live data."""
 
 import importlib.util
+import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import struct
 import sys
@@ -110,6 +112,40 @@ class PixelEvidenceTest(unittest.TestCase):
                 patch.object(capture.time, 'sleep', side_effect=lambda seconds: clock.__setitem__(0, clock[0] + seconds)):
             with self.assertRaisesRegex(capture.EvidenceError, '45 seconds'):
                 capture.wait_for_text_pixels(Path(directory), 'demo', BOUNDS, dict(fontScaleEvidence={}))
+
+
+class ProvenanceTest(unittest.TestCase):
+    def test_receipt_requires_matching_source_mode_and_bytes(self):
+        for kind, mode in [('debug', 'enabled'), ('demo', 'enabled'), ('demo', 'disabled')]:
+            with self.subTest(kind=kind, mode=mode), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                directory = root / ('ci-output/' + kind + '-apk')
+                directory.mkdir(parents=True)
+                version = root / 'android/gradle/app-version.properties'
+                version.parent.mkdir(parents=True)
+                version.write_text('versionCode=7\nversionName=1.0.6\n')
+                apk = directory / 'app.apk'
+                apk.write_bytes(b'owned dummy APK bytes')
+                digest = hashlib.sha256(apk.read_bytes()).hexdigest()
+                receipt = dict(operation=kind + '-apk', sourceCommit='owned-source', run='1', attempt='1',
+                    apk=apk.name, sha256=digest, versionProperties=version.read_text().strip(),
+                    demoMinified=mode == 'enabled' if kind == 'demo' else None)
+                (directory / 'SHA256SUMS.txt').write_text(digest + '  app.apk\n')
+                info = directory / 'build-info.json'
+                info.write_text(json.dumps(receipt))
+                environment = dict(GITHUB_ACTIONS='true', RUNNER_ENVIRONMENT='github-hosted',
+                    GITHUB_SHA='owned-source', GITHUB_RUN_ID='1', GITHUB_RUN_ATTEMPT='1', CI_DEMO_MINIFICATION=mode)
+                with patch.object(capture, 'ROOT', root), patch.dict(os.environ, environment):
+                    self.assertEqual(apk, capture.verified_build_apk(kind))
+                    for field, value in [('sourceCommit', 'wrong-source'), ('sha256', 'wrong-hash'),
+                                         ('demoMinified', not receipt['demoMinified'])]:
+                        info.write_text(json.dumps(dict(receipt, **{field: value})))
+                        with self.assertRaises(capture.EvidenceError):
+                            capture.verified_build_apk(kind)
+                    info.write_text(json.dumps(receipt))
+                    with patch.dict(os.environ, CI_DEMO_MINIFICATION='unknown'):
+                        with self.assertRaises(capture.EvidenceError):
+                            capture.verified_build_apk(kind)
 
 
 class InventoryTest(unittest.TestCase):

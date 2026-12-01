@@ -71,6 +71,9 @@ def run(capture, package, output, report, heading):
         pixels = capture.wait_for_text_pixels(output, name, bounds, report)
         report['journeys'].append(dict(scene=name, bounds=bounds, pixels=pixels))
 
+    def closed():
+        capture.require_closed_drawer(package)
+
     def back():
         verified()
         capture.adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
@@ -84,6 +87,7 @@ def run(capture, package, output, report, heading):
         tap('ui_ward_drawer_018', scroll=True)
         scene('settings-entry-' + str(len(report['journeys'])), capture.labels('ui_settings'))
 
+    closed()
     scene('journey-ward-collapsed')
     tap('ui_patient_card_028', description=True, first=True)
     scene('journey-card-expanded', capture.labels('ui_patient_card_024'), contains=True)
@@ -92,6 +96,7 @@ def run(capture, package, output, report, heading):
     tap('ui_ward_navigation_chrome_004', description=True)
     scene('journey-drawer', capture.labels('drawer_settings_administration'))
     back()
+    closed()
     scene('journey-drawer-back')
     tap('ward_save_pdf_online')
     scene('journey-report-entry', capture.labels('ui_shift_doctor_picker_001'))
@@ -121,9 +126,11 @@ def run(capture, package, output, report, heading):
         capture.adb('shell', 'settings', 'put', 'system', 'accelerometer_rotation', '0')
         capture.adb('shell', 'settings', 'put', 'system', 'user_rotation', '1')
         rotated(True)
+        closed()
         scene('journey-landscape-recreation')
         capture.adb('shell', 'settings', 'put', 'system', 'user_rotation', '0')
         rotated(False)
+        closed()
         scene('journey-portrait-recreation')
     finally:
         verified()
