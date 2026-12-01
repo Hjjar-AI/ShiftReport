@@ -236,6 +236,34 @@ def text_pixel_evidence(png, bounds):
     return dict(sampledPixels=pixels, darkPixels=ink)
 
 
+def wait_for_text_pixels(output, name, bounds, report):
+    """Observe the same screen until pixels settle; never relaunch or retry a case."""
+    observations = []
+    report['fontScaleEvidence'][name + 'Visibility'] = observations
+    started = time.monotonic()
+    while time.monotonic() - started < 45:
+        raw, tree = hierarchy()
+        (output / (name + '-visibility.xml')).write_bytes(raw)
+        resource_ids = {node.get('resource-id', '').rsplit('/', 1)[-1] for node in tree.iter('node')}
+        states = sorted(resource_ids.intersection(
+            ('ward_render_ready', 'ward_waiting_offset', 'ward_restoring_drawer')))
+        data = screenshot(output, name)
+        observed = dict(elapsedSeconds=round(time.monotonic() - started, 2), wardStates=states)
+        observations.append(observed)
+        try:
+            evidence = text_pixel_evidence(data, bounds)
+            observed.update(visible=True, **evidence)
+            return evidence
+        except EvidenceError as error:
+            if str(error) != 'Demo heading is laid out but missing from screenshot pixels':
+                raise
+            observed['visible'] = False
+            if len(observations) == 1:
+                (output / (name + '-before-visible.png')).write_bytes(data)
+        time.sleep(1)
+    raise EvidenceError('Demo heading did not become visible within 45 seconds')
+
+
 def hierarchy():
     # A fresh, owned AVD contains no account/server configuration or credentials.
     adb('shell', 'uiautomator', 'dump', '/sdcard/shiftreport-ci-window.xml')
@@ -625,8 +653,7 @@ def main(kind=None):
             normal = wait_for_text_geometry(package, anchor_text, output / 'demo.xml')
             report['fontScaleEvidence'] = dict(normalSetting='1.0', largeSetting='1.3',
                                                anchorText=anchor_text, normalBounds=normal)
-            normal_png = screenshot(output, 'demo')
-            report['fontScaleEvidence']['normalPixels'] = text_pixel_evidence(normal_png, normal)
+            report['fontScaleEvidence']['normalPixels'] = wait_for_text_pixels(output, 'demo', normal, report)
             report['captures'].append('demo')
             normal_hash = hashlib.sha256((output / 'demo.png').read_bytes()).hexdigest()
             report['phase'] = 'large font configuration'
@@ -644,8 +671,7 @@ def main(kind=None):
             report['fontScaleEvidence'].update(largeBounds=large,
                 widthRatio=round(large['width'] / normal['width'], 3),
                 heightRatio=round(large['height'] / normal['height'], 3))
-            large_png = screenshot(output, 'demo-large-text')
-            report['fontScaleEvidence']['largePixels'] = text_pixel_evidence(large_png, large)
+            report['fontScaleEvidence']['largePixels'] = wait_for_text_pixels(output, 'demo-large-text', large, report)
             large_hash = hashlib.sha256((output / 'demo-large-text.png').read_bytes()).hexdigest()
             report['fontScaleEvidence'].update(normalPngSha256=normal_hash,
                 largePngSha256=large_hash, pngsDiffer=normal_hash != large_hash)

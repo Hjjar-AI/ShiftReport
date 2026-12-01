@@ -66,6 +66,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
@@ -116,7 +119,7 @@ internal fun WardWorkspace(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun WardWorkspaceContent(
     isAdmin: Boolean, currentDoctorId: String, navigation: WardNavigation, viewModel: WardController,
@@ -422,7 +425,12 @@ private fun WardWorkspaceContent(
         ModalNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = drawerLayoutReady,
-            modifier = Modifier.drawWithContent {
+            modifier = Modifier.semantics { testTagsAsResourceId = true }
+                .testTag(when {
+                    drawerLayoutReady -> "ward_render_ready"
+                    drawerState.currentOffset.isNaN() -> "ward_waiting_offset"
+                    else -> "ward_restoring_drawer"
+                }).drawWithContent {
                 // Material3 1.3.1's scrim requires an offset before drawing.
                 // Never expose the temporary initialization position.
                 if (drawerLayoutReady) drawContent()

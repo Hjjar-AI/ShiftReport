@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.ui.ward
 
+import android.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.domain.sort.GroupByMode
@@ -20,6 +22,7 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.math.roundToInt
 
 /** Shared production workspace, disposable database and intercepted transport. */
 @RunWith(AndroidJUnit4::class)
@@ -47,6 +50,26 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
             client.shifts.updateSortSpec("today", SortSpecCodec.encode(SortSpec.SUPERVISOR))
         }
         start()
+        compose.onNodeWithTag("ward_render_ready").assertExists()
+        val heading = compose.onNodeWithText(label(R.string.ui_ward_navigation_chrome_001,
+            ward.state.value.patients.size.toString())).fetchSemanticsNode().boundsInWindow
+        // Semantics can be placed even when the window is blank. Verify real pixels too.
+        compose.waitUntil(15000) {
+            val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                ?: return@waitUntil false
+            try {
+                val left = heading.left.roundToInt().coerceIn(0, bitmap.width)
+                val right = heading.right.roundToInt().coerceIn(left, bitmap.width)
+                val top = heading.top.roundToInt().coerceIn(0, bitmap.height)
+                val bottom = heading.bottom.roundToInt().coerceIn(top, bitmap.height)
+                var ink = 0
+                for (y in top until bottom) for (x in left until right) {
+                    val pixel = bitmap.getPixel(x, y)
+                    if (maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180) ink++
+                }
+                ink >= maxOf(12, (right - left) * (bottom - top) / 200)
+            } finally { bitmap.recycle() }
+        }
         assertEquals(SortSpec.DEFAULT, ward.state.value.sortSpec)
         assertEquals(SortSpecCodec.encode(SortSpec.DEFAULT), runBlocking { client.shifts.getById("today")?.sortSpecJson })
         assertEquals("sex_then_name", runBlocking { client.settings.get(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED) })
