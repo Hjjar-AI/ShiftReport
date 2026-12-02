@@ -6,7 +6,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -24,6 +23,7 @@ import com.hos.rushdpatients.domain.auth.BootstrapManager
 import com.hos.rushdpatients.domain.auth.BootstrapSeeder
 import com.hos.rushdpatients.network.telegram.dto.TgMessage
 import com.hos.rushdpatients.testutil.IndependentClient
+import com.hos.rushdpatients.testutil.captureWindowBitmap
 import com.hos.rushdpatients.testutil.IsolatedWorkflowActivity
 import com.hos.rushdpatients.testutil.SharedTelegramServer
 import com.hos.rushdpatients.ui.components.UiStrings
@@ -90,7 +90,8 @@ class ProjectSetupOverrideTest {
     }
     private fun record(name: String) {
         val directory = File(client.context.getExternalFilesDir(null), "verification-artifacts/setup-override").apply { mkdirs() }
-        val bitmap = compose.onNode(isDialog()).captureToImage().asAndroidBitmap()
+        compose.onNode(isDialog()).assertIsDisplayed()
+        val bitmap = captureWindowBitmap()
         try { File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         finally { bitmap.recycle() }
     }

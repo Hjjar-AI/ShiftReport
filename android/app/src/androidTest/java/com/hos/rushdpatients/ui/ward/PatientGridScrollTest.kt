@@ -8,7 +8,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -20,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.data.model.*
 import com.hos.rushdpatients.domain.sort.GroupByMode
+import com.hos.rushdpatients.testutil.captureWindowBitmap
 import com.hos.rushdpatients.ui.theme.RushdPatientsTheme
 import com.hos.rushdpatients.ui.theme.UiPreferences
 import org.junit.Assert.*
@@ -69,10 +69,12 @@ class PatientGridScrollTest {
         show(true, 1.8f)
         repeat(3) { compose.onNodeWithTag("patient-grid").performTouchInput { swipeUp(durationMillis = 200) } }
         compose.runOnIdle { assertTrue(index > 0) }
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(compose.activity.getExternalFilesDir(null), "verification-artifacts").apply { mkdirs() }
-            .resolve("patient-cards-rtl-large-font.png").outputStream().use {
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
-            }
+        val bitmap = captureWindowBitmap()
+        try {
+            File(compose.activity.getExternalFilesDir(null), "verification-artifacts").apply { mkdirs() }
+                .resolve("patient-cards-rtl-large-font.png").outputStream().use {
+                    bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+        } finally { bitmap.recycle() }
     }
 }

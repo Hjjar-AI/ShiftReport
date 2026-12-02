@@ -9,6 +9,7 @@ import com.hos.rushdpatients.R
 import com.hos.rushdpatients.testutil.openPatientEditor
 import com.hos.rushdpatients.testutil.ensureLabGroup
 import com.hos.rushdpatients.testutil.ProductionUiFixture
+import com.hos.rushdpatients.testutil.captureWindowBitmap
 import com.hos.rushdpatients.ui.navigation.Routes
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -38,7 +39,7 @@ class NativeDeviceLayoutTest : ProductionUiFixture() {
                 "multiWindow=${Build.VERSION.SDK_INT >= 24 && activity.isInMultiWindowMode}\n"
         }
         File(directory, "$name.txt").writeText(configuration)
-        val bitmap = requireNotNull(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot())
+        val bitmap = captureWindowBitmap()
         try { File(directory, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
         finally { bitmap.recycle() }
     }
