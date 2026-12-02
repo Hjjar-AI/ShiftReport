@@ -72,6 +72,18 @@ rg -n -i 'Rushd|AndroidRuntime|FATAL EXCEPTION|ANR|SecurityException|IOException
 
 Evidence collection must not clear data, uninstall, delete databases, force-publish or restore backups. SQLCipher copies stay encrypted/private. Bug reports/UI dumps may expose staff/patients; never publish tokens/PIN/passphrases/raw records.
 
+## Blank ward or uninitialized drawer offset
+
+Use the already authorized hosted workflow07 on disposable dummy-data AVDs; [focused commands](git-and-github.md#focused-emulator-follow-up) select the affected API/methods. Read each phase's `results.json`, `provenance.json` and `phase-errors.json` when present. Separate app failure, capture failure, instrumentation assertions and owned-cleanup errors; an overall red workflow does not identify which phase failed.
+
+1. Retain the first blank PNG, later observations and expected heading bounds. Compare actual contrasting pixels in those bounds; a populated hierarchy, live process or successful screenshot command cannot prove visible text. The existing helper observes the same screen for up to45seconds, without relaunching or retrying the failed case. Uniform Light/Dark/AMOLED backgrounds must fail.
+2. Record `ward_render_ready`/`ward_waiting_offset` alongside pixels. The latter reports a nonfinite drawer offset; fallback ward content can still be visible. Check closed startup, drawer opening, Back/scrim dismissal, RTL gestures and restoration separately. Visible cards alone do not qualify the drawer or complete the18-scene journey.
+3. For an optimized crash, retain the exact Demo APK/build receipt and `emulator-demo-mapping-…` artifact. Retrace against that mapping's source/run/attempt/checksum, not another build's mapping. Distinguish the modal scrim from drawer placement/initialization using the resolved frame; inspect the pinned library source before changing layout/state behavior.
+4. If optimization is suspect, compare `demo_minification=enabled` and `disabled` on the same source, API, Demo/configuration and font settings. Both build and consumer receipts must agree on the mode. An unminified pass is diagnostic evidence; shipping qualification still requires optimized pixels and journeys. A failure in both modes does not isolate a minifier defect.
+5. For UI assertions, locate the exact source frame before editing expectations. Wait for the required font geometry or hint visibility through transient dialog-root changes; retain the final measured-growth/visibility/busy-state assertions. Tap the exposed scrim area: the centre of its full-window bounds may be behind the RTL sheet. On API23 use the shared window screenshot helper; Compose `captureToImage` requires API26.
+
+Keep numeric-only font phase/height diagnostics and source-scoped results with the failed images; do not broaden them into arbitrary UI-tree or credential logging. Record root-cause inferences as unconfirmed until a resolving optimized run passes. [Evidence retention](git-and-github.md#retain-evidence-before-workflow-cleanup) owns download/checksum/cleanup procedures; [the handoff](../../status/testing-handoff.md) owns remaining checks, not this recipe.
+
 ## Current files
 
 | File/data | Required representation |

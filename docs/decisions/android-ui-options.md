@@ -19,6 +19,7 @@ Unselected; choose IDs/subsets. [Completed](../status/changelog.md) · [Behavior
 | O22 | Dock desktop details/dashboard beside patients on wide windows. |
 | O23 | Automated screenshot matrix; production previews are expanded. |
 | O24 | Optional keyboard Next and Done for doctor editing, project creation, and patient badge entry. Keep Save, Join, and Add badge explicit. |
+| O25 | A5 mixed-text paragraph direction: determine base direction before wrapping and retain it across continuation lines, rather than recalculating each printed line’s alignment. Previously recorded as a proposal in the verification handoff; remains unselected, with no renderer change authorized here. |
 
 The broader mixed-direction cleanup for displayed file sizes, dates, signed IDs, and team-reassignment names is deferred until a display problem is reproduced.
 

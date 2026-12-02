@@ -51,6 +51,7 @@ Jobs run on standard Ubuntu runners for public repositories. Checks, preview bui
 | 13 History secrets | Checksum-pinned Gitleaks over fetched Android/shared-configuration history; suites/migrations/schemas and other clients excluded. Count-only public findings; raw reports/logs remain ephemeral. No all-history/unreachable-object guarantee. |
 | 14 Debug Release cleanup | Preview-first, marker/run/attempt/source-bound published debug Releases and lightweight tags; default older than 30 days, retain at least five newest. |
 | 15 Actionlint updates | Propose a newer stable upstream pin as an artifact patch; do not apply it or execute the proposed tool. |
+| 16 Test quality | `coverage`, `mutation`, or `both`; JVM line/branch reports and six isolated deliberate-defect checks. |
 
 Compilation and CodeQL explicitly run the variant’s `hiltJavaCompile` task alongside `compileDebugSources`/`compileReleaseSources`; the latter tasks alone omit Hilt’s final Java processing. Dependency inventory includes the actual production `hiltAnnotationProcessor` graphs alongside KSP, runtime and build-plugin graphs, excluding test configurations.
 
@@ -84,6 +85,29 @@ Instrumentation profiles/selectors and nine exclusions are explicitly reviewed i
 
 Demo capture explicitly establishes normal text at system scale 1.0, then applies 1.3 and relaunches only the identity-verified owned demo installation. On Android 6 the helper uses the stock Settings Font size dialog (Normal/Huge), first selecting the alternate size so an unchanged default cannot suppress the update. Two stable observations must confirm the effective global ActivityManager font configuration from `dumpsys activity processes`; Android 6 prints its global configuration in that section, not `activities`. Only the parsed font number and distinct-value count are retained. The provider value may remain `null` for a default only when that effective configuration is proved; numeric values are compared numerically. Numeric/null observations and application status are retained before any failure. Other APIs use the settings provider. Both hierarchy snapshots must show a stable 50-patient heading; the large heading's width and height must each grow by at least 15%, and the PNG hashes must differ. The report retains settings, geometry, ratios and hashes. A settings write or unchanged screenshot alone cannot pass the large-text phase.
 
+### Focused emulator follow-up
+
+Use the existing session authorization and read the failed phase/inventory first. From the repository root, this example selects one reviewed method on Android6:
+
+```sh
+gh workflow run emulator.yml --repo Hjjar-AI/ShiftReport --ref main \
+  -f confirm=true -f operation=instrumentation -f profile=extended \
+  -f api=23 -f cache_image=true \
+  -f 'instrumentation_cases=com.hos.rushdpatients.ui.ward.PatientEditorInteractionTest#savingDisablesBothFooterActionsAtLargeFont'
+```
+
+Use comma-separated `Class#method` selectors for several reviewed cases. `api=all` runs those cases on23/29/34/35/36; `api=both` selects23/35. `operation=both` also captures clinical/Demo UI. For visual-only follow-up, omit selectors:
+
+```sh
+gh workflow run emulator.yml --repo Hjjar-AI/ShiftReport --ref main \
+  -f confirm=true -f operation=capture -f profile=extended \
+  -f api=23 -f cache_image=true -f demo_minification=enabled
+```
+
+Job labels are one-based (`API 23 · batch 1 of 8`); inventory/results JSON uses zero-based `batch=0`. There is no batch-number input. Select the affected methods/API to bound a new dispatch; do not rediscover and execute unreviewed methods. A fresh dispatch builds one bundle for its selected jobs; previous-run or previous-attempt APKs are not reused. Keep earlier unaffected passes tied to their source rather than claiming that a focused follow-up reran the full inventory. Fixing a failed assertion requires retaining its intended behavior/content checks.
+
+Record the run ID, source, selected methods/APIs and next checks in the handoff/private receipt. Complete independent work, then stop polling when only CI remains; resume on the owner's “check”/“continue”. A failed-job rerun cannot incorporate a newer source commit; dispatch the updated branch after a source fix. [Blank-screen diagnosis](troubleshooting.md#blank-ward-or-uninitialized-drawer-offset) owns optimized/unminified comparisons and pixel evidence.
+
 ## Signing configuration
 
 Local verification on 15 November 2026 successfully opened the existing configured debug alias and verified private-key access with Android's standard debug credentials. No private key was exported, modified or uploaded, and no password is recorded here. Private receipt: `local/verification/github-adoption-2026-11-15/debug-key-verification.json`. This establishes local key access only; hosted secrets and installed-update continuity remain separate.
@@ -112,4 +136,25 @@ Workflow 09 defaults to `dry_run=true`, `older_than_days=7`, `scope=all-workflow
 
 Workflow 14 defaults to `preview=true`, `older_than_days=30`, `keep=5`. It selects only bot-authored published debug Releases with this setup's ownership marker and a matching lightweight tag/source identity. Drafts, production, immutable, recent, retained-newest and foreign/unmarked Releases remain. Release assets are part of deletion. Fresh release/asset/tag checks precede deletion; ambiguous outcomes fail without automatic mutation retries.
 
-A preview is not a frozen approval for a later run. Inspect each selected deletion dispatch and export needed evidence first. No cleanup, publication, hosted settings change or workflow execution was performed while preparing this setup.
+A preview is not a frozen approval for a later run. Inspect each selected deletion dispatch and export needed evidence first. Execution results belong in Current state; these procedures do not authorize cleanup or other workflow dispatches.
+
+### Retain evidence before workflow cleanup
+
+For each run whose evidence must survive, select a new ignored local directory. These read-only commands download its metadata, complete artifact-name inventory, artifacts and workflow logs; replace `RUN_ID` with the reviewed numeric ID:
+
+```sh
+sr_run=RUN_ID
+mkdir -p local/verification
+sr_evidence=$(mktemp -d "local/verification/actions-${sr_run}-XXXXXX")
+gh api "repos/Hjjar-AI/ShiftReport/actions/runs/$sr_run" > "$sr_evidence/run.json"
+gh api --paginate "repos/Hjjar-AI/ShiftReport/actions/runs/$sr_run/artifacts?per_page=100" \
+  --jq '.artifacts[].name' > "$sr_evidence/artifact-names.txt"
+gh run download "$sr_run" --repo Hjjar-AI/ShiftReport --dir "$sr_evidence/artifacts"
+gh api "repos/Hjjar-AI/ShiftReport/actions/runs/$sr_run/logs" > "$sr_evidence/logs.zip"
+```
+
+Check every exit status. A failed/timed-out download is incomplete evidence; keep its diagnostics and finish the missing downloads before deleting the remote copy. Compare the downloaded artifact directories with the saved name inventory. Check ZIP integrity, parse results/XML, reconcile selected/observed/unique methods and passes/failures/skips, and inspect required PNGs/readiness observations. Preserve source/run/attempt/build receipts, APKs and exact R8 mappings needed to reproduce unresolved failures. Record unavailable/expired artifacts as limits rather than claiming complete retention. Keep evidence private; do not publish raw clinical/device dumps.
+
+Write a SHA-256 manifest of the retained files and a local review receipt recording source, run/attempt, expected/retained artifacts, results and any limits. An existing `SHA256SUMS.json`/review pair can own these records; do not create a second evidence chronology. Recheck the manifest after downloads finish. Cleanup authority must name its scope/age/deletion selection; guide examples and prior previews grant no deletion authority.
+
+Workflow09 defaults to preview. Inspect the preview unless the owner has already explicitly requested the concrete deletion selection; `older_than_days=0` means all ages and `scope=all-workflows` includes every workflow. After the approved deletion, retain workflow09's own logs and receipt, including confirmed removals/errors. Update Current state with the local evidence location and note that deleted run links are historical IDs. Preserve the cleanup run itself until its receipt is saved. If the owner requires cleanup before further verification, confirm the cleanup result before dispatching that verification. No automatic cleanup or repeated destructive request follows an uncertain result.
