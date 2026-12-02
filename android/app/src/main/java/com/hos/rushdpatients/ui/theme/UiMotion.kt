@@ -11,6 +11,10 @@ object UiMotion {
     const val spareQuietHighlightMillis = 180
     const val spareQuietIndicatorMillis = 100
     const val splashWordmarkMillis = 650
+    // Match the existing Material3 drawer motion and gesture thresholds.
+    const val drawerMillis = 256
+    const val drawerPositionThreshold = 0.5f
+    val drawerVelocity = 400.dp
     const val contentFadeMillis = 150
     const val reportStepMillis = 180
     const val placementMillis = 200

@@ -54,11 +54,20 @@ class PatientEditorInteractionTest {
         val titleNode = compose.onNodeWithText(title, useUnmergedTree = true)
         val normalHeight = titleNode.fetchSemanticsNode().boundsInRoot.height
         compose.runOnIdle { fontScale = 1.6f }
-        compose.waitUntil(10000) {
-            titleNode.fetchSemanticsNode().boundsInRoot.height > normalHeight * 1.25f
+        var phase = "font"
+        try {
+            compose.waitUntil(10000) {
+                titleNode.fetchSemanticsNode().boundsInRoot.height > normalHeight * 1.25f
+            }
+            phase = "save"
+            compose.onNodeWithText(label(R.string.ui_patient_form_dialog_036)).assertIsDisplayed().assertIsNotEnabled()
+            phase = "cancel"
+            compose.onNodeWithText(label(R.string.ui_cancel)).assertIsDisplayed().assertIsNotEnabled()
+            phase = "complete"
+        } finally {
+            val largeHeight = runCatching { titleNode.fetchSemanticsNode().boundsInRoot.height }.getOrDefault(-1f)
+            android.util.Log.i("ShiftReportVerification", "editor_font phase=$phase normal=$normalHeight large=$largeHeight")
         }
-        compose.onNodeWithText(label(R.string.ui_patient_form_dialog_036)).assertIsDisplayed().assertIsNotEnabled()
-        compose.onNodeWithText(label(R.string.ui_cancel)).assertIsDisplayed().assertIsNotEnabled()
     }
     @Test fun emptyAddDiagnosisShowsArabicExampleForTheSelectedType() {
         compose.setContent { MaterialTheme {

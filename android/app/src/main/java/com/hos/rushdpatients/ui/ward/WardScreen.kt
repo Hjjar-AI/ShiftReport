@@ -41,7 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -49,7 +48,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -67,7 +65,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -154,8 +151,8 @@ private fun WardWorkspaceContent(
     LaunchedEffect(viewMode) { onViewChanged(viewMode) }
     val overlays = rememberSaveable(saver = WardOverlayState.Saver) { WardOverlayState() }
     val snackbarHost = remember { SnackbarHostState() }
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val drawerLayoutReady = !drawerState.currentOffset.isNaN()
+    val drawerState = rememberWardDrawerState()
+    val drawerLayoutReady by remember(drawerState) { derivedStateOf { drawerState.currentOffset.isFinite() } }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val foldingFeature = rememberWardFoldingFeature()
@@ -412,11 +409,7 @@ private fun WardWorkspaceContent(
             drawerState = drawerState,
             gesturesEnabled = drawerLayoutReady,
             modifier = Modifier.semantics { testTagsAsResourceId = true }
-                .testTag(if (drawerLayoutReady) "ward_render_ready" else "ward_waiting_offset").drawWithContent {
-                // Keep the geometry-only bootstrap hidden. The modal scrim is
-                // composed only after its offset has been initialized.
-                if (drawerLayoutReady) drawContent()
-            },
+                .testTag(if (drawerLayoutReady) "ward_render_ready" else "ward_waiting_offset"),
             drawerContent = {
                 if (drawerContent != null) drawerContent(::closeDrawer) else WardDrawer(
                     state = state,

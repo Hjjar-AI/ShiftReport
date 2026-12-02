@@ -113,10 +113,13 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
         startNarrow()
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_006)).performClick()
         compose.waitUntil(10000) { ward.state.value.patientDetailsExpanded }
+        compose.waitUntil(10000) {
+            runBlocking { client.settings.getBoolean(AppConstants.SETTING_PATIENT_DETAILS_EXPANDED, false) }
+        }
         onMain { nav.navigate(Routes.SETTINGS) }
         compose.waitUntil(10000) { route == Routes.SETTINGS && settingsVm.state.value.patientDetailsExpanded }
         compose.onNodeWithText(label(R.string.ui_settings_screen_035)).performScrollTo().performClick()
-        compose.waitUntil(10000) { route == Routes.SETTINGS_DETAIL }
+        compose.waitUntil(10000) { route == Routes.SETTINGS_DETAIL && settingsVm.state.value.patientDetailsExpanded }
         val details = compose.onNode(hasText(label(R.string.settings_expand_patient_cards)) and isToggleable())
         details.performScrollTo().assertIsOn().performClick()
         compose.waitUntil(10000) { !settingsVm.state.value.patientDetailsExpanded }

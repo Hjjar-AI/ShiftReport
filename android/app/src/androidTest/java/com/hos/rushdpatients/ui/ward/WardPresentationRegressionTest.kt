@@ -96,6 +96,20 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         compose.waitForIdle()
         drawer.assertIsNotDisplayed()
         assertWardPixels()
+        compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(label(R.string.ui_close)).performClick()
+        compose.waitForIdle()
+        drawer.assertIsNotDisplayed()
+        compose.onNodeWithTag("ward_render_ready").performTouchInput {
+            swipe(Offset(width - 1f, height / 2f), Offset(width / 5f, height / 2f), durationMillis = 400)
+        }
+        compose.waitForIdle()
+        drawer.assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.waitForIdle()
+        drawer.assertIsNotDisplayed()
+        assertWardPixels()
         assertEquals(SortSpec.EMPTY, ward.state.value.sortSpec)
         assertEquals(SortSpecCodec.encode(SortSpec.EMPTY), runBlocking { client.shifts.getById("today")?.sortSpecJson })
     }

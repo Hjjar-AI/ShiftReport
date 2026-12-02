@@ -111,6 +111,13 @@ def run_instrumentation(capture, selection, target, report):
             complete = not timed_out and exit_code == 0 and finished and found.keys() == set(batch)
             report['batches'].append(dict(number=number, selected=len(batch), observed=len(found),
                                           timedOut=timed_out, completed=complete, exitCode=exit_code))
+            # Only numeric geometry and a fixed phase from the isolated font test.
+            # Never retain arbitrary log messages or the test's semantics tree.
+            if any(cls.endswith('.PatientEditorInteractionTest') and
+                   method == 'savingDisablesBothFooterActionsAtLargeFont' for cls, method in batch):
+                diagnostic = capture.adb('logcat', '-d', '-s', 'ShiftReportVerification:I', '*:S', check=False)
+                observations = re.findall(rb'editor_font phase=(?:font|save|cancel|complete) normal=-?\d+(?:\.\d+)? large=-?\d+(?:\.\d+)?', diagnostic.stdout)
+                (OUTPUT / 'editor-font-diagnostic.txt').write_bytes(b'\n'.join(observations) + b'\n')
             if timed_out:
                 raise capture.EvidenceError(f'Instrumentation batch {number} timed out; partial results retained')
             if not complete:
