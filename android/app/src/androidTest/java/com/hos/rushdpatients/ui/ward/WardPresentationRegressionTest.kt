@@ -98,7 +98,10 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         assertWardPixels()
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithContentDescription(label(R.string.ui_close)).performClick()
+        // The scrim covers the window, but its centre lies behind the RTL sheet.
+        compose.onNodeWithContentDescription(label(R.string.ui_close)).performTouchInput {
+            click(Offset(1f, height / 2f))
+        }
         compose.waitForIdle()
         drawer.assertIsNotDisplayed()
         compose.onNodeWithTag("ward_render_ready").performTouchInput {

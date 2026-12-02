@@ -57,7 +57,9 @@ class PatientEditorInteractionTest {
         var phase = "font"
         try {
             compose.waitUntil(10000) {
-                titleNode.fetchSemanticsNode().boundsInRoot.height > normalHeight * 1.25f
+                // Density changes can briefly detach the dialog's separate semantics root.
+                runCatching { titleNode.fetchSemanticsNode().boundsInRoot.height > normalHeight * 1.25f }
+                    .getOrDefault(false)
             }
             phase = "save"
             compose.onNodeWithText(label(R.string.ui_patient_form_dialog_036)).assertIsDisplayed().assertIsNotEnabled()
@@ -83,6 +85,10 @@ class PatientEditorInteractionTest {
         for ((type, example) in examples) {
             compose.onNodeWithText(label(type)).performScrollTo().performClick()
             field.performScrollTo().performClick()
+            compose.waitUntil(10000) {
+                runCatching { compose.onNodeWithText(example, useUnmergedTree = true).assertIsDisplayed() }
+                    .isSuccess
+            }
             compose.onNodeWithText(example, useUnmergedTree = true).assertIsDisplayed()
         }
         field.performTextReplacement("تشخيص مكتوب")

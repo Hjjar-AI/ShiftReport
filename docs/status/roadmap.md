@@ -8,7 +8,7 @@ Owner protected production key/certificate required. Local/CI inputs exist witho
 
 ## Android 6 rendering blocker — approved 2 December
 
-Resolve the ward drawer initialization failure on the optimized Android6 Demo while retaining protection against pre-offset scrim drawing. The same-source hosted minification switch and expanded verification infrastructure are implemented; their execution belongs solely in the handoff. No rendering correction is qualified yet.
+Resolve the ward drawer initialization failure on the optimized Android6 Demo while retaining protection against pre-offset scrim drawing. The same-source hosted minification switch and expanded verification infrastructure are implemented; their execution belongs solely in the handoff. Optimized ward pixels now render, but API23 drawer opening still fails with a nonfinite offset; the explicit two-position anchor correction is not yet qualified.
 
 ## Web project creation — existing pins
 

@@ -43,6 +43,37 @@ import com.hos.rushdpatients.ui.components.rememberUiStrings
 import com.hos.rushdpatients.ui.theme.UiMotion
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlin.math.abs
+
+/** The drawer has exactly two positions; keep their lookup independent of collection storage. */
+@OptIn(ExperimentalFoundationApi::class)
+internal data class WardDrawerAnchors(private val width: Float) : DraggableAnchors<DrawerValue> {
+    init { require(width.isFinite() && width > 0f) }
+    override fun positionOf(value: DrawerValue): Float = when (value) {
+        DrawerValue.Closed -> -width
+        DrawerValue.Open -> 0f
+    }
+    override fun hasAnchorFor(value: DrawerValue) = true
+    override fun closestAnchor(position: Float): DrawerValue =
+        if (abs(position + width) < abs(position)) DrawerValue.Closed else DrawerValue.Open
+    override fun closestAnchor(position: Float, searchUpwards: Boolean): DrawerValue {
+        var closest = DrawerValue.Open
+        var distance = Float.POSITIVE_INFINITY
+        forEach { value, anchor ->
+            val delta = if (searchUpwards) anchor - position else position - anchor
+            val candidate = if (delta < 0f) Float.POSITIVE_INFINITY else delta
+            if (candidate <= distance) { closest = value; distance = candidate }
+        }
+        return closest
+    }
+    override fun minAnchor() = -width
+    override fun maxAnchor() = 0f
+    override val size = 2
+    override fun forEach(block: (DrawerValue, Float) -> Unit) {
+        block(DrawerValue.Closed, -width)
+        block(DrawerValue.Open, 0f)
+    }
+}
 
 /** Seed both anchors before any drawing; never rely on Material3's deferred offset initialization. */
 @Stable
@@ -52,7 +83,7 @@ internal class WardDrawerState(initial: DrawerValue, width: Float, velocity: () 
         private set
     internal val anchored = AnchoredDraggableState(
         initialValue = initial,
-        anchors = anchors(width),
+        anchors = WardDrawerAnchors(width),
         positionalThreshold = { it * UiMotion.drawerPositionThreshold },
         velocityThreshold = velocity,
         snapAnimationSpec = tween<Float>(UiMotion.drawerMillis),
@@ -63,15 +94,11 @@ internal class WardDrawerState(initial: DrawerValue, width: Float, velocity: () 
     internal fun resize(width: Float) {
         if (width > 0f && width != sheetWidth) {
             sheetWidth = width
-            anchored.updateAnchors(anchors(width))
+            anchored.updateAnchors(WardDrawerAnchors(width))
         }
     }
     suspend fun open() = anchored.animateTo(DrawerValue.Open)
     suspend fun close() = anchored.animateTo(DrawerValue.Closed)
-    private fun anchors(width: Float) = DraggableAnchors {
-        DrawerValue.Closed at -width
-        DrawerValue.Open at 0f
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
