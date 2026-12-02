@@ -188,10 +188,12 @@ class OutcomeTest(unittest.TestCase):
         state = b'drawer_state phase=initialize_before offset=NaN width=960.0 closed=-960.0 open=0.0 current=0 target=0 anchors=2'
         animated = b'drawer_state phase=open_after offset=-1.2E-4 width=960.0 closed=-960.0 open=0.0 current=1 target=1 anchors=2'
         bounds = b'drawer_geometry drawerLeft=68.0 drawerRight=1080.0 scrimLeft=0.0 scrimRight=1080.0'
-        raw = b'\n'.join([b'private text', state, animated, bounds, state + b' private text',
+        probe = b'drawer_probe nanBits=2143289344 finiteBits=-998227968 expectedBits=-998227968'
+        raw = b'\n'.join([b'private text', state, animated, bounds, probe, state + b' private text',
                           state.replace(b'initialize_before', b'private-phase'),
-                          bounds.replace(b'68.0', b'private-value')])
-        self.assertEqual(b'\n'.join([state, animated, bounds]) + b'\n', capture.drawer_diagnostics(raw))
+                          bounds.replace(b'68.0', b'private-value'), probe + b' private text',
+                          probe.replace(b'2143289344', b'private-value')])
+        self.assertEqual(b'\n'.join([state, animated, bounds, probe]) + b'\n', capture.drawer_diagnostics(raw))
 
     def test_only_real_test_failures_kill_mutants(self):
         base = dict(tests=4, failures=0, errors=0, skipped=0)

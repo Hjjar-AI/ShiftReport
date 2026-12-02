@@ -62,8 +62,10 @@ def drawer_diagnostics(raw):
              + rb' open=' + number + rb' current=[01] target=[01] anchors=\d+')
     geometry = (rb'drawer_geometry drawerLeft=' + number + rb' drawerRight=' + number
                 + rb' scrimLeft=' + number + rb' scrimRight=' + number)
+    probe = rb'drawer_probe nanBits=-?\d+ finiteBits=-?\d+ expectedBits=-?\d+'
     return b'\n'.join(line for line in raw.splitlines()
-                      if re.fullmatch(state, line) or re.fullmatch(geometry, line)) + b'\n'
+                      if re.fullmatch(state, line) or re.fullmatch(geometry, line)
+                      or re.fullmatch(probe, line)) + b'\n'
 
 
 def failure_reason(error):

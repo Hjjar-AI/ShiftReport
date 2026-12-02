@@ -8,7 +8,7 @@ Owner protected production key/certificate required. Local/CI inputs exist witho
 
 ## Android 6 rendering blocker — approved 2 December
 
-Resolve the ward drawer initialization failure on the optimized Android6 Demo while retaining protection against pre-offset scrim drawing. The same-source hosted minification switch and expanded verification infrastructure are implemented; their execution belongs solely in the handoff. Optimized ward pixels now render, but API23 drawer opening still fails with a nonfinite offset after seeded anchors. The public suspending-snap fallback also fails to initialize API23. Resolve the remaining failure using the scalar phase/anchor/offset diagnostics now available in debug/Demo; no further initialization correction is claimed.
+Resolve the ward drawer initialization failure on the optimized Android6 Demo while retaining protection against pre-offset scrim drawing. The same-source hosted minification switch and expanded verification infrastructure are implemented; their execution belongs solely in the handoff. The931f138 diagnostic shows finite anchors but an offset that staysNaN after snap/Open on nondebuggable API23. Current source replaces that state with the already-included finite-start public swipe state, preserving Material3 presentation and existing controls/persistence/RTL/motion thresholds. This correction still needs qualification before the rendering blocker is resolved; the underlying runtime/compiler cause remains unconfirmed.
 
 ## Web project creation — existing pins
 

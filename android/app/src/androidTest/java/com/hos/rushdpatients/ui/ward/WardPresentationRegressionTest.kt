@@ -95,6 +95,11 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
         compose.waitForIdle()
         drawer.assertIsDisplayed()
+        recreateActivity()
+        compose.waitUntil(15000) { route == Routes.WARD && !ward.state.value.loading }
+        compose.waitForIdle()
+        compose.onNodeWithTag("ward_render_ready").assertExists()
+        drawer.assertIsDisplayed()
         androidx.test.espresso.Espresso.pressBack()
         compose.waitForIdle()
         drawer.assertIsNotDisplayed()
