@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.gestures.snapTo
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,7 @@ import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -91,6 +93,10 @@ internal class WardDrawerState(initial: DrawerValue, width: Float, velocity: () 
     )
     val currentOffset: Float get() = anchored.offset
     val isOpen: Boolean get() = anchored.currentValue == DrawerValue.Open || anchored.targetValue == DrawerValue.Open
+    suspend fun initialize() {
+        // Constructor snapping is best-effort. Await an explicit snap if it left no offset.
+        if (!currentOffset.isFinite()) anchored.snapTo(anchored.currentValue)
+    }
     internal fun resize(width: Float) {
         if (width > 0f && width != sheetWidth) {
             sheetWidth = width
@@ -107,10 +113,12 @@ internal fun rememberWardDrawerState(): WardDrawerState {
     val density = LocalDensity.current
     val width = with(density) { DrawerDefaults.MaximumDrawerWidth.toPx() }
     val velocity by rememberUpdatedState(with(density) { UiMotion.drawerVelocity.toPx() })
-    return rememberSaveable(saver = Saver<WardDrawerState, DrawerValue>(
+    val state = rememberSaveable(saver = Saver<WardDrawerState, DrawerValue>(
         save = { it.anchored.currentValue },
         restore = { WardDrawerState(it, width) { velocity } }
     )) { WardDrawerState(DrawerValue.Closed, width) { velocity } }
+    LaunchedEffect(state) { state.initialize() }
+    return state
 }
 
 /** Material sheet and scrim presentation with initialized public Foundation drag state. */

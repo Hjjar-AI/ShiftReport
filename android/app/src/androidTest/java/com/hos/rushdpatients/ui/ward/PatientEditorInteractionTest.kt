@@ -44,16 +44,24 @@ class PatientEditorInteractionTest {
     }
     @Test fun savingDisablesBothFooterActionsAtLargeFont() {
         var fontScale by mutableFloatStateOf(1f)
+        var showEditor by mutableStateOf(true)
         val title = "تعديل تجريبي"
         compose.setContent { val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale), LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MaterialTheme { PatientFormDialog(title, patient(), doctors = emptyList(), saving = true,
+                MaterialTheme { if (showEditor) PatientFormDialog(title, patient(), doctors = emptyList(), saving = true,
                     onConfirm = { fail("Save while busy") }, onDismiss = { fail("Dismiss while busy") }) }
             }
         }
         val titleNode = compose.onNodeWithText(title, useUnmergedTree = true)
         val normalHeight = titleNode.fetchSemanticsNode().boundsInRoot.height
+        // Appearance changes happen outside the editor. Dispose the old popup before
+        // changing density; hot relocation of its movable content crashes the pinned runtime.
+        compose.runOnIdle { showEditor = false }
+        compose.waitForIdle()
+        titleNode.assertDoesNotExist()
         compose.runOnIdle { fontScale = 1.6f }
+        compose.waitForIdle()
+        compose.runOnIdle { showEditor = true }
         var phase = "font"
         try {
             compose.waitUntil(10000) {

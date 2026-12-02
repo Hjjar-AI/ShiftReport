@@ -98,11 +98,15 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         assertWardPixels()
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
         compose.waitForIdle()
-        // The scrim covers the window, but its centre lies behind the RTL sheet.
-        compose.onNodeWithContentDescription(label(R.string.ui_close)).performTouchInput {
-            click(Offset(1f, height / 2f))
+        val scrim = compose.onNodeWithContentDescription(label(R.string.ui_close))
+        val uncoveredWidth = drawer.fetchSemanticsNode().boundsInRoot.left -
+            scrim.fetchSemanticsNode().boundsInRoot.left
+        assertTrue("RTL drawer must leave an exposed scrim", uncoveredWidth > 0f)
+        // Tap the middle of the exposed area, clear of the native screen-edge gesture.
+        scrim.performTouchInput {
+            click(Offset(uncoveredWidth / 2f, height / 2f))
         }
-        compose.waitForIdle()
+        compose.waitUntil(10000) { runCatching { drawer.assertIsNotDisplayed() }.isSuccess }
         drawer.assertIsNotDisplayed()
         compose.onNodeWithTag("ward_render_ready").performTouchInput {
             swipe(Offset(width - 1f, height / 2f), Offset(width / 5f, height / 2f), durationMillis = 400)
