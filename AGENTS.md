@@ -12,6 +12,9 @@ Repository-wide; owner instructions prevail. Read nested rules, plan/status and 
 - Preflight installed Java/pinned Gradle/SDK/tools/durable dependencies; check `old/desktop/.venv` before declaring missing dependencies. Install once with approval. Prefer narrow offline debug compile/resources, `-Pshiftreport.autoVersion=false`; no assumed packaging/export/distribution. Keep full logs local; no unchanged successful reruns.
 - Native UI: await settled results, inspect, tap; respect screenshot scaling. Timeout ≠ import failure. No competing UiAutomator during instrumentation. Physical interaction needs owner availability; honor skips. Live/device work uses disposable projects/dummy data; delete only owned temporary files.
 - Report outcome/checks/limits: source ≠ compile ≠ runtime. Separate inventory/cases/passes/skips; overlapping reruns add no unique coverage. Batch narrow reads. At visible five-hour allowance ≤20%, finish this step and stop; never invent usage.
+- Workflow07 verdict: read the final summary and producer receipts; verify selection scope, source/run/attempt and upstream results. Missing/duplicate/stale/incomplete evidence forbids a pass. [Procedure](docs/guides/android/git-and-github.md#final-emulator-report-and-manual-follow-up).
+- Cancelled/interrupted runs and `inProgress=true` checkpoints remain incomplete. Terminal test results alone do not prove completed cleanup or a qualified run. Retain partial diagnostics; review the cause before manually dispatching generated follow-up commands.
+- Record the qualified application SHA separately from CI/documentation SHAs. Scope checks to the changed owners and link prior application qualification when application code is unchanged; preserve its original source and execution scope.
 
 ## Security and data
 
