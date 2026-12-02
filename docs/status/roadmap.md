@@ -6,10 +6,6 @@
 
 Owner protected production key/certificate required. Local/CI inputs exist without debug fallback; signed release unverified. [Inputs](../guides/android/build.md#production-release-signing).
 
-## Android 6 rendering blocker — approved 2 December
-
-Resolve the ward drawer initialization failure on the optimized Android6 Demo while retaining protection against pre-offset scrim drawing. The same-source hosted minification switch and expanded verification infrastructure are implemented; their execution belongs solely in the handoff. The931f138 diagnostic shows finite anchors but an offset that staysNaN after snap/Open on nondebuggable API23. Current source replaces that state with the already-included finite-start public swipe state, preserving Material3 presentation and existing controls/persistence/RTL/motion thresholds. This correction still needs qualification before the rendering blocker is resolved; the underlying runtime/compiler cause remains unconfirmed.
-
 ## Web project creation — existing pins
 
 Deferred by owner on 4 November 2026; document only, no implementation now. Web creation currently rejects a group with an existing pinned message. Remove the requirement to manually unpin it: creation should review the existing pin and require explicit confirmation before creating and pinning the new project index, retaining live group-admin/configuration/changed-pin guards. Existing group messages and files must remain; clearing the group is not required.

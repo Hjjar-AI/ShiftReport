@@ -117,6 +117,8 @@ POSIX assemble/build/bundle/package/export (including `:app:`) atomically reserv
 | Both `-Pshiftreport.versionCode=N` and `-Pshiftreport.versionName=X.Y.Z` | Explicit owner-managed pair; no counter advance; supplying only one fails |
 | Help/version/listing, `--dry-run` / `-m` | No reservation |
 
+Hosted workflows, including06,10 and11, pass `-Pshiftreport.autoVersion=false` and never advance this counter. They build the version pair recorded in the dispatched commit; a higher hosted version must be updated and pushed separately.
+
 ## Overrides and Android Studio
 
 Studio/direct Gradle/Windows `gradlew.bat` bypass POSIX defaults/reservation, using recorded versions. Configure JDK/home/cache/output separately; absent `shiftreport.buildRoot`, output is `build/`. Assemble/export still copies to Java user-home `Desktop/ShiftReport`; XDG discovery is POSIX-only.
