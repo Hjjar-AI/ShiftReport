@@ -83,6 +83,7 @@ class NativeDeviceLayoutTest : ProductionUiFixture() {
         compose.ensureLabGroup()
         val labs = hasSetTextAction() and hasText(label(R.string.lab_group_results), substring = true)
         compose.onNode(labs).performScrollTo().performClick().performTextInput("Na=140\nK=4")
+        compose.onNodeWithText(label(R.string.ui_patient_optional_section)).performScrollTo().performClick()
         val task = hasSetTextAction() and hasText(label(R.string.ui_patient_task_editor_014))
         compose.onNode(task).performScrollTo().performClick().performTextInput("مهمة لم أضغط إضافتها")
         scenario!!.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)

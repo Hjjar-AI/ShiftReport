@@ -54,7 +54,9 @@ class PatientEditorInteractionTest {
         val titleNode = compose.onNodeWithText(title, useUnmergedTree = true)
         val normalHeight = titleNode.fetchSemanticsNode().boundsInRoot.height
         compose.runOnIdle { fontScale = 1.6f }
-        assertTrue(titleNode.fetchSemanticsNode().boundsInRoot.height > normalHeight * 1.25f)
+        compose.waitUntil(10000) {
+            titleNode.fetchSemanticsNode().boundsInRoot.height > normalHeight * 1.25f
+        }
         compose.onNodeWithText(label(R.string.ui_patient_form_dialog_036)).assertIsDisplayed().assertIsNotEnabled()
         compose.onNodeWithText(label(R.string.ui_cancel)).assertIsDisplayed().assertIsNotEnabled()
     }

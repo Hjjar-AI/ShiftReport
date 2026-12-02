@@ -120,7 +120,7 @@ class ShiftDoctorPickerInteractionTest {
     @Test fun savingDisablesSelectionSearchAndDismissal() {
         show(selected = listOf(cedar.id), saving = true)
         compose.onNodeWithText(cedar.fullName).assertIsNotEnabled()
-        compose.onNode(hasSetTextAction()).assertIsNotEnabled()
+        compose.onNodeWithText(label(R.string.ui_shift_doctor_picker_003)).assertIsNotEnabled()
         compose.onNodeWithText(label(R.string.ui_cancel)).assertIsNotEnabled()
         compose.runOnIdle { assertNull(confirmed); assertEquals(0, dismissed) }
     }

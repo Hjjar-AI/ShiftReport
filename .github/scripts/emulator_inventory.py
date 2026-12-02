@@ -133,7 +133,7 @@ def prepare():
     try:
         require_images(apis)
         count = 1 if operation == 'capture' else len(groups)
-        matrix = dict(include=[dict(api=api, batch=index, batches=len(groups))
+        matrix = dict(include=[dict(api=api, batch=index, batches=len(groups), batchLabel=f'{index + 1} of {len(groups)}')
                                for api in apis for index in range(count)])
         report['matrix'] = matrix
         with Path(os.environ['GITHUB_OUTPUT']).open('a') as stream:

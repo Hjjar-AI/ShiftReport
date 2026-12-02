@@ -46,7 +46,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -60,7 +59,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
@@ -83,7 +81,6 @@ import com.hos.rushdpatients.domain.sort.GroupByMode
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.first
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -158,18 +155,7 @@ private fun WardWorkspaceContent(
     val overlays = rememberSaveable(saver = WardOverlayState.Saver) { WardOverlayState() }
     val snackbarHost = remember { SnackbarHostState() }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-    var drawerLayoutReady by remember(drawerState) { mutableStateOf(false) }
-    LaunchedEffect(drawerState) {
-        val intendedValue = drawerState.currentValue
-        if (drawerState.currentOffset.isNaN()) {
-            // Older Android can defer placement of the off-screen sheet. Lay it
-            // out behind the draw guard, then restore its intended position.
-            drawerState.snapTo(DrawerValue.Open)
-            snapshotFlow { drawerState.currentOffset }.first { !it.isNaN() }
-            drawerState.snapTo(intendedValue)
-        }
-        drawerLayoutReady = true
-    }
+    val drawerLayoutReady = !drawerState.currentOffset.isNaN()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val foldingFeature = rememberWardFoldingFeature()
@@ -422,17 +408,13 @@ private fun WardWorkspaceContent(
 
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val shortWindow = maxHeight < UiLayout.shortWindowHeight * com.hos.rushdpatients.ui.theme.uiLayoutScale()
-        ModalNavigationDrawer(
+        WardNavigationDrawer(
             drawerState = drawerState,
             gesturesEnabled = drawerLayoutReady,
             modifier = Modifier.semantics { testTagsAsResourceId = true }
-                .testTag(when {
-                    drawerLayoutReady -> "ward_render_ready"
-                    drawerState.currentOffset.isNaN() -> "ward_waiting_offset"
-                    else -> "ward_restoring_drawer"
-                }).drawWithContent {
-                // Material3 1.3.1's scrim requires an offset before drawing.
-                // Never expose the temporary initialization position.
+                .testTag(if (drawerLayoutReady) "ward_render_ready" else "ward_waiting_offset").drawWithContent {
+                // Keep the geometry-only bootstrap hidden. The modal scrim is
+                // composed only after its offset has been initialized.
                 if (drawerLayoutReady) drawContent()
             },
             drawerContent = {
