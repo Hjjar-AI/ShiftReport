@@ -54,6 +54,18 @@ class EvidenceError(RuntimeError):
     """A reviewed diagnostic reason safe for the dummy hosted-device report."""
 
 
+def drawer_diagnostics(raw):
+    """Keep only fixed drawer phases/enums and numeric geometry, never UI text."""
+    number = rb'(?:-?(?:\d+(?:\.\d+)?(?:E[+-]?\d+)?|Infinity)|NaN)'
+    state = (rb'drawer_state phase=(?:initialize_before|initialize_after|resize|open_before|open_after|close_before|close_after)'
+             + rb' offset=' + number + rb' width=' + number + rb' closed=' + number
+             + rb' open=' + number + rb' current=[01] target=[01] anchors=\d+')
+    geometry = (rb'drawer_geometry drawerLeft=' + number + rb' drawerRight=' + number
+                + rb' scrimLeft=' + number + rb' scrimRight=' + number)
+    return b'\n'.join(line for line in raw.splitlines()
+                      if re.fullmatch(state, line) or re.fullmatch(geometry, line)) + b'\n'
+
+
 def failure_reason(error):
     return str(error) if isinstance(error, EvidenceError) else type(error).__name__ + ': details withheld'
 
@@ -771,6 +783,13 @@ def main(kind=None):
                 owned_device(output)
                 if identity(package) != installed:
                     raise EvidenceError('Installation identity changed; refusing cleanup')
+                if kind == 'demo':
+                    try:
+                        log = adb('logcat', '-d', '-v', 'raw', '-s', 'ShiftReportVerification:I', '*:S', check=False)
+                        (output / 'drawer-diagnostic.txt').write_bytes(drawer_diagnostics(log.stdout))
+                        report['drawerDiagnosticExitCode'] = log.returncode
+                    except Exception:
+                        report['drawerDiagnosticUnavailable'] = True
                 adb('shell', 'am', 'force-stop', package)
                 if kind == 'demo':
                     try:

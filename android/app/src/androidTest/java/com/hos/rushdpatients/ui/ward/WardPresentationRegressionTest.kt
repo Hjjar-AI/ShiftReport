@@ -69,6 +69,9 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         }
     }
     @Test fun wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice() {
+        // The 360dp fixture fills the drawer's maximum width, leaving no scrim.
+        // Exercise navigation against the real hosted viewport instead.
+        nativeWindow = true
         runBlocking {
             client.settings.putBoolean(AppConstants.SETTING_INITIAL_WARD_SORT_APPLIED, true)
             client.shifts.updateSortSpec("today", SortSpecCodec.encode(SortSpec.SUPERVISOR))
@@ -99,8 +102,11 @@ class WardPresentationRegressionTest : ProductionUiFixture() {
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
         compose.waitForIdle()
         val scrim = compose.onNodeWithContentDescription(label(R.string.ui_close))
-        val uncoveredWidth = drawer.fetchSemanticsNode().boundsInRoot.left -
-            scrim.fetchSemanticsNode().boundsInRoot.left
+        val drawerBounds = drawer.fetchSemanticsNode().boundsInRoot
+        val scrimBounds = scrim.fetchSemanticsNode().boundsInRoot
+        android.util.Log.i("ShiftReportVerification", "drawer_geometry drawerLeft=${drawerBounds.left}" +
+            " drawerRight=${drawerBounds.right} scrimLeft=${scrimBounds.left} scrimRight=${scrimBounds.right}")
+        val uncoveredWidth = drawerBounds.left - scrimBounds.left
         assertTrue("RTL drawer must leave an exposed scrim", uncoveredWidth > 0f)
         // Tap the middle of the exposed area, clear of the native screen-edge gesture.
         scrim.performTouchInput {

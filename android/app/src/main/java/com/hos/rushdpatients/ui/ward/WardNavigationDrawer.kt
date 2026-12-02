@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.ui.ward
 
+import android.util.Log
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -32,6 +33,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
@@ -41,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import com.hos.rushdpatients.R
+import com.hos.rushdpatients.config.BuildConfigExt
 import com.hos.rushdpatients.ui.components.rememberUiStrings
 import com.hos.rushdpatients.ui.theme.UiMotion
 import kotlinx.coroutines.launch
@@ -80,7 +83,8 @@ internal data class WardDrawerAnchors(private val width: Float) : DraggableAncho
 /** Seed both anchors before any drawing; never rely on Material3's deferred offset initialization. */
 @Stable
 @OptIn(ExperimentalFoundationApi::class)
-internal class WardDrawerState(initial: DrawerValue, width: Float, velocity: () -> Float) {
+internal class WardDrawerState(initial: DrawerValue, width: Float, private val diagnostics: Boolean = false,
+    velocity: () -> Float) {
     var sheetWidth by mutableFloatStateOf(width)
         private set
     internal val anchored = AnchoredDraggableState(
@@ -93,18 +97,35 @@ internal class WardDrawerState(initial: DrawerValue, width: Float, velocity: () 
     )
     val currentOffset: Float get() = anchored.offset
     val isOpen: Boolean get() = anchored.currentValue == DrawerValue.Open || anchored.targetValue == DrawerValue.Open
+    private fun trace(phase: String) {
+        if (diagnostics) Log.i("ShiftReportVerification", "drawer_state phase=$phase" +
+            " offset=$currentOffset width=$sheetWidth" +
+            " closed=${anchored.anchors.positionOf(DrawerValue.Closed)}" +
+            " open=${anchored.anchors.positionOf(DrawerValue.Open)}" +
+            " current=${anchored.currentValue.ordinal} target=${anchored.targetValue.ordinal}" +
+            " anchors=${anchored.anchors.size}")
+    }
     suspend fun initialize() {
         // Constructor snapping is best-effort. Await an explicit snap if it left no offset.
+        trace("initialize_before")
         if (!currentOffset.isFinite()) anchored.snapTo(anchored.currentValue)
+        trace("initialize_after")
     }
     internal fun resize(width: Float) {
         if (width > 0f && width != sheetWidth) {
             sheetWidth = width
             anchored.updateAnchors(WardDrawerAnchors(width))
+            trace("resize")
         }
     }
-    suspend fun open() = anchored.animateTo(DrawerValue.Open)
-    suspend fun close() = anchored.animateTo(DrawerValue.Closed)
+    suspend fun open() {
+        trace("open_before")
+        try { anchored.animateTo(DrawerValue.Open) } finally { trace("open_after") }
+    }
+    suspend fun close() {
+        trace("close_before")
+        try { anchored.animateTo(DrawerValue.Closed) } finally { trace("close_after") }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -112,11 +133,13 @@ internal class WardDrawerState(initial: DrawerValue, width: Float, velocity: () 
 internal fun rememberWardDrawerState(): WardDrawerState {
     val density = LocalDensity.current
     val width = with(density) { DrawerDefaults.MaximumDrawerWidth.toPx() }
+    // Temporary scalar-only diagnosis in debug and the isolated offline Demo.
+    val diagnostics = BuildConfigExt.isDebug || LocalContext.current.packageName.endsWith(".demo")
     val velocity by rememberUpdatedState(with(density) { UiMotion.drawerVelocity.toPx() })
     val state = rememberSaveable(saver = Saver<WardDrawerState, DrawerValue>(
         save = { it.anchored.currentValue },
-        restore = { WardDrawerState(it, width) { velocity } }
-    )) { WardDrawerState(DrawerValue.Closed, width) { velocity } }
+        restore = { WardDrawerState(it, width, diagnostics) { velocity } }
+    )) { WardDrawerState(DrawerValue.Closed, width, diagnostics) { velocity } }
     LaunchedEffect(state) { state.initialize() }
     return state
 }

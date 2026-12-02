@@ -118,6 +118,10 @@ def run_instrumentation(capture, selection, target, report):
                 diagnostic = capture.adb('logcat', '-d', '-s', 'ShiftReportVerification:I', '*:S', check=False)
                 observations = re.findall(rb'editor_font phase=(?:font|save|cancel|complete) normal=-?\d+(?:\.\d+)? large=-?\d+(?:\.\d+)?', diagnostic.stdout)
                 (OUTPUT / 'editor-font-diagnostic.txt').write_bytes(b'\n'.join(observations) + b'\n')
+            if any(cls.endswith('.WardPresentationRegressionTest') and
+                   method == 'wardStartupOverridesAnOldSortOnceAndRetainsLaterManualChoice' for cls, method in batch):
+                diagnostic = capture.adb('logcat', '-d', '-v', 'raw', '-s', 'ShiftReportVerification:I', '*:S', check=False)
+                (OUTPUT / 'drawer-diagnostic.txt').write_bytes(capture.drawer_diagnostics(diagnostic.stdout))
             if timed_out:
                 raise capture.EvidenceError(f'Instrumentation batch {number} timed out; partial results retained')
             if not complete:
