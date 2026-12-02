@@ -72,7 +72,8 @@ jobs:
         CI_INSTRUMENTATION_CASES: ${{ inputs.instrumentation_cases }}
       run: python3 .github/scripts/emulator_inventory.py
     - name: Retain inventory and availability result
-      if: ${{ !cancelled() }}
+      if: ${{ always() }}
+      timeout-minutes: 2
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: emulator-inventory-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
@@ -119,8 +120,21 @@ jobs:
           ci-output/instrumentation-apk/build-info.json
         retention-days: 1
         if-no-files-found: error
+    - name: Retain small producer receipts for the final evidence check
+      if: ${{ always() }}
+      timeout-minutes: 2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: emulator-receipts-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: |
+          ci-output/debug-apk/build-info.json
+          ci-output/demo-apk/build-info.json
+          ci-output/instrumentation-apk/build-info.json
+        retention-days: 1
+        if-no-files-found: error
     - name: Retain small build diagnostics independently of APKs
-      if: ${{ !cancelled() }}
+      if: ${{ always() }}
+      timeout-minutes: 2
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: emulator-build-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
@@ -214,7 +228,8 @@ jobs:
         emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none
         script: python3 .github/scripts/run-emulator.py
     - name: Retain small phase diagnostics independently of media
-      if: ${{ !cancelled() }}
+      if: ${{ always() }}
+      timeout-minutes: 2
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
       with:
         name: emulator-diagnostics-api${{ matrix.api }}-batch${{ matrix.batch }}-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
@@ -238,5 +253,40 @@ jobs:
           ci-output/emulator/**/*.png
           ci-output/emulator/**/*.mp4
           ci-output/instrumentation/*.png
+        retention-days: 1
+        if-no-files-found: warn
+  summary:
+    name: Final evidence report and manual follow-up
+    needs: [plan, build, emulator]
+    if: ${{ !cancelled() && inputs.confirm && github.event.repository.private == false && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: read
+      actions: read
+    steps:
+    - name: Check out reporting tools
+      timeout-minutes: 1
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      with:
+        persist-credentials: false
+    - name: Validate batch evidence and write manual commands
+      env:
+        GH_TOKEN: ${{ github.token }}
+        CI_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        CI_API_SELECTION: ${{ inputs.api }}
+        CI_EMULATOR_OPERATION: ${{ inputs.operation }}
+        CI_CASE_PROFILE: ${{ inputs.profile }}
+        CI_INSTRUMENTATION_CASES: ${{ inputs.instrumentation_cases }}
+        CI_DEMO_MINIFICATION: ${{ inputs.demo_minification }}
+        CI_UPSTREAM_RESULTS: '{"plan":"${{ needs.plan.result }}","build":"${{ needs.build.result }}","emulator":"${{ needs.emulator.result }}"}'
+      run: python3 .github/scripts/summarize-emulator.py
+    - name: Retain final report and manual commands
+      if: ${{ always() }}
+      timeout-minutes: 2
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      with:
+        name: emulator-summary-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        path: ci-output/emulator-summary/
         retention-days: 1
         if-no-files-found: warn

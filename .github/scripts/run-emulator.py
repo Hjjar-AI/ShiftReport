@@ -111,6 +111,11 @@ def run_instrumentation(capture, selection, target, report):
             complete = not timed_out and exit_code == 0 and finished and found.keys() == set(batch)
             report['batches'].append(dict(number=number, selected=len(batch), observed=len(found),
                                           timedOut=timed_out, completed=complete, exitCode=exit_code))
+            # Retain terminal outcomes before the next method or owned-package cleanup.
+            # A checkpoint is explicitly incomplete and cannot qualify a successful run.
+            checkpoint = OUTPUT / 'results.json.tmp'
+            checkpoint.write_text(json.dumps(report, indent=2) + '\n')
+            checkpoint.replace(OUTPUT / 'results.json')
             # Only numeric geometry and a fixed phase from the isolated font test.
             # Never retain arbitrary log messages or the test's semantics tree.
             if any(cls.endswith('.PatientEditorInteractionTest') and
@@ -131,6 +136,7 @@ def run_instrumentation(capture, selection, target, report):
 
 
 def instrument(capture):
+    started_at = time.monotonic()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     cases = current_batch()
     selection = {}
@@ -146,7 +152,7 @@ def instrument(capture):
                   batch=int(os.environ.get('CI_CASE_BATCH', '0')),
                   inventory=[dict(className=cls, method=method) for cls, method in cases],
                   exclusions=json.loads((ROOT / '.github/instrumentation-exclusions.json').read_text()),
-                  results=[], cleanupErrors=[], phase='owned AVD verification')
+                  results=[], cleanupErrors=[], inProgress=True, phase='owned AVD verification')
     ownership_verified = False
     started = None
     try:
@@ -237,7 +243,11 @@ def instrument(capture):
                     raise capture.EvidenceError('Owned package absence unconfirmed')
             except Exception:
                 report['cleanupErrors'].append('Owned package cleanup unconfirmed: ' + package)
-        (OUTPUT / 'results.json').write_text(json.dumps(report, indent=2) + '\n')
+        report['elapsedSeconds'] = round(time.monotonic() - started_at, 3)
+        report['inProgress'] = False
+        checkpoint = OUTPUT / 'results.json.tmp'
+        checkpoint.write_text(json.dumps(report, indent=2) + '\n')
+        checkpoint.replace(OUTPUT / 'results.json')
         passed = sum(case['status'] == 0 for case in report['results'])
         failed = sum(case['status'] in (-1, -2) for case in report['results'])
         skipped = sum(case['status'] in (-3, -4) for case in report['results'])

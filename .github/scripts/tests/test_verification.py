@@ -9,6 +9,7 @@ from pathlib import Path
 import struct
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -30,6 +31,7 @@ def load(name, file):
 capture = load('capture_test', 'capture-emulator.py')
 runner = load('runner_test', 'run-emulator.py')
 mutations = load('mutation_test', 'check-test-mutations.py')
+summary = load('summary_test', 'summarize-emulator.py')
 
 
 def png(dark=False, visible=True, channels=4, filter_kind=0):
@@ -184,6 +186,21 @@ class InventoryTest(unittest.TestCase):
 
 
 class OutcomeTest(unittest.TestCase):
+    def test_terminal_results_are_checkpointed_as_incomplete_before_cleanup(self):
+        case = ('com.hos.rushdpatients.SyntheticTest', 'example')
+        stdout = (f'INSTRUMENTATION_STATUS: class={case[0]}\n'
+                  f'INSTRUMENTATION_STATUS: test={case[1]}\n'
+                  'INSTRUMENTATION_STATUS_CODE: 0\nINSTRUMENTATION_CODE: -1\n').encode()
+        fake = SimpleNamespace(EvidenceError=RuntimeError,
+                               adb=lambda *a, **k: SimpleNamespace(stdout=stdout, stderr=b'', returncode=0))
+        with tempfile.TemporaryDirectory() as directory, patch.object(runner, 'OUTPUT', Path(directory)):
+            report = dict(api='23', inProgress=True, results=[])
+            runner.run_instrumentation(fake, {case[0]: [case[1]]}, 'synthetic/runner', report)
+            checkpoint = json.loads((Path(directory) / 'results.json').read_text())
+            self.assertTrue(checkpoint['inProgress'])
+            self.assertEqual(0, checkpoint['results'][0]['status'])
+            self.assertFalse((Path(directory) / 'results.json.tmp').exists())
+
     def test_drawer_diagnostics_accept_only_fixed_phases_and_scalar_fields(self):
         state = b'drawer_state phase=initialize_before offset=NaN width=960.0 closed=-960.0 open=0.0 current=0 target=0 anchors=2'
         animated = b'drawer_state phase=open_after offset=-1.2E-4 width=960.0 closed=-960.0 open=0.0 current=1 target=1 anchors=2'
@@ -221,6 +238,165 @@ class OutcomeTest(unittest.TestCase):
         self.assertTrue(finished)
         self.assertIn('PdfTextWrappingTest.kt:10', output.getvalue())
         self.assertNotIn('not-public-detail', output.getvalue())
+
+
+class AggregateEvidenceTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+        cases = inventory.selected_cases('extended')[:2]
+        self.context = dict(source='a' * 40, run='123', attempt='1', operation='both', profile='extended',
+                            api='both', minification='enabled', repository='Hjjar-AI/ShiftReport', branch='main',
+                            selectors=','.join(c + '#' + m for c, m in cases))
+        self.suffix = '123-1-' + 'a' * 40
+        self.upstream = dict(plan='success', build='success', emulator='success')
+        self.exclusions = json.loads((SCRIPTS.parent / 'instrumentation-exclusions.json').read_text())
+        origin = dict(source='a' * 40, run='123', attempt='1')
+        rows = [dict(className=c, method=m) for c, m in cases]
+        self.write(f'emulator-inventory-{self.suffix}/inventory.json', dict(origin, operation='both',
+            profile='extended', apis=[23, 35], selected=2, batches=[rows], exclusions=self.exclusions))
+        for kind, digest in [('debug', 'b'), ('instrumentation', 'c'), ('demo', 'd')]:
+            self.write(f'emulator-receipts-{self.suffix}/{kind}-apk/build-info.json',
+                dict(sourceCommit='a' * 40, run='123', attempt='1', operation=kind + '-apk',
+                     sha256=digest * 64, demoMinified=True if kind == 'demo' else None))
+        for api in (23, 35):
+            folder = f'emulator-diagnostics-api{api}-batch0-{self.suffix}'
+            self.write(folder + '/instrumentation/results.json', dict(origin, api=str(api), batch=0,
+                profile='extended', expected=2, inventory=rows, exclusions=self.exclusions,
+                results=[dict(r, status=0) for r in rows], cleanupErrors=[], elapsedSeconds=4.5,
+                batches=[dict(completed=True, timedOut=False, exitCode=0, selected=2, observed=2)],
+                artifacts=[dict(package='com.hos.rushdpatients', sha256='b' * 64, certificate='e' * 64),
+                           dict(package='com.hos.rushdpatients.test', sha256='c' * 64, certificate='e' * 64)]))
+            for kind, digest in [('debug', 'b'), ('demo', 'd')]:
+                self.write(folder + f'/emulator/{kind}/provenance.json', dict(sourceCommit='a' * 40,
+                    run='123', attempt='1', api=str(api), kind=kind, apkSha256=digest * 64,
+                    installedBytesMatch=True, ownedPackageCleanup='absent', cleanupErrors=[],
+                    phase='capture completed', captures=['setup'] if kind == 'debug' else ['demo', 'demo-large-text'],
+                    demoMinified=True, fontScaleEvidence=dict(pngsDiffer=True), elapsedSeconds=2,
+                    journeys=[dict(scene=name, pixels=dict(contrastPixels=10)) for name in summary.SCENES]))
+
+    def write(self, name, data):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data))
+
+    def change(self, fragment, update):
+        path, = self.root.glob(fragment)
+        value = json.loads(path.read_text())
+        update(value)
+        path.write_text(json.dumps(value))
+
+    def result(self):
+        return summary.aggregate(self.root, self.context, self.upstream)
+
+    def test_complete_run_counts_unique_methods_separately_and_phase_time(self):
+        result = self.result()
+        self.assertTrue(result['success'], result['issues'])
+        self.assertEqual(2, result['uniqueMethods'])
+        self.assertEqual(4, result['executionsExpected'])
+        self.assertEqual([2, 2], [r['passed'] for r in result['perApi']])
+        self.assertEqual([8.5, 8.5], [r['phaseSeconds'] for r in result['perApi']])
+        self.assertEqual(9, len(result['exclusions']))
+        self.assertEqual([], result['manualCommands'])
+
+    def test_failed_case_commands_select_only_failed_api_and_method(self):
+        self.change('*api23-*/instrumentation/results.json',
+                    lambda r: (r['results'][0].update(status=-2), r.update(failure='private detail')))
+        result = self.result()
+        self.assertFalse(result['success'])
+        command, = result['manualCommands']
+        self.assertIn('api=23', command)
+        self.assertNotIn('api=35', command)
+        self.assertIn(self.context['selectors'].split(',')[0], command)
+        self.assertNotIn(self.context['selectors'].split(',')[1], command)
+        self.assertNotIn('private detail', summary.markdown(result))
+
+    def test_partial_timeout_keeps_observed_pass_and_selects_missing_case(self):
+        self.change('*api23-*/instrumentation/results.json', lambda r:
+            (r['results'].pop(), r['batches'][0].update(timedOut=True, completed=False, observed=1),
+             r.update(failure='timeout')))
+        result = self.result()
+        self.assertFalse(result['success'])
+        self.assertEqual(1, result['perApi'][0]['missing'])
+        command, = result['manualCommands']
+        self.assertIn(self.context['selectors'].split(',')[1], command)
+        self.assertNotIn(self.context['selectors'].split(',')[0], command)
+
+    def test_missing_batch_never_passes_or_fabricates_skips(self):
+        path, = self.root.glob('*api23-*/instrumentation/results.json')
+        path.unlink()
+        result = self.result()
+        self.assertFalse(result['success'])
+        self.assertEqual(2, result['perApi'][0]['missing'])
+        self.assertEqual(0, result['perApi'][0]['skipped'])
+
+    def test_duplicate_unexpected_stale_and_wrong_apk_reports_fail(self):
+        for update in [lambda r: r['results'].append(r['results'][0]),
+                       lambda r: r['results'][0].update(method='unknownMethod'),
+                       lambda r: r.update(attempt='2'),
+                       lambda r: r.update(source='f' * 40),
+                       lambda r: r.update(inProgress=True),
+                       lambda r: r['artifacts'][0].update(sha256='f' * 64),
+                       lambda r: r.update(cleanupErrors=['private detail'])]:
+            with self.subTest(update=update):
+                path, = self.root.glob('*api23-*/instrumentation/results.json')
+                original = path.read_text()
+                try:
+                    self.change('*api23-*/instrumentation/results.json', update)
+                    self.assertFalse(self.result()['success'])
+                finally:
+                    path.write_text(original)
+
+    def test_capture_failure_generates_only_capture_command(self):
+        self.change('*api35-*/emulator/demo/provenance.json', lambda r: r['journeys'].pop())
+        result = self.result()
+        self.assertFalse(result['success'])
+        command, = result['manualCommands']
+        self.assertIn('operation=capture', command)
+        self.assertIn('api=35', command)
+        self.assertNotIn('instrumentation_cases', command)
+
+    def test_upstream_failure_and_missing_plan_cannot_be_green(self):
+        self.upstream['emulator'] = 'failure'
+        self.assertFalse(self.result()['success'])
+        self.upstream['emulator'] = 'success'
+        path, = self.root.glob('emulator-inventory-*/inventory.json')
+        path.unlink()
+        self.assertFalse(self.result()['success'])
+
+    def test_instrumentation_only_and_capture_only_do_not_require_unselected_phases(self):
+        for operation in ('capture', 'instrumentation'):
+            with self.subTest(operation=operation):
+                self.context['operation'] = operation
+                self.change('emulator-inventory-*/inventory.json', lambda p: p.update(
+                    operation=operation, selected=0 if operation == 'capture' else 2,
+                    batches=[[]] if operation == 'capture' else
+                        [[dict(className=c, method=m) for c, m in inventory.selected_cases('extended')[:2]]]))
+                if operation == 'capture':
+                    # A capture-only dispatch has no method selection.
+                    self.context['selectors'] = ''
+                else:
+                    self.context['selectors'] = ','.join(c + '#' + m for c, m in inventory.selected_cases('extended')[:2])
+                self.assertTrue(self.result()['success'])
+
+    def test_core_profile_preserves_its_reviewed_order_and_needs_no_extended_scenes(self):
+        cases = inventory.selected_cases('core')[:2]
+        self.context.update(profile='core', selectors=','.join(c + '#' + m for c, m in cases))
+        rows = [dict(className=c, method=m) for c, m in cases]
+        self.change('emulator-inventory-*/inventory.json', lambda p: p.update(profile='core', batches=[rows]))
+        for api in (23, 35):
+            self.change(f'*api{api}-*/instrumentation/results.json', lambda r:
+                r.update(profile='core', inventory=rows, results=[dict(row, status=0) for row in rows]))
+            self.change(f'*api{api}-*/emulator/demo/provenance.json', lambda r: r.pop('journeys'))
+        self.assertTrue(self.result()['success'])
+
+    def test_unknown_artifact_and_skips_fail(self):
+        (self.root / 'emulator-diagnostics-api99-batch0-foreign').mkdir()
+        self.change('*api23-*/instrumentation/results.json', lambda r: r['results'][0].update(status=-3))
+        result = self.result()
+        self.assertFalse(result['success'])
+        self.assertEqual(1, result['perApi'][0]['skipped'])
 
 
 if __name__ == '__main__':

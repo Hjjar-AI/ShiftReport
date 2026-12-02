@@ -123,7 +123,8 @@ def prepare():
         counts = check_sources()
         groups = batches(profile, os.environ.get('CI_INSTRUMENTATION_CASES', ''))
     apis = api_selection(os.environ['CI_API_SELECTION'])
-    report = dict(source=os.environ['GITHUB_SHA'], profile=profile, counts=counts,
+    report = dict(source=os.environ['GITHUB_SHA'], run=os.environ['GITHUB_RUN_ID'],
+                  attempt=os.environ['GITHUB_RUN_ATTEMPT'], operation=operation, profile=profile, counts=counts,
                   apis=apis, pendingApi37=37 not in apis, batchSize=BATCH_SIZE,
                   selected=sum(map(len, groups)),
                   batches=[[dict(className=cls, method=method) for cls, method in group] for group in groups],

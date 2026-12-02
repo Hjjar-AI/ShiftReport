@@ -584,6 +584,7 @@ def require_closed_drawer(package):
 
 
 def main(kind=None):
+    started_at = time.monotonic()
     if kind is None:
         kind = os.environ.get('CI_CAPTURE_KIND', 'debug')
     if kind not in ('debug', 'demo', 'release'):
@@ -811,6 +812,7 @@ def main(kind=None):
                 signing_workspace.cleanup()
             except OSError:
                 report['cleanupErrors'].append('Throwaway signing workspace cleanup unconfirmed')
+        report['elapsedSeconds'] = round(time.monotonic() - started_at, 3)
         (output / 'provenance.json').write_text(json.dumps(report, indent=2) + '\n')
         text = ('## Emulator visual capture\n\n' + f'{kind} build; API {report["api"]}; last phase: {report["phase"]}.\n'
                 + f'Captured: {", ".join(report["captures"]) or "none"}. Failure: {report.get("failure", "none")}. '

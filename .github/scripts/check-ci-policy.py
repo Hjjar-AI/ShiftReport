@@ -77,6 +77,17 @@ def main():
                 artifact_name = inputs.get('name', '')
                 need(all(marker in artifact_name for marker in ('github.run_id', 'github.run_attempt', 'github.sha')),
                      f'{context}: artifact source/run/attempt identity required')
+                if step.get('if') == '${{ always() }}':
+                    allowed_prefixes = {
+                        'emulator.yml/plan': ('emulator-inventory-',),
+                        'emulator.yml/build': ('emulator-receipts-', 'emulator-build-diagnostics-'),
+                        'emulator.yml/emulator': ('emulator-diagnostics-',),
+                        'emulator.yml/summary': ('emulator-summary-',),
+                        'test-quality.yml/quality': ('test-quality-',),
+                    }
+                    need(artifact_name.startswith(allowed_prefixes.get(context, ()))
+                         and step.get('timeout-minutes') == 2,
+                         f'{context}: cancellation uploads require approved diagnostics and a two-minute bound')
             if name == 'gradle/actions/setup-gradle':
                 need(context == ANDROID_SETUP and inputs == {'cache-provider': 'external', 'validate-wrappers': True},
                      f'{context}: wrapper validation and explicit Gradle caches required')
@@ -136,6 +147,8 @@ def main():
             need(all(dependency in data['jobs'] for dependency in dependencies),
                  f'{name}/{job_id}: unresolved job dependency')
             guard = PUBLIC if name == 'repository.yml' else CONFIRMED
+            if name == 'emulator.yml' and job_id == 'summary':
+                guard = CONFIRMED.replace('${{ ', '${{ !cancelled() && ', 1)
             if name in SIGNING_FILES and job_id == 'publish':
                 guard = PUBLICATION_CONFIRMED
             need(job['if'] == guard,
@@ -155,7 +168,7 @@ def main():
                 if name == 'release.yml':
                     allowed = job_id == 'startup' and job['permissions'] == {'contents': 'read', 'actions': 'read'}
                 if name == 'emulator.yml':
-                    allowed = job_id == 'emulator' and job['permissions'] == {'contents': 'read', 'actions': 'read'}
+                    allowed = job_id in ('emulator', 'summary') and job['permissions'] == {'contents': 'read', 'actions': 'read'}
                 need(allowed,
                      f'{name}: unexpected job permissions')
             if name in SIGNING_FILES and job_id == 'sign':
@@ -189,6 +202,7 @@ def main():
                      and artifacts[0].get('path') == 'ci-output/${{ matrix.operation }}/',
                      f'{name}: independent operations require distinct artifacts')
             if name == 'emulator.yml' and job_id == 'emulator':
+                need('summary' in data['jobs'], f'{name}: final evidence job required')
                 need(job.get('needs') == ['plan', 'build'] and not any(
                     step.get('uses') == ANDROID_SETUP or 'hosted-android.py' in step.get('run', '')
                     for step in job['steps']),
@@ -224,6 +238,15 @@ def main():
                 need(len(runners) == 1 and runners[0].get('with', {}).get('emulator-port') == 5554
                      and runners[0].get('with', {}).get('script') == 'python3 .github/scripts/run-emulator.py',
                      f'{name}: owned fixed-port capture helper required')
+            if name == 'emulator.yml' and job_id == 'summary':
+                need(job.get('needs') == ['plan', 'build', 'emulator']
+                     and job['timeout-minutes'] == 8
+                     and not any(step.get('uses') == ANDROID_SETUP
+                                 or 'hosted-android.py' in step.get('run', '')
+                                 or step.get('uses', '').startswith('reactivecircus/') for step in job['steps']),
+                     f'{name}: final evidence job must depend on all phases without building or starting an AVD')
+                need(any(step.get('run') == 'python3 .github/scripts/summarize-emulator.py'
+                         for step in job['steps']), f'{name}: final evidence validator required')
             if name == 'cleanup-evidence.yml':
                 inputs = data['on']['workflow_dispatch']['inputs']
                 need(inputs['dry_run']['type'] == 'boolean' and inputs['dry_run']['default'] is True
@@ -260,6 +283,13 @@ def main():
                      f'{name}: exact per-API SDK image cache must be opt-in')
             setup = [step for step in job['steps'] if step.get('uses') == ANDROID_SETUP]
             if name == 'emulator.yml' and job_id == 'build':
+                receipts = [step for step in job['steps']
+                            if step.get('with', {}).get('name', '').startswith('emulator-receipts-')]
+                need(len(receipts) == 1 and receipts[0].get('if') == '${{ always() }}'
+                     and receipts[0].get('timeout-minutes') == 2
+                     and receipts[0]['with']['path'].splitlines() == [
+                         'ci-output/' + kind + '-apk/build-info.json' for kind in ('debug', 'demo', 'instrumentation')],
+                     f'{name}: small source-bound producer receipts required')
                 operations = [step.get('run') for step in job['steps'] if 'hosted-android.py' in step.get('run', '')]
                 need(operations == ['python3 .github/scripts/hosted-android.py debug-apk',
                                     'python3 .github/scripts/hosted-android.py demo-apk',

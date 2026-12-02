@@ -108,6 +108,14 @@ Job labels are one-based (`API 23 · batch 1 of 8`); inventory/results JSON uses
 
 Record the run ID, source, selected methods/APIs and next checks in the handoff/private receipt. Complete independent work, then stop polling when only CI remains; resume on the owner's “check”/“continue”. A failed-job rerun cannot incorporate a newer source commit; dispatch the updated branch after a source fix. [Blank-screen diagnosis](troubleshooting.md#blank-ward-or-uninitialized-drawer-offset) owns optimized/unminified comparisons and pixel evidence.
 
+### Final emulator report and manual follow-up
+
+Workflow07 ends with a read-only summary job after its planner, producer and all selected AVD jobs, including ordinary upstream failures. It downloads only this source/run/attempt's small inventory, producer receipts and diagnostics. Missing/stale/duplicate/skipped/partial results, mismatched APK hashes or cleanup/capture failures fail the aggregate. The job summary and `emulator-summary-…` artifact contain `results.md`, `results.json` and `manual-follow-up.txt`, with per-API counts, explicit exclusions and phase timings. Phase timing excludes AVD provisioning; missing historic timings are not zero. Unique methods and repeated API executions are separate counts.
+
+Review the failure before using a generated command. Commands select affected reviewed methods (at most50 per command) or capture-only follow-up on the current default branch. Each is a fresh manual dispatch with a newly verified APK bundle. No command runs automatically; passing cases are not retried to hide a failure. Incomplete/ambiguous evidence can require a whole affected batch. Changed source still requires a new dispatch; do not rename a previous-attempt artifact to satisfy provenance.
+
+Small diagnostic uploads in07 and16 use step-level `always()` with two-minute bounds so existing evidence can be retained during cancellation. The main work remains cancellable, and APK/media/delivery upload conditions are preserved. Instrumentation checkpoints mark `inProgress=true` until owned cleanup finishes; they cannot qualify a pass. The aggregate job is skipped on cancellation; runner loss/forced termination can still prevent uploads. One-day retention and the explicit cleanup procedure remain unchanged.
+
 ## Signing configuration
 
 Local verification on 15 November 2026 successfully opened the existing configured debug alias and verified private-key access with Android's standard debug credentials. No private key was exported, modified or uploaded, and no password is recorded here. Private receipt: `local/verification/github-adoption-2026-11-15/debug-key-verification.json`. This establishes local key access only; hosted secrets and installed-update continuity remain separate.
