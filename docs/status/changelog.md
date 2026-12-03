@@ -4,6 +4,8 @@
 
 | Date | Changes |
 |---|---|
+| 3 Dec 2026 | Added «بإشراف رئاسة المقيمين» to every page of the Android patient and resident assignment PDFs. |
+| 3 Dec 2026 | Matched Android assignment groups to the Add/Edit Patient panel colors, added clearer outlines and updated the resident assignment label to «توزيع الأطباء المقيمين». |
 | 3 Dec 2026 | Added local resident assignment PDF export to the Android resident assignment footer. The shared A5 layout lists full resident names in supervisor columns and groups unassigned residents under «دون فريق». |
 | 3 Dec 2026 | Increased the Android A5 cards index count and date line from 14 pt to 15 pt when both columns fit. |
 | 3 Dec 2026 | Moved the Assignments PDF action into the patient assignment footer and styled both administrator drawer shortcuts as outlined buttons. The assignment pages open publication review after local Save and show pending status when publication is deferred. Added thin Home transfer outlines and kept the Upload appearance steady when Fetch confirmation opens. Increased the shared A5 cards index count/date header to 14 pt when both columns fit. [Current state](current-state.md#data-and-synchronization) records the focused emulator verification. |

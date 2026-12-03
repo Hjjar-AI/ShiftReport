@@ -80,6 +80,22 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
             shortcut.performScrollTo().assertIsDisplayed()
             minimumTarget(shortcut)
         }
+        compose.onNode(hasText(label(R.string.assignment_manage_residents)) and hasClickAction()).performClick()
+        compose.waitUntil(10000) { route == Routes.RESIDENT_ASSIGNMENTS }
+        val residentExportMatcher = hasText(label(R.string.resident_assignments_export_title)) and hasClickAction()
+        compose.waitUntil(10000) { compose.onAllNodes(residentExportMatcher).fetchSemanticsNodes().size == 1 }
+        val residentExport = compose.onNode(residentExportMatcher)
+        residentExport.assertIsDisplayed().assertIsEnabled()
+        minimumTarget(residentExport)
+        residentExport.performClick()
+        compose.waitUntil(10000) { route == Routes.RESIDENT_ASSIGNMENTS_EXPORT }
+        compose.onNode(hasText(label(R.string.resident_assignments_export_preview)) and hasClickAction())
+            .performScrollTo().assertIsEnabled()
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10000) { route == Routes.RESIDENT_ASSIGNMENTS }
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(10000) { route == Routes.WARD }
+        compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
         compose.onNodeWithText(label(R.string.drawer_settings_administration)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.ui_ward_drawer_018)).performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(10000) { route == Routes.SETTINGS && settingsVm.state.value.doctorName.isNotEmpty() }

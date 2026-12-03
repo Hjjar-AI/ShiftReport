@@ -3,13 +3,16 @@ package com.hos.rushdpatients.ui.demo
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hos.rushdpatients.R
 import com.hos.rushdpatients.data.model.*
 import com.hos.rushdpatients.domain.doctor.DoctorEditInput
+import com.hos.rushdpatients.domain.doctor.DoctorTeams
 import com.hos.rushdpatients.domain.report.*
 import com.hos.rushdpatients.pdf.*
 import com.hos.rushdpatients.testutil.IsolatedPdfContext
@@ -88,7 +91,8 @@ class DemoWorkflowDeviceTest {
         main { vm.report.onPdfPreviewOpened(general); vm.report.shareExportPdf("general", true) }; idle()
         assertArrayEquals(reviewed, bytes(requireNotNull(vm.report.state.value.pdfShareUri)))
         main { vm.report.consumePdfShare() }
-        verifyExplicitLocalCopy(reviewed)
+        verifyExplicitLocalCopy(reviewed, save = { vm.report.saveExportPdfs(setOf("general"), true) },
+            waitUntilIdle = ::idle, currentError = { vm.report.state.value.error })
         val supervisor = vm.report.state.value.supervisorTargets.first().doctorId
         val route = "supervisor:$supervisor"
         val target = preview(route)
@@ -171,6 +175,93 @@ class DemoWorkflowDeviceTest {
         } finally {
             renamed.delete()
         }
+        verifyResidentAssignmentsExport(artifacts)
+    }
+
+    private suspend fun verifyResidentAssignmentsExport(artifacts: File) {
+        val ward = repository.state.value
+        val supervisors = ward.doctors.filter { it.clinicalRole == ClinicalRole.SUPERVISOR }.take(2)
+        assertEquals(2, supervisors.size)
+        val sample = ward.doctors.first { it.clinicalRole == ClinicalRole.RESIDENT }
+        val first = DoctorTeams.assign(sample.copy(id = "resident-first", fullName = "د. أرز شجرة",
+            extraOptions = sample.options.withShortName("أرز")), supervisors[0].id)
+        val second = DoctorTeams.assign(sample.copy(id = "resident-second", fullName = "د. بلوط شجرة"), supervisors[1].id)
+        val unassigned = DoctorTeams.assign(sample.copy(id = "resident-unassigned", fullName = "د. سرو شجرة"), null)
+        main {
+            repository.state.value = ward.copy(doctors = supervisors + listOf(first, second, unassigned),
+                patients = emptyList(), shiftDoctorIds = emptyList(), actorId = first.id)
+        }
+        val export = vm.residentAssignmentsExport
+        suspend fun awaitExport() = withTimeout(30000) { while (export.state.value.busy) delay(20) }
+        main { export.preview() }
+        awaitExport()
+        assertNull(export.state.value.error)
+        val preview = requireNotNull(export.state.value.previewUri)
+        assertFalse(export.state.value.reviewed)
+        val reviewed = bytes(preview)
+        val file = File(artifacts, "DEMO-resident-assignments.pdf").apply { writeBytes(reviewed) }
+        renderEveryPage(file)
+        val accent = requireNotNull(vm.demoAppearance.value).accent
+        assertResidentColumns(file, PdfPalette.resolve(PdfExportOptions(appTheme = accent)))
+        main { export.previewOpened(preview) }
+        assertTrue(export.state.value.reviewed)
+        val filenamePattern = "ResidentAssignments_%_DEMO.pdf"
+        verifyExplicitLocalCopy(reviewed, save = export::save, waitUntilIdle = ::awaitExport,
+            currentError = { export.state.value.error }, filenamePattern = filenamePattern)
+
+        main {
+            repository.state.value = repository.state.value.copy(doctors = supervisors +
+                listOf(DoctorTeams.assign(first, supervisors[1].id), second, unassigned))
+        }
+        verifyExplicitLocalCopy(null, save = export::save, waitUntilIdle = ::awaitExport,
+            currentError = { export.state.value.error }, filenamePattern = filenamePattern)
+        assertEquals(context.getString(R.string.ui_report_pdf_workspace_003), export.state.value.error)
+        assertFalse(export.state.value.reviewed)
+        assertTrue(vm.report.state.value.deliveryRecords.isEmpty())
+        assertTrue(context.filesDir.listFiles().orEmpty().isEmpty())
+    }
+
+    private fun assertResidentColumns(file: File, palette: PdfPalette.Resolved) {
+        PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
+            assertEquals(1, pdf.pageCount)
+            pdf.openPage(0).use { page ->
+                assertEquals(PdfPaperSize.A5.widthPoints, page.width)
+                assertEquals(PdfPaperSize.A5.heightPoints, page.height)
+                val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val columnStarts = listOf(14, 148, 283)
+                    val gutters = listOf(142, 277)
+                    val header = (16..80).lastOrNull { y ->
+                        columnStarts.all { x -> bitmap.getPixel(x, y) == palette.titleHeader } &&
+                            gutters.all { x -> bitmap.getPixel(x, y) == Color.WHITE }
+                    }
+                    assertNotNull("Two supervisor columns and one unassigned column must have separate headings", header)
+                    val headerBottom = requireNotNull(header)
+                    val nameRows = (headerBottom + 1)..(headerBottom + 32)
+                    for (left in columnStarts) {
+                        assertTrue("Each column must have a resident name beneath its heading", nameRows.any { y ->
+                            (left + 10..left + 115).any { x -> bitmap.getPixel(x, y) == palette.text }
+                        })
+                    }
+                    val footerPaint = Paint().apply { typeface = PdfFonts(context).regular; textSize = 6.5f }
+                    val credit = context.getString(R.string.pdf_assignment_supervision_credit)
+                    val plainFooterHalfWidth = footerPaint.measureText("$credit • 1") / 2f + 3f
+                    val outerFooter = (0 until page.width).filter { x ->
+                        kotlin.math.abs(x - page.width / 2f) > plainFooterHalfWidth
+                    }
+                    assertTrue("The DEMO label must extend beyond the standard footer", (page.height - 16 until page.height - 2).any { y ->
+                        outerFooter.any { x ->
+                            val pixel = bitmap.getPixel(x, y)
+                            maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 192
+                        }
+                    })
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
     }
 
     private fun firstAssignmentHeader(file: File): IntArray =
@@ -190,24 +281,33 @@ class DemoWorkflowDeviceTest {
             }
         }
 
-    private suspend fun verifyExplicitLocalCopy(expected: ByteArray) {
+    private suspend fun verifyExplicitLocalCopy(
+        expected: ByteArray?, save: () -> Unit, waitUntilIdle: suspend () -> Unit, currentError: () -> String?,
+        filenamePattern: String = "%DEMO%"
+    ) {
+        fun assertOutcome() {
+            if (expected == null) assertNotNull(currentError()) else assertNull(currentError())
+        }
+        val expectedCopies = if (expected == null) 0 else 1
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
             fun ownedDemoIds(): Set<Long> = context.contentResolver.query(collection,
                 arrayOf(android.provider.MediaStore.MediaColumns._ID),
                 "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} = ?",
-                arrayOf("%DEMO%", "Download/RushdPatients/"), null)!!.use { cursor ->
+                arrayOf(filenamePattern, "Download/RushdPatients/"), null)!!.use { cursor ->
                 buildSet { while (cursor.moveToNext()) add(cursor.getLong(0)) }
             }
             val before = ownedDemoIds()
             var created = emptySet<Long>()
             try {
-                main { vm.report.saveExportPdfs(setOf("general"), true) }; idle()
-                assertNull(vm.report.state.value.error)
+                main(save); waitUntilIdle()
+                assertOutcome()
                 created = ownedDemoIds() - before
-                assertEquals("Exactly one explicit demo copy", 1, created.size)
-                val uri = android.content.ContentUris.withAppendedId(collection, created.single())
-                assertArrayEquals(expected, bytes(uri))
+                assertEquals("Unexpected number of explicit demo copies", expectedCopies, created.size)
+                if (expected != null) {
+                    val uri = android.content.ContentUris.withAppendedId(collection, created.single())
+                    assertArrayEquals(expected, bytes(uri))
+                }
             } finally {
                 // Compare IDs again so even a failed assertion removes only this operation's new files.
                 (created + (ownedDemoIds() - before)).forEach { id ->
@@ -218,11 +318,11 @@ class DemoWorkflowDeviceTest {
             val directory = File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS), "RushdPatients")
             val before = directory.listFiles().orEmpty().toSet()
             try {
-                main { vm.report.saveExportPdfs(setOf("general"), true) }; idle()
-                assertNull(vm.report.state.value.error)
+                main(save); waitUntilIdle()
+                assertOutcome()
                 val created = directory.listFiles().orEmpty().toSet() - before
-                assertEquals(1, created.size)
-                assertArrayEquals(expected, created.single().readBytes())
+                assertEquals(expectedCopies, created.size)
+                if (expected != null) assertArrayEquals(expected, created.single().readBytes())
             } finally { (directory.listFiles().orEmpty().toSet() - before).forEach { it.delete() } }
         }
     }

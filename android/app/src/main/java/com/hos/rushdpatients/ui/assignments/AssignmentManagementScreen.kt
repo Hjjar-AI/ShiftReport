@@ -1,6 +1,7 @@
 package com.hos.rushdpatients.ui.assignments
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.ui.components.AppAlertDialog
+import com.hos.rushdpatients.ui.components.AppCard
 import com.hos.rushdpatients.ui.components.AppChoiceRow
 import com.hos.rushdpatients.ui.components.AppDialogConfirmAction
 import com.hos.rushdpatients.ui.components.AppDialogDismissAction
@@ -63,6 +66,7 @@ import com.hos.rushdpatients.ui.components.scrollWhileDragging
 import com.hos.rushdpatients.ui.components.verticalEdgeScrollFraction
 import com.hos.rushdpatients.ui.components.verticalListDrag
 import com.hos.rushdpatients.ui.doctors.DoctorRegistryReviewDialog
+import com.hos.rushdpatients.ui.theme.UiBorder
 import com.hos.rushdpatients.ui.theme.UiShape
 import com.hos.rushdpatients.ui.theme.UiSpacing
 import com.hos.rushdpatients.ui.ward.WardPublicationReviewDialog
@@ -144,7 +148,8 @@ internal fun AssignmentWorkspace(
             })
         }
     }
-    Scaffold(topBar = { AppTopBar(text(kind.title), onBack = back, backEnabled = !busy) }) { padding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background,
+        topBar = { AppTopBar(text(kind.title), onBack = back, backEnabled = !busy) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).readingPaneWidth().padding(UiSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
             draft.issue?.let { AppNotice(it, kind = NoticeKind.ERROR) }
@@ -257,6 +262,7 @@ private fun AssignmentGroups(
     onDrop: (AssignmentMember, String?) -> Unit
 ) {
     val text = rememberUiStrings()
+    val colors = MaterialTheme.colorScheme
     val scroll = rememberScrollState()
     val edge = with(LocalDensity.current) { UiSpacing.touchTarget.toPx() }
     val draggedMember by remember(drag) { derivedStateOf { drag.active?.member } }
@@ -279,13 +285,16 @@ private fun AssignmentGroups(
                         onDispose { drag.groups.remove(group.id) }
                     }
                     val highlighted = drag.target?.let { it.id == group.id } == true
-                    Surface(
+                    AppCard(
                         modifier = Modifier.fillMaxWidth().onGloballyPositioned {
                             drag.groups[group.id] = group to it
                         },
-                        shape = UiShape.card,
-                        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer
-                            else MaterialTheme.colorScheme.surfaceVariant
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (highlighted) colors.primaryContainer else colors.surface,
+                            contentColor = if (highlighted) colors.onPrimaryContainer else colors.onSurface
+                        ),
+                        border = if (highlighted) UiBorder.stroke(selected = true)
+                            else BorderStroke(UiBorder.normalWidth, colors.outline)
                     ) {
                         Column(Modifier.padding(UiSpacing.small)) {
                             AppText(group.label, Modifier.padding(UiSpacing.small), style = MaterialTheme.typography.titleMedium)

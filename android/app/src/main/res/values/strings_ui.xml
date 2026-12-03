@@ -931,6 +931,7 @@
     <string name="resident_assignments_export_saved">تم حفظ توزيع المقيمين</string>
     <string name="resident_assignments_pdf_title">توزيع المقيمين حسب المشرف</string>
     <string name="pdf_assignment_name_too_long">الاسم أو أسماء الفريق أطول من مساحة جدول A5</string>
+    <string name="pdf_assignment_supervision_credit">بإشراف رئاسة المقيمين</string>
     <string name="lab_groups_add">إضافة مجموعة تحاليل</string>
     <string name="lab_group_title">عنوان المجموعة — اختياري</string>
     <string name="lab_group_date">تاريخ التحاليل — اختياري</string>

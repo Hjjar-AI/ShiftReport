@@ -29,6 +29,7 @@ import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.domain.auth.*
 import com.hos.rushdpatients.data.repository.PatientAssignmentRepository
 import com.hos.rushdpatients.ui.assignments.AssignmentManagementViewModel
+import com.hos.rushdpatients.ui.assignments.ResidentAssignmentsExportViewModel
 import com.hos.rushdpatients.domain.backup.EncryptedBackupManager
 import com.hos.rushdpatients.domain.export.*
 import com.hos.rushdpatients.domain.report.*
@@ -160,6 +161,11 @@ abstract class ProductionUiFixture {
                                             PatientAssignmentRepository(client.db, client.shifts, client.patients,
                                                 client.doctors, client.authorizer, client.dispatchers), client.doctorMutations,
                                             client.authorizer, client.sync, client.settings, patientPublication, text)
+                                    }
+                                    Routes.RESIDENT_ASSIGNMENTS_EXPORT -> get(store) {
+                                        ResidentAssignmentsExportViewModel(client.context, text,
+                                            PdfAssignmentRenderer(client.context), MediaStoreSaver(), client.doctors,
+                                            client.authorizer, client.projects, client.sessions, display)
                                     }
                                     Routes.DOCTORS -> doctorVm = get(store) { doctorsModel() }
                                     Routes.SETTINGS, Routes.SETTINGS_DETAIL, Routes.PROJECT_SETTINGS, Routes.DATA_MANAGEMENT, Routes.DIAGNOSTICS -> {

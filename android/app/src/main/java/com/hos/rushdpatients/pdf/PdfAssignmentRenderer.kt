@@ -155,6 +155,8 @@ class PdfAssignmentRenderer @Inject constructor(
             usedHeight += rowHeight
         }
         if (pageRows.isNotEmpty()) pages += pageRows
+        val footer = Paint(body).apply { textSize = 6.5f; textAlign = Paint.Align.CENTER }
+        val footerCredit = context.getString(R.string.pdf_assignment_supervision_credit)
         val document = PdfDocument()
         var openPage: PdfDocument.Page? = null
         try {
@@ -182,8 +184,8 @@ class PdfAssignmentRenderer @Inject constructor(
                         width - margin, baseline, legendPaint)
                     baseline += PdfTextWrapper.lineHeight(legendPaint)
                 }
-                val footer = Paint(body).apply { textSize = 6.5f; textAlign = Paint.Align.CENTER }
-                page.canvas.drawText(bidi.unicodeWrap(listOfNotNull(documentLabel, "$pageNumber").joinToString(" • "),
+                val footerText = listOfNotNull(documentLabel, footerCredit, "$pageNumber").joinToString(" • ")
+                page.canvas.drawText(bidi.unicodeWrap(footerText,
                     TextDirectionHeuristics.FIRSTSTRONG_LTR), width / 2f, height - 6f, footer)
                 y = tableTop
             }

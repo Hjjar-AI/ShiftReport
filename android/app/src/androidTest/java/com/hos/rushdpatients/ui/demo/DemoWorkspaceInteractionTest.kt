@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.data.model.ClinicalRole
+import com.hos.rushdpatients.domain.doctor.DoctorTeams
 import com.hos.rushdpatients.domain.report.TextReportBuilder
 import com.hos.rushdpatients.pdf.*
 import com.hos.rushdpatients.testutil.*
@@ -64,7 +65,7 @@ class DemoWorkspaceInteractionTest {
     @Test fun sharedTwoStepReportReviewSurvivesRecreationWithoutSending() {
         drawer()
         for (resource in listOf(R.string.ui_send_report, R.string.ward_save_pdf_online, R.string.sync_upload_data_only,
-            R.string.assignments_export_title)) {
+            R.string.assignments_export_title, R.string.resident_assignments_export_title)) {
             drawerButton(text(resource)).assertDoesNotExist()
         }
         drawerButton(text(R.string.assignment_manage_patients)).assertExists()
@@ -113,8 +114,8 @@ class DemoWorkspaceInteractionTest {
 
     @Test fun sharedAssignmentsDrawerRouteOpensLocalPreviewWithoutReportRoster() {
         val original = repository.state.value
-        val resident = original.doctors.first { it.clinicalRole == ClinicalRole.RESIDENT }
         val supervisor = original.doctors.first { it.clinicalRole == ClinicalRole.SUPERVISOR }
+        val resident = DoctorTeams.assign(original.doctors.first { it.clinicalRole == ClinicalRole.RESIDENT }, supervisor.id)
         val patient = original.patients.first().copy(
             responsibleResidentId = resident.id,
             responsibleSpecialistId = supervisor.id
@@ -165,5 +166,25 @@ class DemoWorkspaceInteractionTest {
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithText(text(R.string.assignment_manage_patients)).assertExists()
         export.assertIsEnabled()
+
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        drawer()
+        drawerButton(text(R.string.assignment_manage_residents)).performScrollTo().performClick()
+        val residentExport = compose.onNode(hasText(text(R.string.resident_assignments_export_title)) and hasClickAction())
+            .assertIsEnabled()
+        val residentRow = compose.onNode(hasText(resident.fullName) and hasClickAction())
+        residentRow.performClick()
+        compose.onNode(hasText(text(R.string.ui_team_management_dialog_001)) and hasClickAction() and inDialog).performClick()
+        residentExport.assertDoesNotExist()
+        save.assertIsEnabled()
+        assertEquals(supervisor.id, repository.state.value.doctors.single { it.id == resident.id }.teamSupervisorId)
+        residentRow.performClick()
+        compose.onNode(hasText(supervisor.fullName) and hasClickAction() and inDialog).performClick()
+        residentExport.assertIsEnabled().performClick()
+        compose.onNode(hasText(text(R.string.resident_assignments_export_preview)) and hasClickAction()).assertIsEnabled()
+        assertEquals(published, repository.published)
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(text(R.string.assignment_manage_residents)).assertExists()
+        residentExport.assertIsEnabled()
     }
 }

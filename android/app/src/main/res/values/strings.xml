@@ -69,7 +69,7 @@
     <string name="doctor_short_name">الاسم المختصر</string>
     <string name="patient_other_notes">ملاحظات أخرى</string>
     <string name="assignment_manage_patients">توزيع المرضى</string>
-    <string name="assignment_manage_residents">توزيع المقيمين</string>
+    <string name="assignment_manage_residents">توزيع الأطباء المقيمين</string>
     <string name="assignment_no_supervisor">دون مشرف</string>
     <string name="assignment_empty_group">لا أسماء في هذه المجموعة</string>
     <string name="assignment_move_member">تغيير مجموعة %1$s</string>
