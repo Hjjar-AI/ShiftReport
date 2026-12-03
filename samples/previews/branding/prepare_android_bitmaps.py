@@ -47,7 +47,7 @@ def thicken_launcher_outline(wordmark):
     lettering = wordmark.copy()
     lettering.putalpha(alpha.filter(ImageFilter.MinFilter(7)))
     outlined = Image.new("RGBA", wordmark.size, "white")
-    outlined.putalpha(alpha.filter(ImageFilter.MaxFilter(3)))
+    outlined.putalpha(alpha.filter(ImageFilter.MaxFilter(13)))
     outlined.alpha_composite(lettering)
     return outlined
 

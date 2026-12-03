@@ -927,7 +927,7 @@
     <string name="resident_assignments_export_title">تصدير توزيع المقيمين (PDF)</string>
     <string name="resident_assignments_export_help">ملف محلي بالأسماء الكاملة للمقيمين، مرتبة تحت أسماء مشرفيهم.</string>
     <string name="resident_assignments_export_preview">معاينة توزيع المقيمين</string>
-    <string name="resident_assignments_export_empty">لا يوجد مقيمون لتصدير توزيعهم</string>
+    <string name="resident_assignments_export_empty">لا يوجد مقيمون ضمن فرق لتصدير توزيعهم</string>
     <string name="resident_assignments_export_saved">تم حفظ توزيع المقيمين</string>
     <string name="resident_assignments_pdf_title">توزيع المقيمين حسب المشرف</string>
     <string name="pdf_assignment_name_too_long">الاسم أو أسماء الفريق أطول من مساحة جدول A5</string>

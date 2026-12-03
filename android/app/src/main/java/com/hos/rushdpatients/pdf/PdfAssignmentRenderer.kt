@@ -15,11 +15,13 @@ import com.hos.rushdpatients.data.model.ClinicalRole
 import com.hos.rushdpatients.domain.doctor.DoctorTeams
 import com.hos.rushdpatients.domain.doctor.ResidentRosterGroup
 import com.hos.rushdpatients.domain.report.ReportSummary
+import com.hos.rushdpatients.util.ShiftDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.time.LocalDate
 import kotlin.coroutines.coroutineContext
 import javax.inject.Inject
 
@@ -41,9 +43,7 @@ class PdfAssignmentRenderer @Inject constructor(
         DoctorTeams.validate(registry)
         require(patients.isNotEmpty()) { "لا يوجد مرضى لتصدير توزيعهم" }
         var number = 1
-        val teams = patients.groupBy { it.responsibleSpecialistId }.toMutableMap()
-        registry.filter { !it.isDeleted && it.clinicalRole == ClinicalRole.SUPERVISOR }.forEach { teams.getOrPut(it.id) { emptyList() } }
-        val groups = teams.map { (supervisorId, members) ->
+        val groups = patients.groupBy { it.responsibleSpecialistId }.map { (supervisorId, members) ->
             coroutineContext.ensureActive()
             val supervisor = supervisorId?.let { doctorNames[it] ?: "مشرف محفوظ" } ?: "بدون مشرف"
             val residents = registry.filter { !it.isDeleted && it.clinicalRole == ClinicalRole.RESIDENT &&
@@ -53,28 +53,25 @@ class PdfAssignmentRenderer @Inject constructor(
                 Name(patient.displayName, number++, PatientAssignmentChange.highlighted(patient, summary.shiftDate))
             }, residents)
         }
-        val reportContext = if (summary.shiftDate != com.hos.rushdpatients.util.ShiftDate.current()) {
-            "مناوبة محفوظة • الفرق حسب السجل الحالي\n" +
-                PdfReportContext.lines(summary, includeShiftDate = false).joinToString("\n")
-        } else null
-        render(groups, "توزيع المرضى حسب المشرف", options, outputFile, documentLabel, reportContext,
+        render(groups, "توزيع المرضى حسب المشرف", summary.shiftDate, options, outputFile, documentLabel,
             context.getString(R.string.pdf_assignment_highlight_legend))
     }
 
     internal suspend fun exportResidentRoster(
-        roster: List<ResidentRosterGroup>, options: PdfExportOptions, outputFile: File, documentLabel: String?
+        roster: List<ResidentRosterGroup>, options: PdfExportOptions, outputFile: File, documentLabel: String?,
+        reportDate: LocalDate = ShiftDate.current()
     ): File = withContext(Dispatchers.IO) {
         require(roster.isNotEmpty()) { context.getString(R.string.resident_assignments_export_empty) }
         val groups = roster.map { team ->
-            Group(team.supervisorName ?: context.getString(R.string.ui_team_management_dialog_001),
-                team.residentNames.map { Name(it) })
+            Group(team.supervisorName, team.residentNames.map { Name(it) })
         }
-        render(groups, context.getString(R.string.resident_assignments_pdf_title), options, outputFile, documentLabel)
+        render(groups, context.getString(R.string.resident_assignments_pdf_title), reportDate,
+            options, outputFile, documentLabel)
     }
 
     private suspend fun render(
-        groups: List<Group>, title: String, options: PdfExportOptions, outputFile: File, documentLabel: String?,
-        contextText: String? = null, legendText: String? = null
+        groups: List<Group>, title: String, reportDate: LocalDate, options: PdfExportOptions,
+        outputFile: File, documentLabel: String?, legendText: String? = null
     ): File {
         val width = PdfPaperSize.A5.widthPoints
         val height = PdfPaperSize.A5.heightPoints
@@ -84,7 +81,6 @@ class PdfAssignmentRenderer @Inject constructor(
         val columnGap = 3f
         val tableWidth = (contentWidth - (columnsPerRow - 1) * columnGap) / columnsPerRow
         val top = 8f
-        val bottomMargin = 14f
         val gap = 6f
         val headerGap = 2f
         val padding = 2f
@@ -104,15 +100,26 @@ class PdfAssignmentRenderer @Inject constructor(
         }
         val documentTitlePaint = Paint(heading).apply { textSize = 13f; textAlign = Paint.Align.CENTER; color = palette.titleHeader }
         val documentTitle = row(title, documentTitlePaint, contentWidth)
-        val legendPaint = Paint(body).apply { textSize = 7.5f }
+        val dateText = "\u200F" + BidiFormatter.getInstance(true).unicodeWrap(
+            ShiftDate.arabicLabel(reportDate, includeShiftPrefix = false), TextDirectionHeuristics.FIRSTSTRONG_RTL
+        )
+        val datePaint = Paint(documentTitlePaint).apply {
+            textSize = 15f
+            textAlign = Paint.Align.LEFT
+        }
+        val dateTop = top + documentTitle.height
+        val legendTop = dateTop + PdfTextWrapper.lineHeight(datePaint) + padding
+        val legendPaint = Paint(heading).apply { color = Color.BLACK }
         val legend = legendText?.let { row(it, legendPaint, contentWidth) }
-        val reportContext = contextText?.let { row(it, body, contentWidth) }
-        val contextHeight = reportContext?.height ?: 0f
-        val timestampPaint = Paint(body).apply { textSize = 7f }
-        val timestampGap = 4f
-        val timestampSpace = timestampGap + PdfTextWrapper.lineHeight(timestampPaint)
-        val tableTop = top + documentTitle.height + contextHeight + (legend?.height ?: 0f) + headerGap
-        val maxTableHeight = height - tableTop - bottomMargin - timestampSpace
+        val footer = Paint(body).apply { textSize = 6.5f; textAlign = Paint.Align.CENTER }
+        val footerCreditPaint = Paint(footer).apply { textSize = documentTitlePaint.textSize }
+        val footerCredit = context.getString(R.string.pdf_assignment_supervision_credit)
+        val footerGap = 2f
+        val footerBaseline = height - 6f
+        val creditBaseline = footerBaseline + footer.fontMetrics.top - footerGap - footerCreditPaint.fontMetrics.bottom
+        val tableBottom = creditBaseline + footerCreditPaint.fontMetrics.top - footerGap
+        val tableTop = legendTop + (legend?.height ?: 0f) + headerGap
+        val maxTableHeight = tableBottom - tableTop
         val fragments = mutableListOf<Team>()
         groups.forEach { group ->
             coroutineContext.ensureActive()
@@ -155,8 +162,6 @@ class PdfAssignmentRenderer @Inject constructor(
             usedHeight += rowHeight
         }
         if (pageRows.isNotEmpty()) pages += pageRows
-        val footer = Paint(body).apply { textSize = 6.5f; textAlign = Paint.Align.CENTER }
-        val footerCredit = context.getString(R.string.pdf_assignment_supervision_credit)
         val document = PdfDocument()
         var openPage: PdfDocument.Page? = null
         try {
@@ -173,25 +178,22 @@ class PdfAssignmentRenderer @Inject constructor(
                     page.canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR), width / 2f, baseline, documentTitlePaint)
                     baseline += PdfTextWrapper.lineHeight(documentTitlePaint)
                 }
-                baseline = top + documentTitle.height + padding - body.fontMetrics.top
-                reportContext?.lines?.forEach { line ->
-                    page.canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR), width - margin, baseline, body)
-                    baseline += PdfTextWrapper.lineHeight(body)
-                }
-                baseline = top + documentTitle.height + contextHeight + padding - legendPaint.fontMetrics.top
+                page.canvas.drawText(dateText, margin, dateTop - datePaint.fontMetrics.top, datePaint)
+                baseline = legendTop + padding - legendPaint.fontMetrics.top
                 legend?.lines?.forEach { line ->
                     page.canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR),
                         width - margin, baseline, legendPaint)
                     baseline += PdfTextWrapper.lineHeight(legendPaint)
                 }
-                val footerText = listOfNotNull(documentLabel, footerCredit, "$pageNumber").joinToString(" • ")
+                page.canvas.drawText(bidi.unicodeWrap(footerCredit, TextDirectionHeuristics.FIRSTSTRONG_LTR),
+                    width / 2f, creditBaseline, footerCreditPaint)
+                val footerText = listOfNotNull(documentLabel, "$pageNumber").joinToString(" • ")
                 page.canvas.drawText(bidi.unicodeWrap(footerText,
-                    TextDirectionHeuristics.FIRSTSTRONG_LTR), width / 2f, height - 6f, footer)
+                    TextDirectionHeuristics.FIRSTSTRONG_LTR), width / 2f, footerBaseline, footer)
                 y = tableTop
             }
-            pages.forEachIndexed { pageIndex, rows ->
+            pages.forEach { rows ->
                 coroutineContext.ensureActive()
-                val lastPage = pageIndex == pages.lastIndex
                 newPage()
                 rows.forEach { tableRow ->
                     coroutineContext.ensureActive()
@@ -238,9 +240,6 @@ class PdfAssignmentRenderer @Inject constructor(
                     }
                     y += rowHeight + gap
                 }
-                if (lastPage) checkNotNull(openPage).canvas.drawText(
-                    bidi.unicodeWrap(PdfReportContext.createdAt(options), TextDirectionHeuristics.FIRSTSTRONG_LTR),
-                    width - margin, y - gap + timestampGap - timestampPaint.fontMetrics.top, timestampPaint)
             }
             openPage?.let { document.finishPage(it) }
             openPage = null

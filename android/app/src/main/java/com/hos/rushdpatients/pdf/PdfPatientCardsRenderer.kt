@@ -466,22 +466,32 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
         if (index) {
             val totalsText = directed(indexSummaryLabel)
             val dateText = clinicalRtl(shiftDateLabel)
-            val dateColumnWidth = (right - left - gap) / 3f
-            val totalsColumnWidth = right - left - gap - dateColumnWidth
-            val headerBasePaint = Paint(heading).apply { textSize = 15f }
-            val headerPaint = PdfTextFitter.fit(headerBasePaint, minimumSize = 1f) { paint ->
-                paint.measureText(totalsText) <= totalsColumnWidth &&
-                    paint.measureText(dateText) <= dateColumnWidth
+            val headerWidth = right - left - gap
+            val minimumDateSize = 10f
+            val dateBasePaint = Paint(heading).apply {
+                textSize = minimumDateSize
+                textAlign = Paint.Align.LEFT
             }
-            // Keep the frame at the height reserved for the previous 16 pt date.
-            val headerHeight = PdfTextWrapper.lineHeight(Paint(heading).apply { textSize = 16f })
-            pageTop = maxOf(pageTop, headerHeight + 2 * titlePadding)
-            val metrics = headerPaint.fontMetrics
+            val totalsWidth = headerWidth - dateBasePaint.measureText(dateText)
+            val totalsPaint = PdfTextFitter.singleLine(
+                totalsText, Paint(heading).apply { textSize = 17f }, totalsWidth, minimumSize = 1f
+            )
+            dateBasePaint.textSize = 15f
+            val dateWidth = headerWidth - totalsPaint.measureText(totalsText)
+            val datePaint = PdfTextFitter.singleLine(
+                dateText, dateBasePaint, dateWidth, minimumSize = minimumDateSize
+            )
+            // Center both labels on a shared baseline in the existing header space.
+            val metrics = if (totalsPaint.textSize >= datePaint.textSize) {
+                totalsPaint.fontMetrics
+            } else {
+                datePaint.fontMetrics
+            }
+            pageTop = maxOf(pageTop, metrics.bottom - metrics.top + titlePadding)
             val baseline = topMargin + (pageTop - metrics.top - metrics.bottom) / 2f
             pageTop += topMargin
-            canvas.drawText(totalsText, right, baseline, headerPaint)
-            headerPaint.textAlign = Paint.Align.LEFT
-            canvas.drawText(dateText, left, baseline, headerPaint)
+            canvas.drawText(totalsText, right, baseline, totalsPaint)
+            canvas.drawText(dateText, left, baseline, datePaint)
         }
         val card = RectF(margin, pageTop, width - margin, cardBottom)
         canvas.drawRoundRect(card, 4f, 4f, fill)

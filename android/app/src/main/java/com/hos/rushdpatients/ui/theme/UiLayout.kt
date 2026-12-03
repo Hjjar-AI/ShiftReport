@@ -7,8 +7,7 @@ object UiLayout {
     val shortWindowHeight = 480.dp
     const val backToTopPatientThreshold = 6
     val setupChoicesMinWidth = 760.dp
-    val splashMaxWidth = 520.dp
-    val aboutMaxWidth = 640.dp
+    val aboutMaxWidth = 520.dp
     val contentMaxWidth = 720.dp
     val fetchPullDistance = 72.dp
     val roundsSwipeDistance = 64.dp

@@ -7,10 +7,11 @@
     <string name="about_subtitle"></string>
     <string name="about_splash_subtitle"></string>
 
-    <string name="about_supervisor_role">طور باستعمال الذكاء الاصطناعي بإشراف:</string>
+    <string name="about_supervisor_role">المطوّر الرئيسي</string>
     <string name="about_supervisor_name">الطبيب محمد علي حجار</string>
+    <string name="about_development_note">التطوير بمساعدة الذكاء الاصطناعي</string>
     <string name="about_technical_role">مساهمة تقنية</string>
-    <string name="about_splash_technical_role">مساهمة تقنية • الأطباء</string>
+    <string name="about_splash_technical_role">@string/about_technical_role</string>
     <string name="about_contributors_prefix">الأطباء:</string>
     <!-- Add/remove an item for each technical contributor; both screens share this list. -->
     <string-array name="about_technical_contributors">

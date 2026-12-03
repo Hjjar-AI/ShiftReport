@@ -4,7 +4,10 @@
 
 | Date | Changes |
 |---|---|
-| 3 Dec 2026 | Thickened the white outline on the Android launcher icons. The regular artwork fills the icon width, and the round artwork fits closely inside the circular mask. |
+| 3 Dec 2026 | Unified the Android About and splash layout, emphasized the main developer, and grouped the technical, original Excel report and tester credits under consistent headings. The splash credits fade in together. |
+| 3 Dec 2026 | Let the Android A5 index date and counts share measured width on one line. Both assignment PDFs show the captured weekday and date at the top without «مناوبة», a saved-date notice or a creation timestamp. Made the patient assignment legend 11 pt bold black and omitted columns for supervisors with no patients. |
+| 3 Dec 2026 | Increased the Android A5 card index totals from 15 pt to 17 pt and kept the date at 15 pt when it fits. Matched the supervision credit to the 13 pt title in both assignment PDFs and omitted unassigned residents from the resident assignment PDF. |
+| 3 Dec 2026 | Widened the white outline around the Android launcher lettering and vowel marks at every density. The regular artwork fills the icon width, and the round artwork fits closely inside the circular mask. Removed superseded branding images. |
 | 3 Dec 2026 | Updated Android report and assignment PDF filenames to use Arabic titles and ISO dates. Report names include the weekday and patient assignment names include the Syrian Arabic month. |
 | 3 Dec 2026 | Added «بإشراف رئاسة المقيمين» to every page of the Android patient and resident assignment PDFs. |
 | 3 Dec 2026 | Matched Android assignment groups to the Add/Edit Patient panel colors, added clearer outlines and updated the resident assignment label to «توزيع الأطباء المقيمين». |

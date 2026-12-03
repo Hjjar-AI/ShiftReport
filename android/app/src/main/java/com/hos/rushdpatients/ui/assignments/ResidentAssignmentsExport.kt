@@ -74,12 +74,14 @@ internal class ResidentAssignmentsExport(
                 val next = withContext(Dispatchers.IO) {
                     val snapshot = capture()
                     require(snapshot.groups.isNotEmpty()) { text(R.string.resident_assignments_export_empty) }
-                    val name = ReportFileNames.pdf(ShiftDate.current(), route = "resident-assignments", demo = simulation)
+                    val reportDate = ShiftDate.current()
+                    val name = ReportFileNames.pdf(reportDate, route = "resident-assignments", demo = simulation)
                     val dir = File(context.cacheDir, "pdf_previews").apply { mkdirs() }
                     val file = File.createTempFile("resident_assignments_", ".pdf", dir)
                     temporary = file
                     renderer.exportResidentRoster(snapshot.groups, PdfExportOptions(appTheme = snapshot.accent), file,
-                        documentLabel = text(R.string.demo_document_label).takeIf { simulation })
+                        documentLabel = text(R.string.demo_document_label).takeIf { simulation },
+                        reportDate = reportDate)
                     check(snapshot.isCurrent()) { text(R.string.ui_report_pdf_workspace_003) }
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file, name)
                     Preview(snapshot, file, ClinicalPdfCache.digest(file), name, uri)
