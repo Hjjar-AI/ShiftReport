@@ -6,6 +6,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import android.text.BidiFormatter
+import android.text.TextDirectionHeuristics
 import androidx.lifecycle.ViewModelStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +25,7 @@ import org.junit.*
 import org.junit.Assert.*
 import org.junit.runner.RunWith
 import java.io.File
+import kotlin.math.roundToInt
 
 /** Real demo adapters/renderers with isolated dummy data; no production repositories or transport. */
 @RunWith(AndroidJUnit4::class)
@@ -231,32 +234,47 @@ class DemoWorkflowDeviceTest {
                 try {
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    val columnStarts = listOf(14, 148, 283)
-                    val gutters = listOf(142, 277)
-                    val header = (16..80).lastOrNull { y ->
-                        columnStarts.all { x -> bitmap.getPixel(x, y) == palette.titleHeader } &&
-                            gutters.all { x -> bitmap.getPixel(x, y) == Color.WHITE }
+                    val columnSamples = listOf(page.width / 4, page.width * 3 / 4)
+                    val blankPositions = listOf(page.width / 10, page.width / 2, page.width * 9 / 10)
+                    val headerBottom = (40..100).lastOrNull { y ->
+                        columnSamples.all { x -> bitmap.getPixel(x, y) == palette.titleHeader } &&
+                            blankPositions.all { x -> bitmap.getPixel(x, y) == Color.WHITE }
                     }
-                    assertNotNull("Two supervisor columns and one unassigned column must have separate headings", header)
-                    val headerBottom = requireNotNull(header)
-                    val nameRows = (headerBottom + 1)..(headerBottom + 32)
-                    for (left in columnStarts) {
+                    assertNotNull("Expected two centered supervisor columns with a gutter", headerBottom)
+                    val bottom = requireNotNull(headerBottom)
+                    val nameRows = (bottom + 1)..(bottom + 32)
+                    for (sample in columnSamples) {
                         assertTrue("Each column must have a resident name beneath its heading", nameRows.any { y ->
-                            (left + 10..left + 115).any { x -> bitmap.getPixel(x, y) == palette.text }
+                            (sample - 45..sample + 45).any { x -> bitmap.getPixel(x, y) == palette.text }
                         })
                     }
-                    val footerPaint = Paint().apply { typeface = PdfFonts(context).regular; textSize = 6.5f }
-                    val credit = context.getString(R.string.pdf_assignment_supervision_credit)
-                    val plainFooterHalfWidth = footerPaint.measureText("$credit • 1") / 2f + 3f
-                    val outerFooter = (0 until page.width).filter { x ->
-                        kotlin.math.abs(x - page.width / 2f) > plainFooterHalfWidth
-                    }
-                    assertTrue("The DEMO label must extend beyond the standard footer", (page.height - 16 until page.height - 2).any { y ->
-                        outerFooter.any { x ->
-                            val pixel = bitmap.getPixel(x, y)
-                            maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 192
-                        }
+                    assertTrue("Unassigned residents must leave the outer table area empty", nameRows.all { y ->
+                        (10 until page.width / 6).all { x -> bitmap.getPixel(x, y) == Color.WHITE } &&
+                            (page.width * 5 / 6 until page.width - 10).all { x -> bitmap.getPixel(x, y) == Color.WHITE }
                     })
+
+                    val bidi = BidiFormatter.getInstance()
+                    val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        typeface = PdfFonts(context).regular
+                        textSize = 6.5f
+                    }
+                    fun assertFooterLine(label: String, text: String, paint: Paint, rows: IntRange) {
+                        val columns = (0 until page.width).filter { x ->
+                            rows.any { y ->
+                                val pixel = bitmap.getPixel(x, y)
+                                maxOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 192
+                            }
+                        }
+                        assertTrue("Missing $label", columns.isNotEmpty())
+                        val measuredWidth = paint.measureText(bidi.unicodeWrap(text, TextDirectionHeuristics.FIRSTSTRONG_LTR))
+                        assertEquals("$label width", measuredWidth, (columns.last() - columns.first() + 1).toFloat(), 5f)
+                    }
+                    val metadataTop = (page.height - 6 + footerPaint.fontMetrics.top).roundToInt()
+                    val credit = context.getString(R.string.pdf_assignment_supervision_credit)
+                    val creditPaint = Paint(footerPaint).apply { textSize = 13f }
+                    assertFooterLine("13 pt supervision credit", credit, creditPaint, (metadataTop - 25) until metadataTop)
+                    val demoLabel = context.getString(R.string.demo_document_label)
+                    assertFooterLine("DEMO label and page number", "$demoLabel • 1", footerPaint, metadataTop until page.height)
                 } finally {
                     bitmap.recycle()
                 }

@@ -37,8 +37,7 @@ class DoctorTeamsTest {
             otherTeam, firstSupervisor, unassigned, firstResident)
         assertEquals(listOf(
             ResidentRosterGroup("أرز مشرف", listOf("أثأب مقيم", "بندق مقيم")),
-            ResidentRosterGroup("بلوط مشرف", listOf("تين مقيم")),
-            ResidentRosterGroup(null, listOf("جوز مقيم", "دردار مقيم"))
+            ResidentRosterGroup("بلوط مشرف", listOf("تين مقيم"))
         ), DoctorTeams.residentRoster(registry))
     }
     @Test fun `patient cover does not reassign team and aliases remap supervisor identity`() {

@@ -5,12 +5,15 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
+import android.text.BidiFormatter
+import android.text.TextDirectionHeuristics
 import androidx.compose.ui.graphics.toArgb
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.data.model.*
 import com.hos.rushdpatients.domain.report.ReportSummary
 import com.hos.rushdpatients.testutil.IsolatedStorageContext
 import com.hos.rushdpatients.ui.theme.LightClinicalColors
+import com.hos.rushdpatients.util.ShiftDate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.*
@@ -109,30 +112,11 @@ class PdfRenderingTest {
         renderAll(export(false, PdfExportOptions()), false, "classic")
     }
     @Test fun a5CardsIncludeIndexAndRenderEveryPatientPage() = runBlocking<Unit> {
-        val indexFile = export(true, PdfExportOptions(paperSize = PdfPaperSize.A5))
+        val indexRows = patients()
+        val reportDate = LocalDate.of(2026, 1, 1)
+        val indexFile = export(true, PdfExportOptions(paperSize = PdfPaperSize.A5), indexRows, reportDate)
         assertTrue(renderAll(indexFile, false) >= 9)
-        PdfRenderer(ParcelFileDescriptor.open(indexFile, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
-            renderer.openPage(0).use { page ->
-                val scale = 3
-                val bitmap = Bitmap.createBitmap(page.width * scale, page.height * scale, Bitmap.Config.ARGB_8888)
-                try {
-                    bitmap.eraseColor(Color.WHITE)
-                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    val left = (4f * 72f / 25.4f + 5f) * scale
-                    val columnWidth = ((page.width - 2 * (4f * 72f / 25.4f + 5f) - 4f) / 3f) * scale
-                    val top = (12f * 72f / 25.4f * scale).roundToInt()
-                    val bottom = ((10f + 12f) * 72f / 25.4f * scale).roundToInt() - 3
-                    fun headerInk(xs: IntRange) = (top until bottom).any { y -> xs.any { x ->
-                        val pixel = bitmap.getPixel(x, y)
-                        minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180
-                    } }
-                    assertTrue("Date digits must remain in their left header slot",
-                        headerInk(left.roundToInt() until (left + columnWidth * .2f).roundToInt()))
-                    assertTrue("Arabic shift heading must appear beside the date in the same slot",
-                        headerInk((left + columnWidth * .8f).roundToInt() until (left + columnWidth).roundToInt()))
-                } finally { bitmap.recycle() }
-            }
-        }
+        assertA5IndexHeader(indexFile, indexRows.size, reportDate)
         val options = PdfExportOptions(paperSize = PdfPaperSize.A5)
         val base = Patient(id = "badges", name = "شاي", sortOrder = 1,
             initialDiagnosis = "تشخيص تجريبي", treatmentPlan = "خطة تجريبية")
@@ -239,64 +223,79 @@ class PdfRenderingTest {
         val row = Patient(id = "weekday", name = "شاي", sortOrder = 1, initialDiagnosis = "تشخيص تجريبي")
         var firstFrameTop: Int? = null
         for (day in 0L..6L) {
-            val file = export(true, PdfExportOptions(paperSize = PdfPaperSize.A5), listOf(row),
-                reportDate = LocalDate.of(2026, 11, 29).plusDays(day))
-            PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
-                renderer.openPage(0).use { page ->
-                    val scale = 3
-                    val bitmap = Bitmap.createBitmap(page.width * scale, page.height * scale, Bitmap.Config.ARGB_8888)
-                    try {
-                        bitmap.eraseColor(Color.WHITE)
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        val margin = 4f * 72f / 25.4f
-                        val left = (margin + 5f) * scale
-                        val width = (page.width - 2 * (margin + 5f) - 4f) / 3f * scale
-                        val top = (12f * 72f / 25.4f * scale).roundToInt()
-                        val frameTop = (22f * 72f / 25.4f * scale).roundToInt()
-                        var minimumInk = Int.MAX_VALUE
-                        var maximumInk = Int.MIN_VALUE
-                        val dateInkRows = mutableSetOf<Int>()
-                        for (y in top until frameTop - 3) {
-                            for (x in left.roundToInt() - 3 until (left + width).roundToInt() + 6) {
-                                val pixel = bitmap.getPixel(x, y)
-                                if (minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180) {
-                                    minimumInk = minOf(minimumInk, x)
-                                    maximumInk = maxOf(maximumInk, x)
-                                    dateInkRows += y
-                                }
-                            }
+            val date = LocalDate.of(2026, 11, 29).plusDays(day)
+            val file = export(true, PdfExportOptions(paperSize = PdfPaperSize.A5), listOf(row), reportDate = date)
+            val frameTop = assertA5IndexHeader(file, 1, date)
+            firstFrameTop?.let { assertEquals("Weekday length must not move the index frame", it, frameTop) }
+            firstFrameTop = frameTop
+        }
+    }
+
+    private fun assertA5IndexHeader(file: File, patientCount: Int, date: LocalDate): Int =
+        PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { renderer ->
+            renderer.openPage(0).use { page ->
+                val scale = 3
+                val bitmap = Bitmap.createBitmap(page.width * scale, page.height * scale, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val margin = 4f * 72f / 25.4f
+                    val left = (margin + 5f) * scale
+                    val right = bitmap.width - left
+                    val top = (12f * 72f / 25.4f * scale).roundToInt()
+                    val frameTop = (22f * 72f / 25.4f * scale).roundToInt()
+                    val headerRows = top until frameTop - 3
+                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        typeface = PdfFonts(context).bold
+                        textSize = 17f
+                    }
+                    val totals = BidiFormatter.getInstance().unicodeWrap(
+                        "المرضى: $patientCount (نفسي: $patientCount) \u00a0•\u00a0مرافقون: 0",
+                        TextDirectionHeuristics.FIRSTSTRONG_LTR
+                    )
+                    val totalsLeft = right - paint.measureText(totals) * scale
+                    val dateText = "\u200F" + BidiFormatter.getInstance(true).unicodeWrap(
+                        ShiftDate.arabicLabel(date), TextDirectionHeuristics.FIRSTSTRONG_RTL
+                    )
+                    paint.textSize = 10f
+                    assertTrue("Fixture should leave room for 17 pt totals and a 10 pt date",
+                        left + paint.measureText(dateText) * scale + 4 * scale <= totalsLeft)
+                    paint.textSize = 15f
+                    val expectedDateWidth = minOf(paint.measureText(dateText) * scale, totalsLeft - left - 4 * scale)
+                    val split = (totalsLeft - 2 * scale).roundToInt()
+                    fun headerInk(xs: IntRange, ys: IntRange): Boolean = ys.any { y -> xs.any { x ->
+                        val pixel = bitmap.getPixel(x, y)
+                        minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180
+                    } }
+                    val dateColumns = (0 until split).filter { x -> headerInk(x..x, headerRows) }
+                    val totalsColumns = (split until bitmap.width).filter { x -> headerInk(x..x, headerRows) }
+                    assertTrue("Missing one or both index labels on $date", dateColumns.isNotEmpty() && totalsColumns.isNotEmpty())
+                    assertEquals("Date begins at the left inset", left, dateColumns.first().toFloat(), 3f * scale)
+                    val dateInkWidth = (dateColumns.last() - dateColumns.first() + 1).toFloat()
+                    assertEquals("Complete date uses the available width", expectedDateWidth, dateInkWidth, 5f * scale)
+                    assertEquals("Totals fill their right-hand area at 17 pt", totalsLeft, totalsColumns.first().toFloat(), 3f * scale)
+                    assertEquals("Totals end at the right inset", right, totalsColumns.last().toFloat(), 3f * scale)
+                    // Glyph bearings and antialiasing can shift the visible edges by a few pixels.
+                    assertTrue("Date and totals need a clear gap", totalsColumns.first() - dateColumns.last() - 1 >= 4 * scale - 3)
+                    assertTrue("Date and totals must occupy the same header row", headerRows.any { y ->
+                        headerInk(dateColumns.first()..dateColumns.last(), y..y) &&
+                            headerInk(totalsColumns.first()..totalsColumns.last(), y..y)
+                    })
+                    val borderX = (margin * scale).roundToInt()
+                    val actualTop = (top until 100 * scale).firstOrNull { y ->
+                        (borderX - 2..borderX + 2).any { x ->
+                            val pixel = bitmap.getPixel(x, y)
+                            Color.red(pixel) in 200..254 && Color.blue(pixel) > Color.red(pixel) && Color.blue(pixel) < 255
                         }
-                        assertTrue("Missing date/header text for weekday $day", minimumInk < maximumInk)
-                        assertTrue("Date moved out of its left slot", minimumInk >= left.roundToInt() - 1)
-                        assertTrue("Weekday overlaps totals", maximumInk <= (left + width).roundToInt() + 1)
-                        assertTrue("Numeric date disappeared", minimumInk < left + width * .2f)
-                        assertTrue("Arabic weekday disappeared", maximumInk > left + width * .5f)
-                        val totalsLeft = (left + width + 4f * scale).roundToInt()
-                        val totalsRight = (page.width * scale - left).roundToInt()
-                        val totalsInkRows = (top until frameTop - 3).filter { y ->
-                            (totalsLeft until totalsRight).any { x ->
-                                val pixel = bitmap.getPixel(x, y)
-                                minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180
-                            }
-                        }
-                        assertTrue("Missing right-hand totals", totalsInkRows.isNotEmpty())
-                        assertTrue("Date and totals must occupy the same header row", totalsInkRows.any(dateInkRows::contains))
-                        val borderX = (margin * scale).roundToInt()
-                        val framePixels = (top until (100 * scale)).filter { y ->
-                            (borderX - 2..borderX + 2).any { x ->
-                                val pixel = bitmap.getPixel(x, y)
-                                Color.red(pixel) in 200..254 && Color.blue(pixel) > Color.red(pixel) && Color.blue(pixel) < 255
-                            }
-                        }
-                        assertTrue("Index frame disappeared", framePixels.isNotEmpty())
-                        val actualTop = framePixels.first()
-                        assertTrue("Index frame moved vertically", actualTop in frameTop - 2..frameTop + 6 * scale)
-                        firstFrameTop?.let { assertEquals("Weekday length must not move the index frame", it, actualTop) }
-                        firstFrameTop = actualTop
-                    } finally { bitmap.recycle() }
+                    }
+                    assertNotNull("Index frame disappeared", actualTop)
+                    val measuredTop = requireNotNull(actualTop)
+                    assertTrue("Index frame moved vertically", measuredTop in frameTop - 2..frameTop + 6 * scale)
+                    measuredTop
+                } finally {
+                    bitmap.recycle()
                 }
             }
         }
-    }
 
 }
