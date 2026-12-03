@@ -2,7 +2,7 @@
 
 Selected source: [`munawib-wordmark-transparent-v6.png`](munawib-wordmark-transparent-v6.png), with the [final spacing prompt](munawib-wordmark-transparent-v6.md). The black custom Arabic wordmark retains tashkīl and a narrow white outline; the launcher label is plain «مناوب». The final sukūn is raised and shifted left, with other vowel marks separated from the lettering. Earlier numbered candidates and their prompts retain the owner's design iterations; they are not active app resources.
 
-[`prepare_android_bitmaps.py`](prepare_android_bitmaps.py) derives transparent `app_wordmark.png`, a padded square `app_launcher_bitmap.png`, and five sizes of regular/round lossless WebP launcher icons. It removes near-transparent generation residue, normalizes opaque pixels, trims empty canvas and resizes without changing the selected letterforms. Originals remain intact. Run with an existing Pillow installation:
+[`prepare_android_bitmaps.py`](prepare_android_bitmaps.py) derives transparent `app_wordmark.png`, two 432 px launcher PNGs, and five sizes of lossless WebP for each launcher shape. It removes near-transparent generation residue, normalizes opaque pixels and trims empty canvas. The launcher art has a slightly thicker white outline. The regular icon fits the full width and the round icon fits within the circular mask. Run with an existing Pillow installation.
 
 ```bash
 python3 samples/previews/branding/prepare_android_bitmaps.py
@@ -12,4 +12,4 @@ python3 samples/previews/branding/prepare_android_bitmaps.py
 
 PNG transparency, resource XML and circular-mask geometry were inspected locally. Android compilation/device appearance and animation acceptance are tracked only in the [handoff](../../../docs/status/testing-handoff.md).
 
-[`android-branding-preview.png`](android-branding-preview.png) composites the prepared wordmark and launcher bitmap on light/dark backgrounds; it is an asset preview, not an Android screenshot. Local source-only inspection receipt: `local/verification/android-branding-2026-11-04/source-checks.json`.
+[`android-branding-preview.png`](android-branding-preview.png) shows the wordmark and both launcher variants on light and dark backgrounds. The original source inspection receipt is at `local/verification/android-branding-2026-11-04/source-checks.json`.

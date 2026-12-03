@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/app_launcher_bitmap"
+    android:src="@drawable/app_launcher_round_bitmap"
     android:gravity="fill"
     android:filter="true" />

@@ -4,6 +4,7 @@
 
 | Date | Changes |
 |---|---|
+| 3 Dec 2026 | Thickened the white outline on the Android launcher icons. The regular artwork fills the icon width, and the round artwork fits closely inside the circular mask. |
 | 3 Dec 2026 | Updated Android report and assignment PDF filenames to use Arabic titles and ISO dates. Report names include the weekday and patient assignment names include the Syrian Arabic month. |
 | 3 Dec 2026 | Added «بإشراف رئاسة المقيمين» to every page of the Android patient and resident assignment PDFs. |
 | 3 Dec 2026 | Matched Android assignment groups to the Add/Edit Patient panel colors, added clearer outlines and updated the resident assignment label to «توزيع الأطباء المقيمين». |
