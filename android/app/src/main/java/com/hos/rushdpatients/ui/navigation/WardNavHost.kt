@@ -37,6 +37,24 @@ fun WardNavHost(
     navController: NavHostController = rememberNavController()
 ) {
     val fadeMillis = if (LocalUiPreferences.current.reducedMotion) 0 else UiMotion.contentFadeMillis
+    fun navigation(onOpenReport: (String) -> Unit) = WardNavigation(
+        onOpenReport = onOpenReport,
+        onOpenDeliveryHistory = { shiftId -> navController.navigate(Routes.deliveryHistory(shiftId)) },
+        onOpenAssignments = { shiftId ->
+            if (session.isAdmin) navController.navigate(Routes.assignments(shiftId)) { launchSingleTop = true }
+        },
+        onOpenPatientAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.patientAssignments(shiftId)) },
+        onOpenResidentAssignments = { if (session.isAdmin) navController.navigate(Routes.RESIDENT_ASSIGNMENTS) },
+        onOpenAdmin = { navController.navigate(Routes.ADMIN) },
+        onOpenDoctors = { if (session.isAdmin) navController.navigate(Routes.DOCTORS) },
+        onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+        onOpenDataManagement = { navController.navigate(Routes.DATA_MANAGEMENT) },
+        onOpenAbout = { navController.navigate(Routes.ABOUT) },
+        onOpenGuide = { navController.navigate(Routes.GUIDE) },
+        onOpenProject = { navController.navigate(Routes.PROJECT_SETTINGS) },
+        onOpenWorkspace = { navController.navigate(Routes.settingsWorkspace(it.name)) }
+    )
+    val wardNavigation = navigation { shiftId -> navController.navigate(Routes.reportPreview(shiftId)) }
     NavHost(
         navController = navController,
         startDestination = Routes.WARD,
@@ -49,21 +67,7 @@ fun WardNavHost(
             WardScreen(
                 isAdmin = session.isAdmin,
                 currentDoctorId = session.doctorId,
-                navigation = WardNavigation(onOpenReport = { shiftId ->
-                    navController.navigate(Routes.reportPreview(shiftId))
-                },
-                onOpenDeliveryHistory = { shiftId -> navController.navigate(Routes.deliveryHistory(shiftId)) },
-                onOpenAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.assignments(shiftId)) },
-                onOpenPatientAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.patientAssignments(shiftId)) },
-                onOpenResidentAssignments = { if (session.isAdmin) navController.navigate(Routes.RESIDENT_ASSIGNMENTS) },
-                onOpenAdmin = { navController.navigate(Routes.ADMIN) },
-                onOpenDoctors = { if (session.isAdmin) navController.navigate(Routes.DOCTORS) },
-                onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                onOpenDataManagement = { navController.navigate(Routes.DATA_MANAGEMENT) },
-                onOpenAbout = { navController.navigate(Routes.ABOUT) },
-                onOpenGuide = { navController.navigate(Routes.GUIDE) },
-                onOpenProject = { navController.navigate(Routes.PROJECT_SETTINGS) },
-                onOpenWorkspace = { navController.navigate(Routes.settingsWorkspace(it.name)) })
+                navigation = wardNavigation
             )
         }
 
@@ -97,19 +101,7 @@ fun WardNavHost(
             WardScreen(isAdmin = session.isAdmin, currentDoctorId = session.doctorId,
                 patientFilterIds = entry.arguments?.getString("ids").orEmpty().split(',').filter(String::isNotBlank).toSet(),
                 reviewShiftId = entry.arguments?.getString("shiftId"), onBackToPreview = ::back,
-                navigation = WardNavigation(onOpenReport = { back() },
-                    onOpenDeliveryHistory = { shiftId -> navController.navigate(Routes.deliveryHistory(shiftId)) },
-                    onOpenAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.assignments(shiftId)) },
-                    onOpenPatientAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.patientAssignments(shiftId)) },
-                    onOpenResidentAssignments = { if (session.isAdmin) navController.navigate(Routes.RESIDENT_ASSIGNMENTS) },
-                    onOpenAdmin = { navController.navigate(Routes.ADMIN) },
-                    onOpenDoctors = { if (session.isAdmin) navController.navigate(Routes.DOCTORS) },
-                    onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                    onOpenDataManagement = { navController.navigate(Routes.DATA_MANAGEMENT) },
-                    onOpenAbout = { navController.navigate(Routes.ABOUT) },
-                    onOpenGuide = { navController.navigate(Routes.GUIDE) },
-                    onOpenProject = { navController.navigate(Routes.PROJECT_SETTINGS) },
-                    onOpenWorkspace = { navController.navigate(Routes.settingsWorkspace(it.name)) }))
+                navigation = navigation { back() })
         }
 
         composable(Routes.ASSIGNMENTS, arguments = listOf(
@@ -121,9 +113,11 @@ fun WardNavHost(
             }
         }
 
-        composable(Routes.PATIENT_ASSIGNMENTS, arguments = listOf(navArgument("shiftId") { type = NavType.StringType })) {
+        composable(Routes.PATIENT_ASSIGNMENTS, arguments = listOf(navArgument("shiftId") { type = NavType.StringType })) { entry ->
             AdminRoute(session.isAdmin, { navController.popBackStack() }) {
-                AssignmentManagementScreen(onBack = { navController.popBackStack() })
+                val shiftId = requireNotNull(entry.arguments?.getString("shiftId"))
+                AssignmentManagementScreen(onBack = { navController.popBackStack() },
+                    onOpenExport = { wardNavigation.onOpenAssignments(shiftId) })
             }
         }
         composable(Routes.RESIDENT_ASSIGNMENTS) {

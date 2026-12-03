@@ -63,10 +63,12 @@ class DemoWorkspaceInteractionTest {
 
     @Test fun sharedTwoStepReportReviewSurvivesRecreationWithoutSending() {
         drawer()
-        for (resource in listOf(R.string.ui_send_report, R.string.ward_save_pdf_online, R.string.sync_upload_data_only)) {
+        for (resource in listOf(R.string.ui_send_report, R.string.ward_save_pdf_online, R.string.sync_upload_data_only,
+            R.string.assignments_export_title)) {
             drawerButton(text(resource)).assertDoesNotExist()
         }
-        drawerButton(text(R.string.assignments_export_title)).assertExists()
+        drawerButton(text(R.string.assignment_manage_patients)).assertExists()
+        drawerButton(text(R.string.assignment_manage_residents)).assertExists()
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle)).assertIsNotDisplayed()
         compose.onNode(hasText(text(R.string.ward_save_pdf_online)) and hasClickAction()).performClick()
@@ -117,12 +119,19 @@ class DemoWorkspaceInteractionTest {
             responsibleResidentId = resident.id,
             responsibleSpecialistId = supervisor.id
         )
+        val published = original.copy(doctors = listOf(resident, supervisor),
+            patients = listOf(patient), actorId = resident.id, shiftDoctorIds = emptyList())
         main {
-            repository.state.value = original.copy(doctors = listOf(resident, supervisor),
-                patients = listOf(patient), actorId = resident.id, shiftDoctorIds = emptyList())
+            repository.state.value = published
+            repository.publish(published)
         }
         drawer()
+        drawerButton(text(R.string.assignments_export_title)).assertDoesNotExist()
         drawerButton(text(R.string.assignment_manage_patients)).performScrollTo().performClick()
+        val export = compose.onNode(hasText(text(R.string.assignments_export_title)) and hasClickAction())
+            .assertIsEnabled()
+        val pendingPublication = compose.onNodeWithText(text(R.string.assignment_pending_publication))
+        pendingPublication.assertDoesNotExist()
         val handle = compose.onNodeWithContentDescription(text(R.string.assignment_move_member, patient.displayName))
             .assertIsDisplayed()
         val emptyGroup = compose.onNodeWithText(text(R.string.assignment_no_supervisor)).assertIsDisplayed()
@@ -130,18 +139,31 @@ class DemoWorkspaceInteractionTest {
             handle.fetchSemanticsNode().boundsInRoot.center.y
         handle.performTouchInput { swipe(center, center + Offset(0f, distance), durationMillis = 450) }
         val save = compose.onNodeWithText(text(R.string.ui_save)).assertIsEnabled()
+        export.assertDoesNotExist()
         assertEquals(supervisor.id, repository.state.value.patients.single().responsibleSpecialistId)
         save.performClick()
         compose.waitUntil(10000) { repository.state.value.patients.single().responsibleSpecialistId == null }
         assertEquals(resident.id, repository.state.value.patients.single().responsibleResidentId)
+        val inDialog = hasAnyAncestor(isDialog())
+        val confirmPublication = compose.onNode(hasText(text(R.string.sync_publish_confirm)) and hasClickAction() and inDialog)
+        val cancelPublication = compose.onNode(hasText(text(R.string.ui_cancel)) and hasClickAction() and inDialog)
+        confirmPublication.assertIsEnabled()
+        assertEquals(published, repository.published)
+        cancelPublication.performClick()
+        assertNull(repository.state.value.patients.single().responsibleSpecialistId)
+        assertEquals(published, repository.published)
+        pendingPublication.assertExists()
+        compose.onNode(hasText(text(R.string.assignment_review_publication)) and hasClickAction()).performClick()
+        confirmPublication.assertIsEnabled()
+        cancelPublication.performClick()
         assertTrue(context.filesDir.listFiles().orEmpty().isEmpty())
-        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        main { repository.state.value = original.copy(shiftDoctorIds = emptyList()) }
-        drawer()
-        drawerButton(text(R.string.assignments_export_title)).performScrollTo().performClick()
-        compose.onNodeWithText(text(R.string.assignments_export_title)).assertExists()
+        export.assertIsEnabled().performClick()
+        compose.onNodeWithText(text(R.string.assignments_export_preview)).assertIsEnabled()
         assertTrue(vm.report.state.value.doctors.isEmpty())
         assertTrue(vm.report.state.value.deliveryRecords.isEmpty())
         assertTrue(context.filesDir.listFiles().orEmpty().isEmpty())
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.onNodeWithText(text(R.string.assignment_manage_patients)).assertExists()
+        export.assertIsEnabled()
     }
 }

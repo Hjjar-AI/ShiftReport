@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.rememberUiStrings
+import com.hos.rushdpatients.ui.theme.UiBorder
 import com.hos.rushdpatients.ui.theme.UiSpacing
 
 /** A tap opens confirmation/review, never publishes directly. Long press remains an equivalent shortcut. */
@@ -58,6 +59,7 @@ private fun TransferAction(label: String, icon: ImageVector, enabled: Boolean, o
     val containerAlpha = UiOpacity.transferContainer * UiOpacity.content(enabled)
     val contentColor = if (enabled) scheme.primary else scheme.onSurface.copy(alpha = UiOpacity.disabledContent)
     Surface(modifier = modifier, shape = MaterialTheme.shapes.small,
+        border = UiBorder.stroke(),
         color = scheme.primary.copy(alpha = containerAlpha).compositeOver(scheme.surface),
         contentColor = contentColor) {
         Box(Modifier.combinedClickable(enabled = enabled, role = Role.Button,

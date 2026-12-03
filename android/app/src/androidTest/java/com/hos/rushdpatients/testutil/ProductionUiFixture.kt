@@ -74,6 +74,7 @@ abstract class ProductionUiFixture {
     private lateinit var ledger: ReportDeliveryLedger
     private lateinit var sender: ReportSender
     private lateinit var csv: PatientCsvExporter
+    private lateinit var patientPublication: PatientPublicationStatus
     private lateinit var bootstrap: BootstrapManager
     private lateinit var connections: ProjectConnectionManager
     private lateinit var localPins: LocalPinLoginManager
@@ -110,6 +111,7 @@ abstract class ProductionUiFixture {
         sender = ReportSender(client.context, ProjectDataCipher(client.projects, client.dispatchers), client.telegram,
             client.topics, client.shifts, client.audit, client.doctors, ledger)
         csv = PatientCsvExporter(client.context, client.shifts, client.patients, client.doctors, MediaStoreSaver(), client.dispatchers)
+        patientPublication = PatientPublicationStatus(client.shifts, client.patients, client.doctors, client.settings, client.dispatchers)
         bootstrap = BootstrapManager(client.context, client.telegram, client.topics, server.json, client.doctors)
     }
     protected fun onMain(action: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync { action() }
@@ -156,7 +158,8 @@ abstract class ProductionUiFixture {
                                         val handle = SavedStateHandle(mapOf("shiftId" to arguments?.getString("shiftId")))
                                         AssignmentManagementViewModel(handle, client.doctors, client.patients,
                                             PatientAssignmentRepository(client.db, client.shifts, client.patients,
-                                                client.doctors, client.authorizer, client.dispatchers), client.doctorMutations)
+                                                client.doctors, client.authorizer, client.dispatchers), client.doctorMutations,
+                                            client.authorizer, client.sync, client.settings, patientPublication, text)
                                     }
                                     Routes.DOCTORS -> doctorVm = get(store) { doctorsModel() }
                                     Routes.SETTINGS, Routes.SETTINGS_DETAIL, Routes.PROJECT_SETTINGS, Routes.DATA_MANAGEMENT, Routes.DIAGNOSTICS -> {
@@ -180,7 +183,7 @@ abstract class ProductionUiFixture {
     }
     private fun wardModel() = WardViewModel(text, client.context, client.shifts, client.patients, client.wardMutations,
         client.doctors, client.sync, client.settings, csv, client.cursors, client.sessions,
-        server.json, ledger, PatientPublicationStatus(client.shifts, client.patients, client.doctors, client.settings, client.dispatchers), client.projects)
+        server.json, ledger, patientPublication, client.projects)
     private fun reportModel(id: String): ReportPreviewViewModel {
         val classic = PdfReportExporter(client.context)
         return ReportPreviewViewModel(text, SavedStateHandle(mapOf("shiftId" to id)), client.context, client.reports,
@@ -192,8 +195,7 @@ abstract class ProductionUiFixture {
         client.doctorMutations, client.audit, client.sync, client.authorizer,
         PendingExportStore(client.context, client.dispatchers), SavedStateHandle())
     private fun settingsModel() = SettingsViewModel(text, client.context, client.settings, display, client.doctors, client.doctorMutations,
-        client.shifts, client.patients, client.cursors, client.sessions, client.sync,
-        PatientPublicationStatus(client.shifts, client.patients, client.doctors, client.settings, client.dispatchers),
+        client.shifts, client.patients, client.cursors, client.sessions, client.sync, patientPublication,
         EmptyStartCoordinator(client.context, client.db, client.settings, client.shifts, client.cursors, client.audit,
             client.doctorSync, client.remote, client.telegram, client.topics, client.dispatchers), csv, BiometricHelper(client.context),
         EncryptedBackupManager(client.context, client.db, client.shifts, client.patients, client.doctors, client.settings, client.dispatchers),

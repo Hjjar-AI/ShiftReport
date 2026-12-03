@@ -78,4 +78,9 @@
     <string name="assignment_discard_message">ستفقد تغييرات التوزيع التي لم تحفظها.</string>
     <string name="assignment_review_move">%1$s\nمن %2$s إلى %3$s</string>
     <string name="assignment_missing_resident">مقيم غير متاح</string>
+    <string name="assignment_pending_publication">حُفظ محليًا، بانتظار النشر</string>
+    <string name="assignment_review_publication">مراجعة النشر</string>
+    <string name="assignment_publication_progress">جارٍ النشر على الشبكة…</string>
+    <string name="assignment_publication_failed">تعذر النشر</string>
+    <string name="demo_publish_registry_review">DEMO — سيُحفظ سجل الأطباء الكامل داخل الذاكرة فقط. لن يُرفع أي ملف.</string>
 </resources>

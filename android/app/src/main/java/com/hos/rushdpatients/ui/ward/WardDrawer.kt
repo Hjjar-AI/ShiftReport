@@ -1,6 +1,7 @@
 package com.hos.rushdpatients.ui.ward
 
 import com.hos.rushdpatients.ui.components.AppCollapsibleSection
+import com.hos.rushdpatients.ui.components.AppOutlinedButton
 import com.hos.rushdpatients.ui.components.AppText
 
 import com.hos.rushdpatients.ui.components.AppIcons
@@ -49,7 +50,7 @@ import com.hos.rushdpatients.ui.theme.UiOpacity
 import com.hos.rushdpatients.ui.theme.UiSpacing
 
 internal enum class WardDrawerAction {
-    REPORT, DELIVERY_HISTORY, ASSIGNMENTS, PATIENT_ASSIGNMENTS, RESIDENT_ASSIGNMENTS, SETTINGS, DATA_MANAGEMENT,
+    REPORT, DELIVERY_HISTORY, PATIENT_ASSIGNMENTS, RESIDENT_ASSIGNMENTS, SETTINGS, DATA_MANAGEMENT,
     RECYCLE_BIN, ADMIN, PROJECT, ABOUT, GUIDE,
     FILES, BACKUP, INVITATIONS, DESTINATIONS, RESET, DIAGNOSTICS
 }
@@ -118,15 +119,14 @@ internal fun WardDrawer(
                     verticalArrangement = Arrangement.spacedBy(UiSpacing.screen)) {
                     if (isAdmin) {
                         DrawerSectionLabel(uiText(R.string.drawer_quick_actions))
-                        com.hos.rushdpatients.ui.components.AppOutlinedButton(
-                            onClick = { onAction(WardDrawerAction.ASSIGNMENTS) }, enabled = state.shift != null,
+                        AppOutlinedButton(
+                            onClick = { onAction(WardDrawerAction.PATIENT_ASSIGNMENTS) }, enabled = state.shift != null,
                             modifier = Modifier.fillMaxWidth()) {
-                            AppText(uiText(R.string.assignments_export_title))
+                            AppText(uiText(R.string.assignment_manage_patients))
                         }
-                        WardDrawerRow(uiText(R.string.assignment_manage_patients), AppIcons.Person,
-                            enabled = state.shift != null) { onAction(WardDrawerAction.PATIENT_ASSIGNMENTS) }
-                        WardDrawerRow(uiText(R.string.assignment_manage_residents), AppIcons.Groups) {
-                            onAction(WardDrawerAction.RESIDENT_ASSIGNMENTS)
+                        AppOutlinedButton(onClick = { onAction(WardDrawerAction.RESIDENT_ASSIGNMENTS) },
+                            modifier = Modifier.fillMaxWidth()) {
+                            AppText(uiText(R.string.assignment_manage_residents))
                         }
                         com.hos.rushdpatients.ui.components.AppDivider()
                     }

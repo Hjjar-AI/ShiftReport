@@ -468,7 +468,7 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
             val dateText = clinicalRtl(shiftDateLabel)
             val dateColumnWidth = (right - left - gap) / 3f
             val totalsColumnWidth = right - left - gap - dateColumnWidth
-            val headerBasePaint = Paint(heading).apply { textSize = 13f }
+            val headerBasePaint = Paint(heading).apply { textSize = 14f }
             val headerPaint = PdfTextFitter.fit(headerBasePaint, minimumSize = 1f) { paint ->
                 paint.measureText(totalsText) <= totalsColumnWidth &&
                     paint.measureText(dateText) <= dateColumnWidth

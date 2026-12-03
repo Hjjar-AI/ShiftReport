@@ -48,8 +48,10 @@ import com.hos.rushdpatients.ui.components.AppDialogDismissAction
 import com.hos.rushdpatients.ui.components.AppDialogHeader
 import com.hos.rushdpatients.ui.components.AppIconButton
 import com.hos.rushdpatients.ui.components.AppIcons
+import com.hos.rushdpatients.ui.components.AppLoadingSize
 import com.hos.rushdpatients.ui.components.AppLoadingState
 import com.hos.rushdpatients.ui.components.AppNotice
+import com.hos.rushdpatients.ui.components.AppOutlinedButton
 import com.hos.rushdpatients.ui.components.AppText
 import com.hos.rushdpatients.ui.components.AppTopBar
 import com.hos.rushdpatients.ui.components.ConfirmDialog
@@ -60,16 +62,25 @@ import com.hos.rushdpatients.ui.components.rememberUiStrings
 import com.hos.rushdpatients.ui.components.scrollWhileDragging
 import com.hos.rushdpatients.ui.components.verticalEdgeScrollFraction
 import com.hos.rushdpatients.ui.components.verticalListDrag
+import com.hos.rushdpatients.ui.doctors.DoctorRegistryReviewDialog
 import com.hos.rushdpatients.ui.theme.UiShape
 import com.hos.rushdpatients.ui.theme.UiSpacing
+import com.hos.rushdpatients.ui.ward.WardPublicationReviewDialog
 import kotlin.math.roundToInt
 
 internal typealias SaveAssignments = (List<Doctor>, Map<String, String?>) -> Unit
 
 @Composable
-internal fun AssignmentManagementScreen(onBack: () -> Unit, viewModel: AssignmentManagementViewModel = hiltViewModel()) {
+internal fun AssignmentManagementScreen(
+    onBack: () -> Unit,
+    onOpenExport: (() -> Unit)? = null,
+    viewModel: AssignmentManagementViewModel = hiltViewModel()
+) {
     val data by viewModel.data.collectAsStateWithLifecycle()
-    AssignmentWorkspace(viewModel.kind, data, viewModel.draft, onBack, viewModel::save)
+    val pendingPublication by viewModel.hasPendingPublication.collectAsStateWithLifecycle()
+    AssignmentWorkspace(viewModel.kind, data, viewModel.draft, viewModel.publication, pendingPublication,
+        onBack = onBack, onSave = viewModel::save, onReviewPublication = viewModel::reviewPublication,
+        onOpenExport = onOpenExport)
 }
 
 private data class AssignmentGroup(val id: String?, val label: String)
@@ -81,8 +92,13 @@ internal fun AssignmentWorkspace(
     kind: AssignmentKind,
     data: AssignmentPageData?,
     draft: AssignmentDraft,
+    publication: AssignmentPublication,
+    hasPendingPublication: Boolean,
     onBack: () -> Unit,
-    onSave: SaveAssignments
+    onSave: SaveAssignments,
+    onReviewPublication: () -> Unit,
+    onOpenExport: (() -> Unit)? = null,
+    simulation: Boolean = false
 ) {
     val text = rememberUiStrings()
     var discard by remember { mutableStateOf(false) }
@@ -90,8 +106,9 @@ internal fun AssignmentWorkspace(
     var review by remember { mutableStateOf<TeamReview?>(null) }
     val drag = remember { AssignmentDrag() }
     val dragging by remember(drag) { derivedStateOf { drag.active != null } }
+    val busy = draft.saving || publication.busy
     val back: () -> Unit = {
-        if (!draft.saving) {
+        if (!busy) {
             when {
                 drag.active != null -> drag.end(cancelled = true)
                 draft.moves.isEmpty() -> onBack()
@@ -127,29 +144,49 @@ internal fun AssignmentWorkspace(
             })
         }
     }
-    Scaffold(topBar = { AppTopBar(text(kind.title), onBack = back, backEnabled = !draft.saving) }) { padding ->
+    Scaffold(topBar = { AppTopBar(text(kind.title), onBack = back, backEnabled = !busy) }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).readingPaneWidth().padding(UiSpacing.screen),
             verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
             draft.issue?.let { AppNotice(it, kind = NoticeKind.ERROR) }
             if (data == null) {
                 if (draft.issue == null) AppLoadingState(text(R.string.assignment_loading))
             } else {
+                val publicationProgress = publication.progress
+                val publicationIssue = publication.issue
+                val publicationResult = publication.result
+                if (publicationProgress != null) {
+                    AppLoadingState(text(publicationProgress), size = AppLoadingSize.INLINE)
+                } else if (publicationResult == R.string.sync_publication_bookkeeping_warning) {
+                    AppNotice(text(publicationResult), kind = NoticeKind.WARNING, compact = true)
+                } else if (hasPendingPublication || publicationIssue != null) {
+                    val notice = listOfNotNull(
+                        text(R.string.assignment_pending_publication).takeIf { hasPendingPublication }, publicationIssue
+                    ).joinToString("\n")
+                    AppNotice(notice, kind = NoticeKind.WARNING, compact = true,
+                        actionLabel = text(R.string.assignment_review_publication), onAction = onReviewPublication,
+                        actionEnabled = moves.isEmpty() && !busy && !dragging)
+                } else if (publicationResult != null) {
+                    AppNotice(text(publicationResult), kind = NoticeKind.SUCCESS, compact = true)
+                }
                 AssignmentGroups(
                     modifier = Modifier.weight(1f),
                     groups = groups,
                     members = membersByGroup,
                     drag = drag,
-                    enabled = !draft.saving,
+                    enabled = !busy,
                     onSelect = { selecting = it },
                     onDrop = draft::move
                 )
-                LoadingButton(
-                    text = text(R.string.ui_save),
-                    loading = draft.saving,
-                    enabled = moves.isNotEmpty() && !dragging && !draft.saving,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = ::save
-                )
+                if (onOpenExport != null && moves.isEmpty() && !draft.saving) {
+                    AppOutlinedButton(onClick = onOpenExport, enabled = !dragging && !busy,
+                        modifier = Modifier.fillMaxWidth()) {
+                        AppText(text(R.string.assignments_export_title))
+                    }
+                } else {
+                    LoadingButton(text = text(R.string.ui_save), loading = draft.saving,
+                        enabled = moves.isNotEmpty() && !dragging && !busy,
+                        modifier = Modifier.fillMaxWidth(), onClick = ::save)
+                }
             }
         }
     }
@@ -197,6 +234,15 @@ internal fun AssignmentWorkspace(
             onConfirm = { draft.clear(); discard = false; onBack() },
             onDismiss = { discard = false }
         )
+    }
+    when (val reviewed = publication.review) {
+        is AssignmentPublicationReview.Ward -> WardPublicationReviewDialog(
+            reviewed.text, publication::confirm, publication::dismissReview, simulation = simulation)
+        is AssignmentPublicationReview.Registry -> DoctorRegistryReviewDialog(
+            action = "publish", registryReview = reviewed.doctors, pendingSummary = reviewed.summary,
+            reviewCurrent = data?.doctors == reviewed.doctors, busy = publication.busy,
+            onConfirm = publication::confirm, onDismiss = publication::dismissReview, simulation = simulation)
+        null -> Unit
     }
 }
 

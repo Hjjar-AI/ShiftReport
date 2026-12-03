@@ -22,11 +22,14 @@ import com.hos.rushdpatients.domain.patient.PatientAssignmentChange
 import com.hos.rushdpatients.domain.patient.PatientDoctorAssignments
 import com.hos.rushdpatients.ui.assignments.AssignmentDraft
 import com.hos.rushdpatients.ui.assignments.AssignmentKind
+import com.hos.rushdpatients.ui.assignments.AssignmentPublication
+import com.hos.rushdpatients.ui.assignments.AssignmentPublicationReview
 import com.hos.rushdpatients.domain.report.ReportSummary
 import com.hos.rushdpatients.domain.sort.PatientComparators
 import com.hos.rushdpatients.domain.sort.SortSpec
 import com.hos.rushdpatients.domain.task.PatientTasks
 import com.hos.rushdpatients.pdf.PdfReportExporter
+import com.hos.rushdpatients.sync.KnownShiftSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -77,6 +80,7 @@ class DemoWardViewModel @Inject constructor(
     textReportBuilder: com.hos.rushdpatients.domain.report.TextReportBuilder
 ) : ViewModel() {
     private val assignmentDrafts = AssignmentKind.entries.associateWith { AssignmentDraft() }
+    private val assignmentPublications = AssignmentKind.entries.associateWith { AssignmentPublication(viewModelScope, uiText) }
     internal val editor = com.hos.rushdpatients.ui.ward.WardEditorState()
     private val _state = repository.state
     internal val state = _state.asStateFlow()
@@ -253,6 +257,10 @@ class DemoWardViewModel @Inject constructor(
     internal fun endSession() {
         editor.clear(); editDrafts.clear(); pendingPublication = null
         assignmentDrafts.values.forEach(AssignmentDraft::clear)
+        assignmentPublications.values.forEach { publication ->
+            publication.dismissReview()
+            publication.clearFeedback()
+        }
         report.reset(); repository.reset(); doctors.reset()
     }
     internal fun reset() {
@@ -268,9 +276,15 @@ class DemoWardViewModel @Inject constructor(
     }
     internal fun dismissMessage() = _state.update { it.copy(message = null) }
     internal fun assignmentDraft(kind: AssignmentKind): AssignmentDraft = assignmentDrafts.getValue(kind)
+    internal fun assignmentPublication(kind: AssignmentKind): AssignmentPublication = assignmentPublications.getValue(kind)
+
+    internal fun hasPendingAssignmentPublication(kind: AssignmentKind, snapshot: DemoWardState): Boolean =
+        if (kind == AssignmentKind.PATIENTS) repository.changes(snapshot).pending else snapshot.doctors != repository.registry
 
     internal fun saveAssignments(kind: AssignmentKind, expected: List<Doctor>, moves: Map<String, String?>) {
         val draft = assignmentDraft(kind)
+        val publication = assignmentPublication(kind)
+        if (publication.busy || publication.review != null || moves.isEmpty()) return
         val current = _state.value
         try {
             if (kind == AssignmentKind.RESIDENTS) {
@@ -296,7 +310,49 @@ class DemoWardViewModel @Inject constructor(
             draft.clear()
         } catch (error: Exception) {
             draft.issue = error.message ?: "تعذر حفظ التوزيع"
+            return
         }
+        reviewAssignmentPublication(kind)
+    }
+
+    internal fun reviewAssignmentPublication(kind: AssignmentKind) {
+        if (assignmentDraft(kind).moves.isNotEmpty()) return
+        assignmentPublication(kind).prepare {
+            val snapshot = _state.value
+            if (kind == AssignmentKind.PATIENTS) {
+                val doctorNames = snapshot.names
+                val summary = buildString {
+                    appendLine(uiText(R.string.demo_publish_review))
+                    snapshot.ordered.forEach { patient ->
+                        val supervisor = patient.responsibleSpecialistId?.let(doctorNames::get)
+                        appendLine("${patient.displayName} · ${supervisor ?: uiText(R.string.assignment_no_supervisor)}")
+                    }
+                }
+                AssignmentPublicationReview.Ward(summary) {
+                    val current = requireCurrentAssignmentPublication(snapshot)
+                    val settingsChanged = current.shiftDoctorIds != snapshot.shiftDoctorIds || current.sort != snapshot.sort
+                    check(!KnownShiftSnapshot.changes(current.ordered, snapshot.ordered, settingsChanged).pending) {
+                        uiText(R.string.demo_review_changed)
+                    }
+                    repository.publish(snapshot)
+                    R.string.demo_publish_complete
+                }
+            } else {
+                AssignmentPublicationReview.Registry(snapshot.doctors, summary = null) {
+                    requireCurrentAssignmentPublication(snapshot)
+                    repository.publishDoctors(snapshot.doctors)
+                    R.string.demo_publish_complete
+                }
+            }
+        }
+    }
+
+    private fun requireCurrentAssignmentPublication(snapshot: DemoWardState): DemoWardState {
+        val current = _state.value
+        check(current.shiftId == snapshot.shiftId && current.actorId == snapshot.actorId && current.doctors == snapshot.doctors) {
+            uiText(R.string.demo_review_changed)
+        }
+        return current
     }
 
     internal fun message(value: String) = _state.update { it.copy(message = value) }

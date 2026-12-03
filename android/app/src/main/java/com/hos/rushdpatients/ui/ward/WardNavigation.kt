@@ -26,7 +26,6 @@ internal fun WardNavigation.openDrawerAction(
     when (action) {
         WardDrawerAction.REPORT -> shiftId?.let(onOpenReport)
         WardDrawerAction.DELIVERY_HISTORY -> shiftId?.let(onOpenDeliveryHistory)
-        WardDrawerAction.ASSIGNMENTS -> if (isAdmin) shiftId?.let(onOpenAssignments) else Unit
         WardDrawerAction.PATIENT_ASSIGNMENTS -> if (isAdmin) shiftId?.let(onOpenPatientAssignments) else Unit
         WardDrawerAction.RESIDENT_ASSIGNMENTS -> if (isAdmin) onOpenResidentAssignments() else Unit
         WardDrawerAction.SETTINGS -> onOpenSettings()

@@ -7,21 +7,31 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hos.rushdpatients.R
+import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.data.repository.DoctorMutationRepository
 import com.hos.rushdpatients.data.repository.DoctorRepository
 import com.hos.rushdpatients.data.repository.PatientAssignmentRepository
 import com.hos.rushdpatients.data.repository.PatientRepository
+import com.hos.rushdpatients.data.repository.SettingsRepository
+import com.hos.rushdpatients.domain.auth.AdminAuthorizer
+import com.hos.rushdpatients.sync.DoctorsRegistryCodec
+import com.hos.rushdpatients.sync.PatientPublicationStatus
+import com.hos.rushdpatients.sync.SyncService
+import com.hos.rushdpatients.ui.components.UiStrings
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal enum class AssignmentKind(val title: Int, val unassigned: Int) {
     PATIENTS(R.string.assignment_manage_patients, R.string.assignment_no_supervisor),
@@ -59,14 +69,28 @@ internal class AssignmentDraft {
 @HiltViewModel
 internal class AssignmentManagementViewModel @Inject constructor(
     savedState: SavedStateHandle,
-    doctors: DoctorRepository,
+    private val doctors: DoctorRepository,
     patients: PatientRepository,
     private val assignments: PatientAssignmentRepository,
-    private val doctorMutations: DoctorMutationRepository
+    private val doctorMutations: DoctorMutationRepository,
+    private val authorizer: AdminAuthorizer,
+    private val sync: SyncService,
+    settings: SettingsRepository,
+    patientPublication: PatientPublicationStatus,
+    text: UiStrings
 ) : ViewModel() {
     private val shiftId = savedState.get<String>("shiftId")
     internal val kind = if (shiftId == null) AssignmentKind.RESIDENTS else AssignmentKind.PATIENTS
     internal val draft = AssignmentDraft()
+    internal val publication = AssignmentPublication(viewModelScope, text)
+    internal val hasPendingPublication = (if (shiftId != null) {
+        patientPublication.observeWorkflow(shiftId).map { it.selected?.pending == true }
+    } else {
+        combine(doctors.observeAll(), settings.observe(AppConstants.SETTING_DOCTORS_SYNC_PENDING),
+            settings.observe(AppConstants.SETTING_DOCTORS_BASE_REGISTRY)) { _, _, _ ->
+            doctors.hasPendingSharedChanges()
+        }
+    }).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
     internal val data: StateFlow<AssignmentPageData?> = combine(
         doctors.observeAll(),
         shiftId?.let(patients::observeForShift) ?: flowOf(emptyList())
@@ -80,7 +104,7 @@ internal class AssignmentManagementViewModel @Inject constructor(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun save(expectedDoctors: List<Doctor>, moves: Map<String, String?>) {
-        if (draft.saving || moves.isEmpty()) return
+        if (draft.saving || publication.busy || publication.review != null || moves.isEmpty()) return
         draft.saving = true
         draft.issue = null
         viewModelScope.launch {
@@ -92,8 +116,34 @@ internal class AssignmentManagementViewModel @Inject constructor(
                 throw error
             } catch (error: Exception) {
                 draft.issue = error.message ?: "تعذر حفظ التوزيع"
+                return@launch
             } finally {
                 draft.saving = false
+            }
+            reviewPublication()
+        }
+    }
+
+    fun reviewPublication() {
+        if (draft.saving || draft.moves.isNotEmpty()) return
+        publication.prepare {
+            authorizer.requireAdmin()
+            if (shiftId != null) {
+                val reviewed = sync.prepareCsvPublication(shiftId)
+                AssignmentPublicationReview.Ward(reviewed.text) {
+                    authorizer.requireAdmin()
+                    val uploaded = sync.uploadReviewedCsv(reviewed).getOrThrow()
+                    if (uploaded.localBookkeepingFailed) R.string.sync_publication_bookkeeping_warning
+                    else R.string.sync_publication_complete
+                }
+            } else {
+                val registry = doctors.getAll()
+                val summary = doctors.pendingSharedChangesSummary()?.message
+                AssignmentPublicationReview.Registry(registry, summary) {
+                    val reviewed = withContext(Dispatchers.IO) { DoctorsRegistryCodec.encode(registry.sortedBy(Doctor::id)) }
+                    sync.uploadDoctors(reviewed).getOrThrow()
+                    R.string.ui_doctors_view_model_010
+                }
             }
         }
     }

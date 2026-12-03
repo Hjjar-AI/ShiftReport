@@ -24,15 +24,19 @@ internal fun DoctorRegistryReviewDialog(
     reviewCurrent: Boolean,
     busy: Boolean,
     onConfirm: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    simulation: Boolean = false
 ) {
     val uiText = rememberUiStrings()
     WardFormDialog(onDismissRequest = onDismiss,
         title = { AppDialogHeader(if (action == "publish") uiText(R.string.ui_doctors_screen_006) else uiText(R.string.ui_doctors_screen_005)) },
         text = { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
-            AppText(if (action == "publish") uiText(R.string.ui_doctors_screen_027)
-                else uiText(R.string.ui_doctors_screen_028))
+            AppText(uiText(when {
+                action != "publish" -> R.string.ui_doctors_screen_028
+                simulation -> R.string.demo_publish_registry_review
+                else -> R.string.ui_doctors_screen_027
+            }))
             if (action == "publish") {
                 pendingSummary?.let { AppText(it) }
                 AppText(registryReview.joinToString("\n") { it.fullName })

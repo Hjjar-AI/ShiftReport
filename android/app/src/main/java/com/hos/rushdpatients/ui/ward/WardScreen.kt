@@ -396,7 +396,7 @@ private fun WardWorkspaceContent(
                     reportEnabled = state.shift != null && !state.loading && state.canStartEdit(editor),
                     onFetch = { confirmLatest = true },
                     uploadEnabled = state.shift != null && (!viewModel.liveProject || online) &&
-                        !state.loading && state.canStartEdit(editor) && !confirmLatest,
+                        !state.loading && state.canStartEdit(editor),
                     onUpload = viewModel::reviewPendingPublication,
                     onReport = { state.shift?.id?.let(onOpenReport) })
             })

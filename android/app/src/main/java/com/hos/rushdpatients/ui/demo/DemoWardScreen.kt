@@ -137,7 +137,7 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
                     ReportDeliveryHistoryWorkspace(onBack = { tab = DemoDestination.PATIENTS }, controller = viewModel.report)
                 }
                 tab == DemoDestination.ASSIGNMENTS -> pages.SaveableStateProvider("assignments-${state.shiftId}") {
-                    AssignmentsExportWorkspace(onBack = { tab = DemoDestination.PATIENTS }, controller = viewModel.report)
+                    AssignmentsExportWorkspace(onBack = { tab = DemoDestination.PATIENT_ASSIGNMENTS }, controller = viewModel.report)
                 }
                 assignmentPage -> {
                     val kind = if (tab == DemoDestination.PATIENT_ASSIGNMENTS) AssignmentKind.PATIENTS else AssignmentKind.RESIDENTS
@@ -145,8 +145,13 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
                         AssignmentMember(it.id, it.displayName, it.responsibleSpecialistId)
                     } else residentAssignmentMembers(state.doctors)
                     AssignmentWorkspace(kind, AssignmentPageData(state.doctors, members), viewModel.assignmentDraft(kind),
+                        publication = viewModel.assignmentPublication(kind),
+                        hasPendingPublication = viewModel.hasPendingAssignmentPublication(kind, state),
                         onBack = { tab = DemoDestination.PATIENTS },
-                        onSave = { expected, moves -> viewModel.saveAssignments(kind, expected, moves) })
+                        onSave = { expected, moves -> viewModel.saveAssignments(kind, expected, moves) },
+                        onReviewPublication = { viewModel.reviewAssignmentPublication(kind) },
+                        onOpenExport = if (kind == AssignmentKind.PATIENTS) ({ navigation.onOpenAssignments(state.shiftId) }) else null,
+                        simulation = true)
                 }
                 tab == DemoDestination.ABOUT -> IntroAboutScreen(splash = false,
                     onBack = { tab = DemoDestination.PATIENTS })
