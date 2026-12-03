@@ -101,7 +101,7 @@ internal class PatientSortEditorState(
     fun edgeScrollFraction(edge: Float): Float {
         val active = drag ?: return 0f
         val height = viewport?.takeIf { it.isAttached }?.size?.height ?: return 0f
-        return verticalEdgeScrollFraction(active.pointerY, height, edge)
+        return verticalEdgeScrollFraction(active.pointerY, height.toFloat(), edge)
     }
 
     fun reorderDraggedRow() {
