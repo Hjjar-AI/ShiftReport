@@ -20,6 +20,8 @@ data class Doctor(
     val updatedAt: Instant = Instant.now(),
     val deletedAt: Instant? = null
 ) {
+    val shortName: String? get() = options.shortName
+    val assignmentRosterName: String get() = shortName ?: fullName
     val options: DoctorOptions get() = DoctorOptions.from(extraOptions)
     val supervisorTopicId: Long? get() = options.supervisorTopicId
     val teamSupervisorId: String?

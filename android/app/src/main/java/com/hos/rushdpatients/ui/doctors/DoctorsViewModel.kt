@@ -266,7 +266,7 @@ class DoctorsViewModel @Inject constructor(
             try {
                 adminAuthorizer.requireAdmin()
                 val decoded = withContext(Dispatchers.IO) { DoctorCsvCodec.decode(readCsv(uri)) }
-                val plan = doctorMutations.prepareImport(decoded.doctors)
+                val plan = doctorMutations.prepareImport(decoded.doctors, decoded.hasShortNamesColumn)
                 val existing = plan.expectedRegistry
                 val existingKeys = existing.flatMap { doctor ->
                     listOfNotNull(

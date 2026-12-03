@@ -12,6 +12,7 @@ object DoctorCsvCodec {
 
     const val FILE_NAME = "shiftreport-doctors.csv"
     private const val VERSION = "1"
+    private const val SHORT_NAME_COLUMN = "short_name"
 
     private val columns = listOf(
         "schema_version",
@@ -36,14 +37,15 @@ object DoctorCsvCodec {
         val doctors: List<Doctor>,
         val activeCount: Int,
         val adminCount: Int,
-        val deletedCount: Int
+        val deletedCount: Int,
+        val hasShortNamesColumn: Boolean = false
     )
 
     fun encode(doctors: List<Doctor>): String = buildString {
-        append(columns.joinToString(","))
+        append((columns + SHORT_NAME_COLUMN).joinToString(","))
         append('\n')
         doctors.forEach { doctor ->
-            val portableOptions = doctor.options.portable.sorted().joinToString(";")
+            val portableOptions = DoctorOptions.from(doctor.options.withoutShortName).portable.sorted().joinToString(";")
             append(
                 listOf(
                     VERSION,
@@ -61,7 +63,8 @@ object DoctorCsvCodec {
                     doctor.isPermanentAdmin.toString(),
                     portableOptions,
                     doctor.updatedAt.toString(),
-                    doctor.deletedAt?.toString().orEmpty()
+                    doctor.deletedAt?.toString().orEmpty(),
+                    doctor.shortName.orEmpty()
                 ).joinToString(",", transform = ::escape)
             )
             append('\n')
@@ -74,6 +77,8 @@ object DoctorCsvCodec {
         require(rows.isNotEmpty()) { "ملف الأطباء فارغ" }
 
         val header = rows.first().map { it.trim().lowercase() }
+        val shortNameIndex = header.indexOf(SHORT_NAME_COLUMN)
+        require(header.count { it == SHORT_NAME_COLUMN } <= 1) { "عمود الاسم المختصر مكرر" }
         val indexes = columns.associateWith { header.indexOf(it) }
         val missing = indexes.filterValues { it < 0 }.keys
         require(missing.isEmpty()) {
@@ -85,6 +90,7 @@ object DoctorCsvCodec {
 
         val doctors = rows.drop(1).mapIndexed { index, row ->
             val line = index + 2
+            require(shortNameIndex < row.size) { "السطر $line: حقل الاسم المختصر مفقود" }
             require(row.value("schema_version") == VERSION) {
                 "إصدار غير مدعوم في السطر $line"
             }
@@ -141,6 +147,8 @@ object DoctorCsvCodec {
                 }
             }
 
+            val options = DoctorOptions.from(row.value("extra_options").split(';').map(String::trim)
+                .filter(String::isNotBlank).toSet()).portable
             Doctor(
                 id = id,
                 fullName = fullName,
@@ -154,7 +162,7 @@ object DoctorCsvCodec {
                 customTitle = row.value("custom_title").ifBlank { null },
                 rank = rank,
                 isPermanentAdmin = permanent,
-                extraOptions = DoctorOptions.from(row.value("extra_options").split(';').map(String::trim).filter(String::isNotBlank).toSet()).portable,
+                extraOptions = DoctorOptions.from(options).withShortName(row.getOrNull(shortNameIndex)),
                 updatedAt = updatedAt,
                 deletedAt = deletedAt
             ).also { com.hos.rushdpatients.domain.report.SupervisorDestination.validate(it) }
@@ -181,7 +189,8 @@ object DoctorCsvCodec {
             doctors = doctors,
             activeCount = doctors.count { !it.isDeleted },
             adminCount = doctors.count { !it.isDeleted && it.isAdmin },
-            deletedCount = doctors.count { it.isDeleted }
+            deletedCount = doctors.count { it.isDeleted },
+            hasShortNamesColumn = shortNameIndex >= 0
         )
     }
 

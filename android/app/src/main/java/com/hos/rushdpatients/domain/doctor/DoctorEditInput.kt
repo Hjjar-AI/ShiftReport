@@ -12,5 +12,6 @@ data class DoctorEditInput(
     val pin: String?,
     val customTitle: String?,
     val telegramId: Long?,
-    val teamSupervisorId: String? = null
+    val teamSupervisorId: String? = null,
+    val shortName: String? = null
 )

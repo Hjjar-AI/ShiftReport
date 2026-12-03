@@ -124,6 +124,7 @@ class DoctorRepository @Inject constructor(
                     val next = local.getValue(id)
                     val fields = buildList {
                         if (old.fullName != next.fullName) add("الاسم")
+                        if (old.shortName != next.shortName) add("الاسم المختصر")
                         if (old.gender != next.gender) add("الجنس")
                         if (old.telegramId != next.telegramId) add("ارتباط تليجرام")
                         if (old.customTitle.orEmpty() != next.customTitle.orEmpty()) add("اللقب")

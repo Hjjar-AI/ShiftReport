@@ -35,7 +35,8 @@ object DoctorTeams {
 
     fun sharedOptions(local: Set<String>, incoming: Doctor): Set<String> =
         DoctorOptions.from(DoctorOptions.from(local).withSharedTeam(incoming.options))
-            .withSupervisorTopic(incoming.supervisorTopicId)
+            .withSupervisorTopic(incoming.supervisorTopicId).let { DoctorOptions.from(it) }
+            .withShortName(incoming.shortName)
 
     /** Map explicit spreadsheet-import matches to the current local team IDs. */
     fun remap(doctors: List<Doctor>, aliases: Map<String, String>): List<Doctor> = doctors.map { doctor ->

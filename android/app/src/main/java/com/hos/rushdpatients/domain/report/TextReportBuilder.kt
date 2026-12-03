@@ -132,6 +132,13 @@ class TextReportBuilder @Inject constructor() {
             append('\n')
             append(Markdown.escape(patient.followUp))
         }
+        if (patient.otherNotes.isNotBlank()) {
+            append('\n')
+            append(Markdown.underline("ملاحظات أخرى"))
+            append(Markdown.escape(":"))
+            append('\n')
+            append(Markdown.escape(patient.otherNotes))
+        }
         if (patient.tasks.isNotEmpty()) {
             append('\n')
             append(Markdown.underline("المهام"))

@@ -14,6 +14,7 @@ import com.hos.rushdpatients.domain.sort.SortDirection
 import com.hos.rushdpatients.domain.sort.SortField
 import com.hos.rushdpatients.domain.sort.SortLevel
 import com.hos.rushdpatients.domain.sort.SortSpec
+import com.hos.rushdpatients.ui.components.verticalEdgeScrollFraction
 
 internal data class PatientSortRow(val level: SortLevel, val enabled: Boolean) {
     val field get() = level.field
@@ -100,13 +101,7 @@ internal class PatientSortEditorState(
     fun edgeScrollFraction(edge: Float): Float {
         val active = drag ?: return 0f
         val height = viewport?.takeIf { it.isAttached }?.size?.height ?: return 0f
-        val band = edge.coerceAtMost(height / 2f)
-        if (band <= 0f) return 0f
-        return when {
-            active.pointerY < band -> ((active.pointerY - band) / band).coerceAtLeast(-1f)
-            active.pointerY > height - band -> ((active.pointerY - height + band) / band).coerceAtMost(1f)
-            else -> 0f
-        }
+        return verticalEdgeScrollFraction(active.pointerY, height, edge)
     }
 
     fun reorderDraggedRow() {

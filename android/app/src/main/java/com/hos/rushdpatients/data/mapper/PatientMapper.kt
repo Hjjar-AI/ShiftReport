@@ -25,6 +25,7 @@ object PatientMapper {
         initialDiagnosis = patient.initialDiagnosis,
         treatmentPlan = patient.treatmentPlan,
         followUp = patient.followUp,
+        otherNotes = patient.otherNotes,
         labs = patient.labText,
         labGroupsJson = PatientLabGroups.encode(patient.labGroups),
         tasksJson = PatientTaskCodec.encode(patient.tasks),
@@ -57,6 +58,7 @@ object PatientMapper {
         initialDiagnosis = entity.initialDiagnosis,
         treatmentPlan = entity.treatmentPlan,
         followUp = entity.followUp,
+        otherNotes = entity.otherNotes,
         labs = entity.labs,
         labGroups = PatientLabGroups.decode(entity.labGroupsJson).also { groups ->
             require(groups.isEmpty() || entity.labs == PatientLabGroups.text(groups)) {

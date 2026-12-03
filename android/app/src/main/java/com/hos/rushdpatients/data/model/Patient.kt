@@ -30,7 +30,8 @@ data class Patient(
     val updatedAt: Instant = Instant.EPOCH,
     val deletedAt: Instant? = null,
     val assignmentChangedOn: LocalDate? = null,
-    val labGroups: List<PatientLabGroup> = emptyList()
+    val labGroups: List<PatientLabGroup> = emptyList(),
+    val otherNotes: String = ""
 ) {
     val displayName: String get() = name.ifBlank { if (admittanceNumber.isNotBlank()) "مريض · $admittanceNumber" else "مريض ${sortOrder.coerceAtLeast(1)}" }
 

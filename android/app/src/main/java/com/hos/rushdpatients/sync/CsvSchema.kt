@@ -44,6 +44,7 @@ object CsvSchema {
     const val COL_INITIAL_DIAGNOSIS = "initialDiagnosis"
     const val COL_TREATMENT_PLAN = "treatmentPlan"
     const val COL_FOLLOW_UP = "followUp"
+    const val COL_OTHER_NOTES = "otherNotes"
     const val COL_LABS = "labs"
     const val COL_LAB_GROUPS = "labGroupsJson"
     const val COL_RESIDENT_ID = "responsibleResidentId"

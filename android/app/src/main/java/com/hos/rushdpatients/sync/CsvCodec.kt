@@ -62,11 +62,15 @@ object CsvCodec {
         // The complete metadata is one CSV field: roster commas and sort JSON must survive parsing.
         sb.append(escape(metadata)).append('\n')
 
-        sb.append(CsvSchema.COLUMNS.joinToString(",")).append('\n')
+        val includeOtherNotes = patients.any { !it.isDeleted && it.otherNotes.isNotBlank() }
+        val columns = if (includeOtherNotes) CsvSchema.COLUMNS + CsvSchema.COL_OTHER_NOTES else CsvSchema.COLUMNS
+        sb.append(columns.joinToString(",")).append('\n')
 
         for (p in patients) {
             if (p.isDeleted) continue
-            sb.append(encodeRow(p)).append('\n')
+            sb.append(encodeRow(p))
+            if (includeOtherNotes) sb.append(',').append(escape(p.otherNotes))
+            sb.append('\n')
         }
 
         return sb.toString()
@@ -300,6 +304,7 @@ object CsvCodec {
             initialDiagnosis = field(CsvSchema.COL_INITIAL_DIAGNOSIS),
             treatmentPlan = field(CsvSchema.COL_TREATMENT_PLAN),
             followUp = field(CsvSchema.COL_FOLLOW_UP),
+            otherNotes = field(CsvSchema.COL_OTHER_NOTES),
             labs = field(CsvSchema.COL_LABS),
             labGroups = labGroups,
             tasks = PatientTaskCodec.decode(field(CsvSchema.COL_TASKS)),

@@ -13,6 +13,7 @@ import com.hos.rushdpatients.domain.sort.SortSpecCodec
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.config.Topic
 import com.hos.rushdpatients.config.Topics
+import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.data.model.SyncChannel
 import com.hos.rushdpatients.data.model.Patient
 import com.hos.rushdpatients.data.repository.AuditRepository
@@ -36,6 +37,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.time.Duration
 import java.util.UUID
 
 /** Shares SyncService's patient mutex and singleton remote state store. */
@@ -60,8 +62,8 @@ internal class PatientPublicationCoordinator(
     suspend fun prepareCsvPublication(shiftId: String, reviewed: BuiltReport? = null): CsvPublicationReview = patientSyncMutex.withLock {
         withContext(dispatchers.io) {
             val source = requireNotNull(remoteState.readState()) { context.getString(R.string.sync_index_unavailable_fetch) }
-            val actor = doctorSync.requirePublishedClinician(source)
             require(shiftRepository.getLatest()?.id == shiftId) { context.getString(R.string.patients_current_section_required) }
+            val actor = requireAuthorizedPublisher(source, shiftId)
             val built = reviewed ?: reportBuilder.build(shiftId)
             require(built.shift.id == shiftId) { context.getString(R.string.patients_current_section_required) }
             requireCurrentSort(built.shift)
@@ -108,7 +110,7 @@ internal class PatientPublicationCoordinator(
             withContext(dispatchers.io) {
                 requireCurrentSort(report.shift)
                 val source = requireNotNull(remoteState.readState()) { context.getString(R.string.sync_index_unavailable) }
-                val actor = doctorSync.requirePublishedClinician(source)
+                val actor = requireAuthorizedPublisher(source, report.shift.id)
                 require(actor.id == actorId && actor.telegramId == telegramId) { context.getString(R.string.patients_reviewer_changed) }
                 doctorSync.requirePublishedAssignments(source, report.shift, report.patients)
             }
@@ -123,9 +125,21 @@ internal class PatientPublicationCoordinator(
         ReportReview.requireSameSort(reviewed, current)
     }
 
+    private suspend fun requireAuthorizedPublisher(state: SyncState, shiftId: String): Doctor {
+        val actor = doctorSync.requirePublishedClinician(state)
+        if (!doctorSync.hasPublishedAdminAccess(state, actor)) {
+            val fetchedAt = settingsRepository.getLong(AppConstants.SETTING_PATIENT_DOWNLOAD_AT_PREFIX + shiftId, 0L)
+            val now = System.currentTimeMillis()
+            require(fetchedAt > 0L && fetchedAt in (now - Duration.ofHours(32).toMillis())..now) {
+                context.getString(R.string.patients_recent_fetch_required)
+            }
+        }
+        return actor
+    }
+
     private suspend fun requirePublicationReview(review: CsvPublicationReview, state: SyncState?) {
         requireCurrentSort(review.shift)
-        val actor = doctorSync.requirePublishedClinician(requireNotNull(state))
+        val actor = requireAuthorizedPublisher(requireNotNull(state), review.shift.id)
         require(actor.id == review.actorId && actor.telegramId == review.telegramId) { context.getString(R.string.patients_reviewer_changed) }
         doctorSync.requirePublishedAssignments(state, review.shift, review.patients)
     }
@@ -137,7 +151,7 @@ internal class PatientPublicationCoordinator(
         try {
             requireCurrentSort(review.shift)
             val initialSource = requireNotNull(remoteState.readState()) { context.getString(R.string.sync_index_unavailable) }
-            val actor = doctorSync.requirePublishedClinician(initialSource)
+            val actor = requireAuthorizedPublisher(initialSource, review.shift.id)
             require(actor.id == review.actorId && actor.telegramId == review.telegramId) { context.getString(R.string.patients_actor_changed) }
             val shift = review.shift
             val patients = review.patients

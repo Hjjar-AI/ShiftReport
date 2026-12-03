@@ -14,7 +14,9 @@ class WardNavigation(
     val onOpenDataManagement: () -> Unit,
     val onOpenWorkspace: (SettingsWorkspace) -> Unit,
     val onOpenDoctors: () -> Unit = {},
-    val onOpenAssignments: (String) -> Unit
+    val onOpenAssignments: (String) -> Unit,
+    val onOpenPatientAssignments: (String) -> Unit = {},
+    val onOpenResidentAssignments: () -> Unit = {}
 )
 
 /** One exhaustive drawer dispatch for real and demo hosts; destinations supply their own data actions. */
@@ -25,6 +27,8 @@ internal fun WardNavigation.openDrawerAction(
         WardDrawerAction.REPORT -> shiftId?.let(onOpenReport)
         WardDrawerAction.DELIVERY_HISTORY -> shiftId?.let(onOpenDeliveryHistory)
         WardDrawerAction.ASSIGNMENTS -> if (isAdmin) shiftId?.let(onOpenAssignments) else Unit
+        WardDrawerAction.PATIENT_ASSIGNMENTS -> if (isAdmin) shiftId?.let(onOpenPatientAssignments) else Unit
+        WardDrawerAction.RESIDENT_ASSIGNMENTS -> if (isAdmin) onOpenResidentAssignments() else Unit
         WardDrawerAction.SETTINGS -> onOpenSettings()
         WardDrawerAction.FILES -> onOpenWorkspace(SettingsWorkspace.FILES)
         WardDrawerAction.BACKUP -> onOpenWorkspace(SettingsWorkspace.BACKUP)

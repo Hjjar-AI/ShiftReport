@@ -21,6 +21,7 @@ import com.hos.rushdpatients.ui.admin.AdminScreen
 import com.hos.rushdpatients.ui.about.IntroAboutScreen
 import com.hos.rushdpatients.ui.guide.GuideScreen
 import com.hos.rushdpatients.ui.doctors.DoctorsScreen
+import com.hos.rushdpatients.ui.assignments.AssignmentManagementScreen
 import com.hos.rushdpatients.ui.report.ReportDeliveryHistoryScreen
 import com.hos.rushdpatients.ui.report.ReportPreviewScreen
 import com.hos.rushdpatients.ui.report.AssignmentsExportScreen
@@ -53,6 +54,8 @@ fun WardNavHost(
                 },
                 onOpenDeliveryHistory = { shiftId -> navController.navigate(Routes.deliveryHistory(shiftId)) },
                 onOpenAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.assignments(shiftId)) },
+                onOpenPatientAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.patientAssignments(shiftId)) },
+                onOpenResidentAssignments = { if (session.isAdmin) navController.navigate(Routes.RESIDENT_ASSIGNMENTS) },
                 onOpenAdmin = { navController.navigate(Routes.ADMIN) },
                 onOpenDoctors = { if (session.isAdmin) navController.navigate(Routes.DOCTORS) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -97,6 +100,8 @@ fun WardNavHost(
                 navigation = WardNavigation(onOpenReport = { back() },
                     onOpenDeliveryHistory = { shiftId -> navController.navigate(Routes.deliveryHistory(shiftId)) },
                     onOpenAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.assignments(shiftId)) },
+                    onOpenPatientAssignments = { shiftId -> if (session.isAdmin) navController.navigate(Routes.patientAssignments(shiftId)) },
+                    onOpenResidentAssignments = { if (session.isAdmin) navController.navigate(Routes.RESIDENT_ASSIGNMENTS) },
                     onOpenAdmin = { navController.navigate(Routes.ADMIN) },
                     onOpenDoctors = { if (session.isAdmin) navController.navigate(Routes.DOCTORS) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -113,6 +118,17 @@ fun WardNavHost(
         )) {
             AdminRoute(session.isAdmin, { navController.popBackStack() }) {
                 AssignmentsExportScreen(onBack = { navController.popBackStack() })
+            }
+        }
+
+        composable(Routes.PATIENT_ASSIGNMENTS, arguments = listOf(navArgument("shiftId") { type = NavType.StringType })) {
+            AdminRoute(session.isAdmin, { navController.popBackStack() }) {
+                AssignmentManagementScreen(onBack = { navController.popBackStack() })
+            }
+        }
+        composable(Routes.RESIDENT_ASSIGNMENTS) {
+            AdminRoute(session.isAdmin, { navController.popBackStack() }) {
+                AssignmentManagementScreen(onBack = { navController.popBackStack() })
             }
         }
 

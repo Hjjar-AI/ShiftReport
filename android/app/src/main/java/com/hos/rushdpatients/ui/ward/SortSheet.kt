@@ -1,7 +1,5 @@
 package com.hos.rushdpatients.ui.ward
 
-import androidx.compose.foundation.MutatePriority
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +26,9 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -63,6 +58,8 @@ import com.hos.rushdpatients.ui.components.AppTextButton
 import com.hos.rushdpatients.ui.components.UiStrings
 import com.hos.rushdpatients.ui.components.appDialogBody
 import com.hos.rushdpatients.ui.components.rememberUiStrings
+import com.hos.rushdpatients.ui.components.scrollWhileDragging
+import com.hos.rushdpatients.ui.components.verticalListDrag
 import com.hos.rushdpatients.ui.theme.UiBorder
 import com.hos.rushdpatients.ui.theme.UiDialog
 import com.hos.rushdpatients.ui.theme.UiSize
@@ -132,16 +129,12 @@ internal fun PatientSortOptions(
     }
     LaunchedEffect(editor, editor.draggedField, enabled, scrollEdge) {
         if (!enabled) editor.endDrag(cancelled = true)
-        else if (dragging) editor.scroll.scroll(MutatePriority.UserInput) {
-            var lastFrame = withFrameNanos { it }
-            while (editor.draggedField != null) {
-                val now = withFrameNanos { it }
-                val elapsed = ((now - lastFrame) / 1_000_000_000f).coerceAtMost(0.05f)
-                lastFrame = now
-                val delta = editor.edgeScrollFraction(scrollEdge) * scrollEdge * 8 * elapsed
-                if (delta != 0f && scrollBy(delta) != 0f) editor.reorderDraggedRow()
-            }
-        }
+        else if (dragging) editor.scroll.scrollWhileDragging(
+            edge = scrollEdge,
+            active = { editor.draggedField != null },
+            fraction = { editor.edgeScrollFraction(scrollEdge) },
+            onScrolled = editor::reorderDraggedRow
+        )
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
         AppText(uiText(R.string.sort_drag_instruction), style = MaterialTheme.typography.bodySmall)
@@ -226,26 +219,13 @@ private fun SortDragHandle(
             enabled = enabled,
             modifier = Modifier
                 .onGloballyPositioned { handle.value = it }
-                .pointerInput(editor, field, rowGap, enabled) {
-                    if (!enabled) return@pointerInput
-                    var dragStart: Offset? = null
-                    try {
-                        detectVerticalDragGestures(
-                            onDragStart = { dragStart = it },
-                            onDragEnd = { if (editor.draggedField == field) editor.endDrag() },
-                            onDragCancel = { if (editor.draggedField == field) editor.endDrag(cancelled = true) },
-                            onVerticalDrag = { _, pixels ->
-                                dragStart?.let {
-                                    editor.startDrag(field, handle.value, it - Offset(0f, pixels), rowGap)
-                                    dragStart = null
-                                }
-                                if (editor.draggedField == field) editor.dragBy(pixels)
-                            }
-                        )
-                    } finally {
-                        if (editor.draggedField == field) editor.endDrag(cancelled = true)
-                    }
-                }.semantics {
+                .verticalListDrag(
+                    key = Triple(editor, field, rowGap),
+                    enabled = enabled,
+                    onStart = { editor.startDrag(field, handle.value, it, rowGap) },
+                    onMove = { if (editor.draggedField == field) editor.dragBy(it) },
+                    onFinish = { if (editor.draggedField == field) editor.endDrag(cancelled = it) }
+                ).semantics {
                     if (controlsEnabled) customActions = buildList {
                         if (index > 0) add(CustomAccessibilityAction(up) { editor.moveBy(field, -1) })
                         if (index < editor.rows.lastIndex) add(CustomAccessibilityAction(down) { editor.moveBy(field, 1) })

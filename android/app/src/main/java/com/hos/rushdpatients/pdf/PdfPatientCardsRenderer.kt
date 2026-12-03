@@ -313,7 +313,8 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
                     }
                 ) + listOf(
                     Section(PdfStrings.HEADER_TREATMENT, patient.treatmentPlan, alignByTextDirection = true),
-                    Section("المتابعة", patient.followUp)
+                    Section("المتابعة", patient.followUp),
+                    Section("ملاحظات أخرى", patient.otherNotes)
                 ) + patient.effectiveLabGroups.map { group ->
                     val label = com.hos.rushdpatients.data.model.PatientLabGroups.heading(group)
                     Section(listOf("التحاليل", label).filter(String::isNotBlank).joinToString(" • "),
@@ -463,23 +464,24 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
         fill.color = palette.pageBackground
         var pageTop = if (index) 10f * 72f / 25.4f else topMargin
         if (index) {
-            val totalsBasePaint = Paint(heading).apply { textSize = 14f }
-            val dateBasePaint = Paint(heading).apply { textSize = 16f; textAlign = Paint.Align.LEFT }
+            val totalsText = directed(indexSummaryLabel)
+            val dateText = clinicalRtl(shiftDateLabel)
             val dateColumnWidth = (right - left - gap) / 3f
             val totalsColumnWidth = right - left - gap - dateColumnWidth
-            val totalsPaint = PdfTextFitter.singleLine(directed(indexSummaryLabel), totalsBasePaint, totalsColumnWidth)
-            val dateText = clinicalRtl(shiftDateLabel)
-            val datePaint = PdfTextFitter.singleLine(dateText, dateBasePaint, dateColumnWidth, minimumSize = 1f)
-            val totalsLineHeight = PdfTextWrapper.lineHeight(totalsPaint)
-            // Reserve the existing date height so fitting the longer label never moves the index frame.
-            val dateLineHeight = PdfTextWrapper.lineHeight(dateBasePaint)
-            val headerHeight = maxOf(totalsLineHeight, dateLineHeight)
+            val headerBasePaint = Paint(heading).apply { textSize = 13f }
+            val headerPaint = PdfTextFitter.fit(headerBasePaint, minimumSize = 1f) { paint ->
+                paint.measureText(totalsText) <= totalsColumnWidth &&
+                    paint.measureText(dateText) <= dateColumnWidth
+            }
+            // Keep the frame at the height reserved for the previous 16 pt date.
+            val headerHeight = PdfTextWrapper.lineHeight(Paint(heading).apply { textSize = 16f })
             pageTop = maxOf(pageTop, headerHeight + 2 * titlePadding)
-            val headerTopGap = topMargin
-            val headerTop = (pageTop - headerHeight) / 2f + headerTopGap
-            pageTop += headerTopGap
-            canvas.drawText(directed(indexSummaryLabel), right, headerTop - totalsPaint.fontMetrics.top, totalsPaint)
-            canvas.drawText(dateText, left, headerTop - datePaint.fontMetrics.top, datePaint)
+            val metrics = headerPaint.fontMetrics
+            val baseline = topMargin + (pageTop - metrics.top - metrics.bottom) / 2f
+            pageTop += topMargin
+            canvas.drawText(totalsText, right, baseline, headerPaint)
+            headerPaint.textAlign = Paint.Align.LEFT
+            canvas.drawText(dateText, left, baseline, headerPaint)
         }
         val card = RectF(margin, pageTop, width - margin, cardBottom)
         canvas.drawRoundRect(card, 4f, 4f, fill)

@@ -7,6 +7,9 @@ class DoctorOptions private constructor(private val stored: Set<String>) {
     val teamSupervisorId: String? get() = teamSupervisorIds.firstOrNull()
     val supervisorTopics: List<String> get() = stored.filter { it.startsWith(SUPERVISOR_TOPIC) }.map { it.removePrefix(SUPERVISOR_TOPIC) }
     val supervisorTopicId: Long? get() = supervisorTopics.singleOrNull()?.toLongOrNull()
+    val shortName: String? get() = stored.singleOrNull { it.startsWith(SHORT_NAME) }
+        ?.removePrefix(SHORT_NAME)?.takeIf(String::isNotBlank)
+    val withoutShortName: Set<String> get() = stored.filterNot { it.startsWith(SHORT_NAME) }.toSet()
     val portable: Set<String> get() = stored.filterNot { it.startsWith(PIN) }.toSet()
     fun localIdentity(includePin: Boolean): Set<String> = stored.filter {
         includePin && it.startsWith(PIN)
@@ -23,7 +26,15 @@ class DoctorOptions private constructor(private val stored: Set<String>) {
     fun withSupervisorTopic(id: Long?): Set<String> = stored.filterNot { it.startsWith(SUPERVISOR_TOPIC) }.toSet() +
         id?.let { setOf(SUPERVISOR_TOPIC + it) }.orEmpty()
 
+    fun withShortName(name: String?): Set<String> {
+        val value = name?.trim().orEmpty()
+        require(value.none { it.isISOControl() || it in ",|@\"" } &&
+            value.firstOrNull()?.let { it in "=+-" } != true) { "الاسم المختصر غير صالح" }
+        return withoutShortName + value.takeIf(String::isNotEmpty)?.let { setOf(SHORT_NAME + it) }.orEmpty()
+    }
+
     companion object {
+        private const val SHORT_NAME = "shortName:"
         private const val PIN = "pin:"
         private const val TEAM = "teamSupervisor:"
         private const val SUPERVISOR_TOPIC = "supervisorTopicId:"

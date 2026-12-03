@@ -425,6 +425,7 @@ private fun WardWorkspaceContent(
             }
         ) {
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
                     androidx.compose.foundation.layout.Column {
                         wardHeader()

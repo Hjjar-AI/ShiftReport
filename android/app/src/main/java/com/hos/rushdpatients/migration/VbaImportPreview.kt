@@ -9,7 +9,8 @@ data class VbaImportPreview(
     val newPatients: List<Patient>,
     val updatedPatients: List<Patient>,
     val unchangedPatients: List<Patient>,
-    val warnings: List<String>
+    val warnings: List<String>,
+    internal val sourcePatients: List<Patient> = newPatients + updatedPatients + unchangedPatients
 ) {
     val totalPatients: Int
         get() = newPatients.size + updatedPatients.size + unchangedPatients.size

@@ -99,6 +99,7 @@ internal fun PatientFormDialog(
     var initialDiagnosis by formState::initialDiagnosis
     var treatmentText by formState::treatmentText
     var followUpText by formState::followUpText
+    var otherNotesText by formState::otherNotesText
     var labGroups by formState::labGroups
     var residentId by formState::residentId
     var specialistId by formState::specialistId
@@ -197,7 +198,7 @@ internal fun PatientFormDialog(
     LaunchedEffect(
         admittanceNumber, admittanceDate, gender, name, birthYearText, ageText,
         hasCompanion, diagnosisType, initialDiagnosis, treatmentText,
-        followUpText, labGroups, residentId, specialistId,
+        followUpText, otherNotesText, labGroups, residentId, specialistId,
         badges, badgeDraftText, badgeDraftPriority, isPriority, tasks, taskEntry
     ) {
         run {
@@ -216,6 +217,7 @@ internal fun PatientFormDialog(
                     treatmentDraft = treatmentText,
                     followUpItems = emptyList(),
                     followUpDraft = followUpText,
+                    otherNotes = otherNotesText,
                     labItems = emptyList(),
                     labDraft = "",
                     labGroups = labGroups,
@@ -336,6 +338,17 @@ internal fun PatientFormDialog(
                         )
                     }
                     PatientFormSection {
+                        val notesLabel = uiText(R.string.patient_other_notes)
+                        AppSectionHeader(
+                            title = notesLabel,
+                            expanded = formState.otherNotesExpanded,
+                            onToggle = { if (!saving) formState.otherNotesExpanded = !formState.otherNotesExpanded }
+                        )
+                        if (formState.otherNotesExpanded) {
+                            MultilineField(otherNotesText, { otherNotesText = it }, notesLabel, autoStyle)
+                        }
+                    }
+                    PatientFormSection {
                         PatientLabGroupsEditor(labGroups, autoStyle, enabled = !saving,
                             onChange = { labGroups = it })
                     }
@@ -371,7 +384,7 @@ internal fun PatientFormDialog(
 
                     val patient = patientForSubmission(initial, admittanceNumber, admittanceDate,
                         gender, name, resolvedBirthDate, hasCompanion, diagnosisType, initialDiagnosis,
-                        treatmentPlan, followUp, labs, residentId, specialistId, resolvedBadges, resolvedTasks, isPriority, labGroups)
+                        treatmentPlan, followUp, labs, residentId, specialistId, resolvedBadges, resolvedTasks, isPriority, labGroups, otherNotesText)
                     if (advance) onConfirmAndNext?.invoke(patient) else onConfirm(patient)
                 }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {

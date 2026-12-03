@@ -78,6 +78,10 @@ internal object PdfPatientContent {
             sb.append("المتابعة: ")
             sb.append(patient.followUp)
         }
+        if (patient.otherNotes.isNotBlank()) {
+            if (sb.isNotEmpty()) sb.append('\n')
+            sb.append("ملاحظات أخرى: ").append(patient.otherNotes)
+        }
         if (patient.tasks.isNotEmpty()) {
             if (sb.isNotEmpty()) sb.append('\n')
             sb.append("المهام: ").append(PatientTasks.summary(patient.tasks))

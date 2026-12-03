@@ -43,6 +43,7 @@
     <string name="patients_reviewer_changed" formatted="false">"تغير المستخدم؛ سجّل الدخول بحساب المراجع"</string>
     <string name="sync_index_unavailable" formatted="false">"فهرس المشروع غير متاح"</string>
     <string name="patients_actor_changed" formatted="false">"تغير المستخدم"</string>
+    <string name="patients_recent_fetch_required">"يتطلب النشر جلب بيانات المرضى على هذا الجهاز خلال آخر 32 ساعة. اجلب أحدث البيانات ثم أعد مراجعة النشر."</string>
     <string name="patients_roster_required" formatted="false">"حدد أطباء المناوبة قبل الرفع"</string>
     <string name="patients_invalid_content" formatted="false">"بيانات مرضى غير صالحة"</string>
     <string name="patients_upload_file_id_missing" formatted="false">"لم يعُد تليجرام بمعرّف ملف CSV"</string>

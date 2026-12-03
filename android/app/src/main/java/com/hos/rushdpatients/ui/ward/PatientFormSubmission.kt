@@ -13,7 +13,8 @@ internal fun patientForSubmission(
     initialDiagnosis: String, treatmentPlan: String, followUp: String, labs: String,
     residentId: String?, specialistId: String?, resolvedBadges: List<PatientBadge>,
     tasks: List<com.hos.rushdpatients.data.model.PatientTask>, isPriority: Boolean,
-    labGroups: List<com.hos.rushdpatients.data.model.PatientLabGroup> = emptyList()
+    labGroups: List<com.hos.rushdpatients.data.model.PatientLabGroup> = emptyList(),
+    otherNotes: String = initial?.otherNotes.orEmpty()
 ): Patient = initial?.copy(
     admittanceNumber = admittanceNumber.trim(),
     admittanceDate = admittanceDate,
@@ -25,6 +26,7 @@ internal fun patientForSubmission(
     initialDiagnosis = initialDiagnosis.trim(),
     treatmentPlan = treatmentPlan.trim(),
     followUp = followUp.trim(),
+    otherNotes = otherNotes.takeUnless(String::isBlank).orEmpty(),
     labs = labs,
     labGroups = labGroups,
     responsibleResidentId = residentId,
@@ -43,6 +45,7 @@ internal fun patientForSubmission(
     initialDiagnosis = initialDiagnosis.trim(),
     treatmentPlan = treatmentPlan.trim(),
     followUp = followUp.trim(),
+    otherNotes = otherNotes.takeUnless(String::isBlank).orEmpty(),
     labs = labs,
     labGroups = labGroups,
     responsibleResidentId = residentId,

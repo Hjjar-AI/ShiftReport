@@ -72,7 +72,7 @@ class DoctorMutationRepository @Inject constructor(
                 firstName = input.firstName.trim(), lastName = input.lastName.trim(),
                 gender = input.gender, clinicalRole = input.clinicalRole,
                 telegramId = input.telegramId, customTitle = input.customTitle?.takeIf { it.isNotBlank() },
-                extraOptions = DoctorOptions.from(emptySet()).withPinHash(pinHash)
+                extraOptions = DoctorOptions.from(DoctorOptions.from(emptySet()).withPinHash(pinHash)).withShortName(input.shortName)
             ), input.teamSupervisorId.takeIf { input.clinicalRole == ClinicalRole.RESIDENT })
             require(doctors.getById(doctor.id) == null) {
                 "يوجد سجل سابق لهذا الطبيب؛ لا يمكن استبداله بإضافة جديدة"
@@ -111,6 +111,7 @@ class DoctorMutationRepository @Inject constructor(
                 extraOptions = DoctorOptions.from(if (pinHash == null) current.extraOptions else
                     current.options.withPinHash(pinHash)).withSupervisorTopic(
                         current.supervisorTopicId.takeIf { input.clinicalRole == ClinicalRole.SUPERVISOR })
+                    .let { DoctorOptions.from(it) }.withShortName(input.shortName)
             ), input.teamSupervisorId.takeIf { input.clinicalRole == ClinicalRole.RESIDENT })
             requireUnique(updated)
             doctors.upsert(updated)
@@ -139,12 +140,12 @@ class DoctorMutationRepository @Inject constructor(
         }
     }
 
-    suspend fun prepareImport(imported: List<Doctor>): DoctorImportPlan = withContext(dispatchers.io) {
+    suspend fun prepareImport(imported: List<Doctor>, hasShortNamesColumn: Boolean = true): DoctorImportPlan = withContext(dispatchers.io) {
         database.withTransaction {
             val actor = authorizer.requireAdmin()
             val existing = doctors.getAllIncludingDeleted()
-            val merged = mergeImport(imported, existing, actor)
-            DoctorImportPlan(imported.toList(), existing.toList(), actor.id, merged)
+            val merged = mergeImport(imported, existing, actor, hasShortNamesColumn)
+            DoctorImportPlan(imported.toList(), existing.toList(), actor.id, merged, hasShortNamesColumn)
         }
     }
 
@@ -155,7 +156,7 @@ class DoctorMutationRepository @Inject constructor(
             if (actor.id != plan.actorId || existing.associateBy { it.id } != plan.expectedRegistry.associateBy { it.id }) {
                 throw StaleDoctorImportException()
             }
-            val merged = mergeImport(plan.imported, existing, actor)
+            val merged = mergeImport(plan.imported, existing, actor, plan.hasShortNamesColumn)
             if (merged != plan.reviewedChanges) throw StaleDoctorImportException()
             doctors.upsertAll(merged)
             audit.record(actor.id, actor.fullName, AppConstants.AUDIT_DOCTORS_IMPORTED, "import_csv:${merged.size}")
@@ -163,7 +164,8 @@ class DoctorMutationRepository @Inject constructor(
         }
     }
 
-    private suspend fun mergeImport(imported: List<Doctor>, existing: List<Doctor>, actor: Doctor): List<Doctor> {
+    private suspend fun mergeImport(imported: List<Doctor>, existing: List<Doctor>, actor: Doctor,
+        hasShortNamesColumn: Boolean): List<Doctor> {
         require(imported.isNotEmpty() && imported.size <= AppConstants.MAX_DOCTORS) { "عدد سجلات الاستيراد غير صالح" }
         require(imported.map { it.id }.distinct().size == imported.size) { "معرّفات مستوردة مكررة" }
         imported.forEach {
@@ -186,7 +188,8 @@ class DoctorMutationRepository @Inject constructor(
             val localSecrets = DoctorOptions.from(local?.extraOptions.orEmpty()).localIdentity(includePin = local?.telegramId == incoming.telegramId)
             var result = incoming.copy(
                 id = local?.id ?: incoming.id,
-                extraOptions = incoming.options.portable + localSecrets,
+                extraOptions = DoctorOptions.from(incoming.options.portable + localSecrets)
+                    .withShortName(if (hasShortNamesColumn) incoming.shortName else local?.shortName),
                 // A portable file may be old; importing it must not delete a
                 // currently active local clinician implicitly.
                 deletedAt = if (local != null && !local.isDeleted) null else incoming.deletedAt

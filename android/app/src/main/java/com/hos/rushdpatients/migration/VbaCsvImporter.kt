@@ -3,7 +3,10 @@ package com.hos.rushdpatients.migration
 import androidx.room.withTransaction
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.data.db.AppDatabase
+import com.hos.rushdpatients.data.mapper.DoctorMapper
+import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.data.model.Patient
+import com.hos.rushdpatients.domain.patient.PatientDoctorAssignments
 import com.hos.rushdpatients.data.repository.PatientRepository
 import com.hos.rushdpatients.data.repository.ShiftRepository
 import com.hos.rushdpatients.data.repository.SettingsRepository
@@ -24,7 +27,7 @@ class VbaCsvImporter @Inject constructor(
 ) {
 
     /**
-     * Analyse a VBA-exported CSV without writing anything.
+     * Analyse a patient CSV without writing anything.
      *
      * A row is considered "unchanged" only when every field the editor can
      * mutate is identical to the stored patient. sortOrder is included so a
@@ -52,7 +55,16 @@ class VbaCsvImporter @Inject constructor(
         val updated = mutableListOf<Patient>()
         val unchanged = mutableListOf<Patient>()
 
-        parsed.patients.forEach { p ->
+        val doctors = activeDoctors()
+        parsed.patients.forEach { source ->
+            val p = PatientDoctorAssignments.keepEligible(source, doctors)
+            val cleared = listOfNotNull(
+                "المقيم المسؤول".takeIf { source.responsibleResidentId != p.responsibleResidentId },
+                "المشرف المسؤول".takeIf { source.responsibleSpecialistId != p.responsibleSpecialistId }
+            )
+            if (cleared.isNotEmpty()) {
+                warnings += "${p.displayName} · سيبقى بلا ${cleared.joinToString(" و")}"
+            }
             val current = existing[p.id]
             when {
                 current == null -> newOnes += p
@@ -68,7 +80,8 @@ class VbaCsvImporter @Inject constructor(
             newPatients = newOnes,
             updatedPatients = updated,
             unchangedPatients = unchanged,
-            warnings = warnings
+            warnings = warnings,
+            sourcePatients = parsed.patients
         )
     }
 
@@ -79,13 +92,18 @@ class VbaCsvImporter @Inject constructor(
         preview: VbaImportPreview,
         mode: ImportMode = ImportMode.REPLACE
     ): ImportResult = withContext(dispatchers.io) {
-        val toUpsert = preview.newPatients + preview.updatedPatients
-        val retainedIds = (
-            preview.newPatients + preview.updatedPatients + preview.unchangedPatients
-        ).map(Patient::id)
-        val retainedIdSet = retainedIds.toSet()
         database.withTransaction {
             val shift = shiftRepository.getOrCreateForDate(preview.shiftDate)
+            val doctors = activeDoctors()
+            val incoming = preview.sourcePatients.map { PatientDoctorAssignments.keepEligible(it, doctors) }
+            val retainedIds = incoming.map(Patient::id)
+            val retainedIdSet = retainedIds.toSet()
+            val existing = patientRepository.getForShift(shift.id).associateBy(Patient::id)
+            val toUpsert = incoming.filter { patient ->
+                val current = existing[patient.id]
+                current?.copy(updatedAt = patient.updatedAt, deletedAt = patient.deletedAt) != patient
+            }
+            val inserted = toUpsert.count { it.id !in existing }
             val conflicting = retainedIds.firstOrNull { patientId ->
                 patientRepository.getShiftId(patientId)?.let { ownerId -> ownerId != shift.id } == true
             }
@@ -93,7 +111,7 @@ class VbaCsvImporter @Inject constructor(
                 "معرّف المريض $conflicting مستخدم في مناوبة أخرى"
             }
             val removedCount = if (mode == ImportMode.REPLACE) {
-                patientRepository.getForShift(shift.id).count { it.id !in retainedIdSet }
+                existing.keys.count { it !in retainedIdSet }
             } else {
                 0
             }
@@ -110,14 +128,17 @@ class VbaCsvImporter @Inject constructor(
             settingsRepository.putBoolean(AppConstants.SETTING_PATIENTS_SYNC_PENDING, true)
             ImportResult(
                 shiftId = shift.id,
-                inserted = preview.newPatients.size,
-                updated = preview.updatedPatients.size,
-                skipped = preview.unchangedPatients.size,
+                inserted = inserted,
+                updated = toUpsert.size - inserted,
+                skipped = incoming.size - toUpsert.size,
                 removed = removedCount,
                 mode = mode
             )
         }
     }
+
+    private suspend fun activeDoctors(): Map<String, Doctor> =
+        database.doctorDao().getAll().map(DoctorMapper::fromEntity).associateBy(Doctor::id)
 
     data class ImportResult(
         val shiftId: String,

@@ -4,6 +4,7 @@ import com.hos.rushdpatients.ui.components.AppText
 import com.hos.rushdpatients.ui.theme.UiOpacity
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -39,7 +40,8 @@ internal fun WardTransferBar(fetchEnabled: Boolean, reportEnabled: Boolean,
     onFetch: () -> Unit, onReport: () -> Unit,
     uploadEnabled: Boolean = false, onUpload: () -> Unit = {}) {
     val uiText = rememberUiStrings()
-    Row(Modifier.fillMaxWidth().padding(horizontal = UiSpacing.screen).height(IntrinsicSize.Min),
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+        .padding(horizontal = UiSpacing.screen).height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(UiSpacing.small)) {
         val actionModifier = Modifier.weight(1f).fillMaxHeight()
         TransferAction(uiText(R.string.ui_patient_fetch_reminder_003), AppIcons.CloudDownload, fetchEnabled, onFetch, actionModifier)

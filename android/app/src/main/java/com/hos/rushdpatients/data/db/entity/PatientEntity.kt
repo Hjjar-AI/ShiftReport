@@ -64,5 +64,6 @@ data class PatientEntity(
     val updatedAtEpochMillis: Long,
     val assignmentChangedOnEpochDay: Long? = null,
     val deletedAtEpochMillis: Long?,
-    @androidx.room.ColumnInfo(defaultValue = "'[]'") val labGroupsJson: String = "[]"
+    @androidx.room.ColumnInfo(defaultValue = "'[]'") val labGroupsJson: String = "[]",
+    @androidx.room.ColumnInfo(defaultValue = "''") val otherNotes: String = ""
 )

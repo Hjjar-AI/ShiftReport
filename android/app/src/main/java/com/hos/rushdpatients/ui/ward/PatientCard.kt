@@ -105,7 +105,7 @@ fun PatientCard(state: PatientCardState, actions: PatientCardActions, modifier: 
     val uiText = rememberUiStrings()
     val dayLabel = LocalWardDayLabel.current
     val canExpand = patient.initialDiagnosis.isNotBlank() || patient.treatmentPlan.isNotBlank() ||
-        patient.followUp.isNotBlank() || patient.labText.isNotBlank() || patient.tasks.isNotEmpty() ||
+        patient.followUp.isNotBlank() || patient.otherNotes.isNotBlank() || patient.labText.isNotBlank() || patient.tasks.isNotEmpty() ||
         patient.badges.isNotEmpty() || patient.hasCompanion
     val cardDensity = UiPatientCard.density()
     val sectionGap = cardDensity.sectionGap
@@ -304,6 +304,16 @@ private fun SingleColumnDetail(patient: Patient, spacing: Dp) {
         sections.forEachIndexed { index, (title, content, kind) ->
             if (index > 0) AppDivider()
             AppClinicalSection(title, content, kind = kind)
+        }
+        if (patient.otherNotes.isNotBlank()) {
+            var notesExpanded by remember(patient.id) { mutableStateOf(false) }
+            if (sections.isNotEmpty()) AppDivider()
+            com.hos.rushdpatients.ui.components.AppSectionHeader(
+                title = uiText(R.string.patient_other_notes),
+                expanded = notesExpanded,
+                onToggle = { notesExpanded = !notesExpanded }
+            )
+            if (notesExpanded) AppText(patient.otherNotes)
         }
     }
 }

@@ -69,6 +69,7 @@ fun AddEditDoctorDialog(
     var telegramIdError by remember(existing?.id) { mutableStateOf(false) }
     var firstName by remember(existing?.id) { mutableStateOf(existing?.firstName ?: "") }
     var lastName by remember(existing?.id) { mutableStateOf(existing?.lastName ?: "") }
+    var shortName by remember(existing?.id) { mutableStateOf(existing?.shortName.orEmpty()) }
     var gender by remember(existing?.id) { mutableStateOf(existing?.gender ?: Gender.MALE) }
     var clinicalRole by remember(existing?.id) { mutableStateOf(existing?.clinicalRole ?: ClinicalRole.RESIDENT) }
     var teamSupervisorId by remember(existing?.id) { mutableStateOf(existing?.teamSupervisorId) }
@@ -78,13 +79,14 @@ fun AddEditDoctorDialog(
     var confirmDiscard by remember { mutableStateOf(false) }
     val dirty = firstName != baseline?.firstName.orEmpty() || lastName != baseline?.lastName.orEmpty() ||
         gender != (baseline?.gender ?: Gender.MALE) || clinicalRole != (baseline?.clinicalRole ?: ClinicalRole.RESIDENT) ||
-        teamSupervisorId != baseline?.teamSupervisorId || pin.isNotEmpty() ||
+        shortName != baseline?.shortName.orEmpty() || teamSupervisorId != baseline?.teamSupervisorId || pin.isNotEmpty() ||
         telegramIdText != baseline?.telegramId?.toString().orEmpty()
     val requestDismiss: () -> Unit = { if (!saving) { if (dirty) confirmDiscard = true else onDismiss() } }
 
     fun restore(input: DoctorEditInput) {
         firstName = input.firstName
         lastName = input.lastName
+        shortName = input.shortName.orEmpty()
         gender = input.gender
         clinicalRole = input.clinicalRole
         teamSupervisorId = input.teamSupervisorId
@@ -124,6 +126,13 @@ fun AddEditDoctorDialog(
                         value = lastName,
                         onValueChange = { lastName = it },
                         label = { AppText(uiText(R.string.ui_add_edit_doctor_dialog_004)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    AppTextField(
+                        value = shortName,
+                        onValueChange = { shortName = it },
+                        label = { AppText(uiText(R.string.doctor_short_name)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -175,7 +184,7 @@ fun AddEditDoctorDialog(
                         val input = DoctorEditInput(
                             firstName, lastName, gender, clinicalRole,
                             pin.takeIf { it.isNotBlank() }, baseline?.customTitle, telegramId,
-                            teamSupervisorId.takeIf { clinicalRole == ClinicalRole.RESIDENT }
+                            teamSupervisorId.takeIf { clinicalRole == ClinicalRole.RESIDENT }, shortName
                         )
                         val expected = baseline
                         onConfirm(expected, input) { saved ->
@@ -221,6 +230,9 @@ fun AddEditDoctorDialog(
                 labels.indices.forEach { index ->
                     if (draftValues[index] != savedValues[index]) add(Triple(labels[index], draftValues[index], savedValues[index]))
                 }
+                if (draft.shortName.orEmpty() != savedInput.shortName.orEmpty()) {
+                    add(Triple(uiText(R.string.doctor_short_name), draft.shortName.orEmpty(), savedInput.shortName.orEmpty()))
+                }
                 if (draft.teamSupervisorId != savedInput.teamSupervisorId) {
                     val draftSupervisor = supervisorLabel(draft.teamSupervisorId)
                     val savedSupervisor = supervisorLabel(savedInput.teamSupervisorId)
@@ -259,7 +271,7 @@ fun AddEditDoctorDialog(
 
 private fun doctorInput(doctor: Doctor) = DoctorEditInput(
     doctor.firstName, doctor.lastName, doctor.gender, doctor.clinicalRole,
-    null, doctor.customTitle, doctor.telegramId, doctor.teamSupervisorId
+    null, doctor.customTitle, doctor.telegramId, doctor.teamSupervisorId, doctor.shortName
 )
 
 private fun doctorPermissionLabel(uiText: UiStrings, doctor: Doctor?): String = when {

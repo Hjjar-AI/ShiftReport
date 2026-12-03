@@ -3,6 +3,8 @@ package com.hos.rushdpatients.ui.navigation
 object Routes {
     const val LOGIN = "login"
     const val WARD = "ward"
+    const val PATIENT_ASSIGNMENTS = "patientAssignments/{shiftId}"
+    const val RESIDENT_ASSIGNMENTS = "residentAssignments"
     const val ASSIGNMENTS = "assignments/{shiftId}"
     const val REPORT_PREVIEW = "report/{shiftId}"
     const val DELIVERY_HISTORY = "deliveryHistory/{shiftId}"
@@ -18,6 +20,8 @@ object Routes {
     const val GUIDE = "guide"
 
     fun settingsWorkspace(workspace: String) = "settings/$workspace"
+
+    fun patientAssignments(shiftId: String) = "patientAssignments/$shiftId"
 
     fun assignments(shiftId: String) = "assignments/$shiftId"
 

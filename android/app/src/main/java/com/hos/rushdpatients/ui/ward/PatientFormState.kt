@@ -45,6 +45,8 @@ internal class PatientFormState(initial: Patient?, draft: PatientDraft?) {
     var initialDiagnosis by mutableStateOf(initial?.initialDiagnosis ?: draft?.initialDiagnosis.orEmpty())
     var treatmentText by mutableStateOf(initial?.treatmentPlan ?: clinicalDraftText(draft?.treatmentItems.orEmpty(), draft?.treatmentDraft.orEmpty()))
     var followUpText by mutableStateOf(initial?.followUp ?: clinicalDraftText(draft?.followUpItems.orEmpty(), draft?.followUpDraft.orEmpty()))
+    var otherNotesText by mutableStateOf(draft?.otherNotes ?: initial?.otherNotes.orEmpty())
+    var otherNotesExpanded by mutableStateOf(false)
     var labGroups by mutableStateOf(initial?.effectiveLabGroups ?: draft?.labGroups ?:
         com.hos.rushdpatients.data.model.PatientLabGroups.fromText(
             clinicalDraftText(draft?.labItems.orEmpty(), draft?.labDraft.orEmpty()), "draft-labs"))
@@ -67,6 +69,7 @@ internal class PatientFormState(initial: Patient?, draft: PatientDraft?) {
         initialDiagnosis = initialDiagnosis,
         treatmentText = treatmentText,
         followUpText = followUpText,
+        otherNotesText = otherNotesText,
         labGroups = labGroups,
         residentId = residentId,
         specialistId = specialistId,
@@ -92,6 +95,7 @@ internal data class PatientFormSnapshot(
     val initialDiagnosis: String,
     val treatmentText: String,
     val followUpText: String,
+    val otherNotesText: String,
     val labGroups: List<PatientLabGroup>,
     val residentId: String?,
     val specialistId: String?,
@@ -121,7 +125,7 @@ internal class PatientFormStateStore {
     }
     fun restore(initial: Patient, draft: PatientDraft) {
         seed = initial
-        values = PatientFormState(null, draft)
+        values = PatientFormState(null, draft.copy(otherNotes = draft.otherNotes ?: initial.otherNotes))
     }
     fun clear() { seed = null; values = null }
 }

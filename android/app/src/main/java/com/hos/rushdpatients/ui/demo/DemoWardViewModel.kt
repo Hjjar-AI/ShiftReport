@@ -17,6 +17,11 @@ import androidx.lifecycle.viewModelScope
 import com.hos.rushdpatients.data.model.DiagnosisType
 import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.data.model.Patient
+import com.hos.rushdpatients.domain.doctor.DoctorTeams
+import com.hos.rushdpatients.domain.patient.PatientAssignmentChange
+import com.hos.rushdpatients.domain.patient.PatientDoctorAssignments
+import com.hos.rushdpatients.ui.assignments.AssignmentDraft
+import com.hos.rushdpatients.ui.assignments.AssignmentKind
 import com.hos.rushdpatients.domain.report.ReportSummary
 import com.hos.rushdpatients.domain.sort.PatientComparators
 import com.hos.rushdpatients.domain.sort.SortSpec
@@ -71,6 +76,7 @@ class DemoWardViewModel @Inject constructor(
     mediaStoreSaver: com.hos.rushdpatients.pdf.MediaStoreSaver,
     textReportBuilder: com.hos.rushdpatients.domain.report.TextReportBuilder
 ) : ViewModel() {
+    private val assignmentDrafts = AssignmentKind.entries.associateWith { AssignmentDraft() }
     internal val editor = com.hos.rushdpatients.ui.ward.WardEditorState()
     private val _state = repository.state
     internal val state = _state.asStateFlow()
@@ -246,6 +252,7 @@ class DemoWardViewModel @Inject constructor(
 
     internal fun endSession() {
         editor.clear(); editDrafts.clear(); pendingPublication = null
+        assignmentDrafts.values.forEach(AssignmentDraft::clear)
         report.reset(); repository.reset(); doctors.reset()
     }
     internal fun reset() {
@@ -260,6 +267,38 @@ class DemoWardViewModel @Inject constructor(
         if (_state.value.doctors.any { it.id == id && !it.isDeleted }) _state.update { it.copy(actorId = id) }
     }
     internal fun dismissMessage() = _state.update { it.copy(message = null) }
+    internal fun assignmentDraft(kind: AssignmentKind): AssignmentDraft = assignmentDrafts.getValue(kind)
+
+    internal fun saveAssignments(kind: AssignmentKind, expected: List<Doctor>, moves: Map<String, String?>) {
+        val draft = assignmentDraft(kind)
+        val current = _state.value
+        try {
+            if (kind == AssignmentKind.RESIDENTS) {
+                require(current.doctors == expected) { "تغير سجل الأطباء؛ أعد مراجعة التغييرات" }
+                require(moves.keys.all { id -> current.doctors.any { it.id == id && it.clinicalRole.canBeResident() } })
+                val updated = current.doctors.map { if (it.id in moves) DoctorTeams.assign(it, moves[it.id]) else it }
+                DoctorTeams.validate(updated)
+                _state.value = current.copy(doctors = updated, revision = current.revision + 1)
+            } else {
+                val registry = current.doctors.associateBy(Doctor::id)
+                val activeIds = current.patients.mapTo(mutableSetOf(), Patient::id)
+                require(activeIds.containsAll(moves.keys)) { "أحد المرضى لم يعد في القائمة الحالية" }
+                val updated = current.patients.map { patient ->
+                    if (patient.id !in moves) patient else {
+                        val moved = patient.copy(responsibleSpecialistId = moves[patient.id])
+                        PatientDoctorAssignments.requireValid(moved, registry)
+                        if (moved == patient) patient else PatientAssignmentChange.onSave(moved, patient, current.date)
+                            .copy(revision = patient.revision + 1)
+                    }
+                }
+                _state.value = current.copy(patients = updated, revision = current.revision + 1)
+            }
+            draft.clear()
+        } catch (error: Exception) {
+            draft.issue = error.message ?: "تعذر حفظ التوزيع"
+        }
+    }
+
     internal fun message(value: String) = _state.update { it.copy(message = value) }
     internal fun sort(spec: SortSpec) = _state.update { current ->
         current.copy(sort = spec, patients = PatientComparators.ordered(current.patients, spec, current.names)

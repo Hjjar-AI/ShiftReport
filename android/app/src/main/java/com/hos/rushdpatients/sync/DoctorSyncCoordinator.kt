@@ -391,6 +391,15 @@ class DoctorSyncCoordinator @Inject constructor(
         actor
     }
 
+    internal suspend fun hasPublishedAdminAccess(state: SyncState, actor: Doctor): Boolean {
+        val session = sessions.current() ?: return false
+        return actor.isAdmin && actor.telegramId != null && session.isAdmin &&
+            session.doctorId == actor.id && session.telegramId == actor.telegramId &&
+            loadPublishedRegistry(state).any {
+                it.id == actor.id && it.isAdmin && !it.isDeleted && it.telegramId == actor.telegramId
+            }
+    }
+
     private fun validateDoctorRegistry(doctors: List<Doctor>) {
         require(doctors.isNotEmpty() && doctors.size <= AppConstants.MAX_DOCTORS) {
             context.getString(R.string.doctors_registry_invalid_count)

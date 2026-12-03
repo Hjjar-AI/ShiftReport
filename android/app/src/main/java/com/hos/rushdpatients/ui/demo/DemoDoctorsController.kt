@@ -45,7 +45,8 @@ internal class DemoDoctorsController(
         val doctor = (before ?: Doctor(id = id, fullName = "", firstName = "", lastName = "", gender = input.gender)).copy(
             fullName = DoctorNaming.formatName(input.firstName, input.lastName, id),
             firstName = input.firstName.trim(), lastName = input.lastName.trim(), gender = input.gender,
-            clinicalRole = input.clinicalRole, telegramId = null, customTitle = null)
+            clinicalRole = input.clinicalRole, telegramId = null, customTitle = null,
+            extraOptions = DoctorOptions.from(before?.extraOptions.orEmpty()).withShortName(input.shortName))
         return DoctorTeams.assign(doctor, input.teamSupervisorId.takeIf { input.clinicalRole == ClinicalRole.RESIDENT })
     }
     override fun addDoctor(input: DoctorEditInput, onSuccess: () -> Unit) = mutate(onSuccess) {

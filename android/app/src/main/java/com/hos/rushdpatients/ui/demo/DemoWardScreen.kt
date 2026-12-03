@@ -17,6 +17,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.*
 import com.hos.rushdpatients.ui.doctors.DoctorsWorkspace
+import com.hos.rushdpatients.ui.assignments.AssignmentKind
+import com.hos.rushdpatients.ui.assignments.AssignmentMember
+import com.hos.rushdpatients.ui.assignments.AssignmentPageData
+import com.hos.rushdpatients.ui.assignments.AssignmentWorkspace
+import com.hos.rushdpatients.ui.assignments.residentAssignmentMembers
 import com.hos.rushdpatients.ui.report.ReportDeliveryHistoryWorkspace
 import com.hos.rushdpatients.ui.report.ReportWorkspace
 import com.hos.rushdpatients.ui.report.AssignmentsExportWorkspace
@@ -66,6 +71,8 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
         onOpenReport = { openReport() },
         onOpenDeliveryHistory = { viewModel.report.load(); tab = DemoDestination.DELIVERY_HISTORY },
         onOpenAssignments = { viewModel.report.load(); tab = DemoDestination.ASSIGNMENTS },
+        onOpenPatientAssignments = { tab = DemoDestination.PATIENT_ASSIGNMENTS },
+        onOpenResidentAssignments = { tab = DemoDestination.RESIDENT_ASSIGNMENTS },
         onOpenAdmin = { tab = DemoDestination.TEAM },
         onOpenDoctors = { tab = DemoDestination.TEAM },
         onOpenSettings = { tab = DemoDestination.SETTINGS },
@@ -83,7 +90,9 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
         } }, onUndoFetch = if (viewModel.canUndoFetch) ({ viewModel.undoFetch() }) else null, onActor = { close { showActor = true } },
             onReset = { close { showReset = true } }, onExit = { close { showExit = true } })
     }
-    BackHandler(enabled = !busy && viewModel.editor.dialog == null && tab != DemoDestination.REPORT && tab != DemoDestination.ASSIGNMENTS) {
+    val assignmentPage = tab == DemoDestination.PATIENT_ASSIGNMENTS || tab == DemoDestination.RESIDENT_ASSIGNMENTS
+    BackHandler(enabled = !busy && viewModel.editor.dialog == null && !assignmentPage &&
+        tab != DemoDestination.REPORT && tab != DemoDestination.ASSIGNMENTS) {
         if (main && tab == DemoDestination.PATIENTS) {
             if (reviewPatientIds != null) { reviewPatientIds = null; openReport() } else showExit = true
         } else tab = DemoDestination.PATIENTS
@@ -129,6 +138,15 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
                 }
                 tab == DemoDestination.ASSIGNMENTS -> pages.SaveableStateProvider("assignments-${state.shiftId}") {
                     AssignmentsExportWorkspace(onBack = { tab = DemoDestination.PATIENTS }, controller = viewModel.report)
+                }
+                assignmentPage -> {
+                    val kind = if (tab == DemoDestination.PATIENT_ASSIGNMENTS) AssignmentKind.PATIENTS else AssignmentKind.RESIDENTS
+                    val members = if (kind == AssignmentKind.PATIENTS) state.patients.map {
+                        AssignmentMember(it.id, it.displayName, it.responsibleSpecialistId)
+                    } else residentAssignmentMembers(state.doctors)
+                    AssignmentWorkspace(kind, AssignmentPageData(state.doctors, members), viewModel.assignmentDraft(kind),
+                        onBack = { tab = DemoDestination.PATIENTS },
+                        onSave = { expected, moves -> viewModel.saveAssignments(kind, expected, moves) })
                 }
                 tab == DemoDestination.ABOUT -> IntroAboutScreen(splash = false,
                     onBack = { tab = DemoDestination.PATIENTS })

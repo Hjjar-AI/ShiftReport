@@ -66,4 +66,16 @@
     <string name="supervisor_route_group">مجموعة المشرف</string>
     <string name="supervisor_route_residents">مجموعة المقيمين</string>
     <string name="supervisor_route_topic">موضوع %1$s</string>
+    <string name="doctor_short_name">الاسم المختصر</string>
+    <string name="patient_other_notes">ملاحظات أخرى</string>
+    <string name="assignment_manage_patients">توزيع المرضى</string>
+    <string name="assignment_manage_residents">توزيع المقيمين</string>
+    <string name="assignment_no_supervisor">دون مشرف</string>
+    <string name="assignment_empty_group">لا أسماء في هذه المجموعة</string>
+    <string name="assignment_move_member">تغيير مجموعة %1$s</string>
+    <string name="assignment_loading">جارٍ تحميل التوزيع</string>
+    <string name="assignment_discard_title">تجاهل التغييرات؟</string>
+    <string name="assignment_discard_message">ستفقد تغييرات التوزيع التي لم تحفظها.</string>
+    <string name="assignment_review_move">%1$s\nمن %2$s إلى %3$s</string>
+    <string name="assignment_missing_resident">مقيم غير متاح</string>
 </resources>

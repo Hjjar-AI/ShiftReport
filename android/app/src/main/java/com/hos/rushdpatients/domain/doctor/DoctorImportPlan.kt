@@ -7,7 +7,8 @@ data class DoctorImportPlan(
     val imported: List<Doctor>,
     val expectedRegistry: List<Doctor>,
     val actorId: String,
-    val reviewedChanges: List<Doctor>
+    val reviewedChanges: List<Doctor>,
+    val hasShortNamesColumn: Boolean = true
 )
 
 /** Compare clinical/administrative fields, excluding local secrets and incidental update times. */

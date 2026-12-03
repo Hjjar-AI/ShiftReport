@@ -87,7 +87,7 @@ class PdfAssignmentRenderer @Inject constructor(
             val supervisor = row(supervisorId?.let { doctorNames[it] ?: "مشرف محفوظ" } ?: "بدون مشرف", heading, tableWidth)
             val residents = registry.filter { !it.isDeleted && it.clinicalRole == ClinicalRole.RESIDENT &&
                     supervisorId != null && it.teamSupervisorId == supervisorId }
-                .joinToString("، ") { it.fullName }.ifBlank { "لم يُحدد مقيم في الفريق" }
+                .joinToString("، ") { it.assignmentRosterName }.ifBlank { "لم يُحدد مقيم في الفريق" }
             val residentRow = row(residents, residentPaint, tableWidth)
             require(supervisor.height + residentRow.height <= maxTableHeight) { "أسماء الفريق أطول من مساحة جدول A5" }
             var rows = mutableListOf<Row>()

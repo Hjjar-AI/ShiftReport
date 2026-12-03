@@ -37,6 +37,7 @@ object ReportReview {
             add(patient.gender.name); add(patient.name); add(patient.birthDate?.toString().orEmpty())
             add(patient.hasCompanion.toString()); add(patient.diagnosisType.name)
             add(patient.initialDiagnosis); add(patient.treatmentPlan); add(patient.followUp); add(patient.labText); add(com.hos.rushdpatients.data.model.PatientLabGroups.encode(patient.labGroups))
+            patient.otherNotes.takeIf(String::isNotBlank)?.let { add("other-notes"); add(it) }
             add(patient.responsibleResidentId.orEmpty()); add(patient.responsibleSpecialistId.orEmpty())
             add(patient.isPriority.toString()); add(patient.sortOrder.toString())
             add(patient.tasks.size.toString())
@@ -80,6 +81,7 @@ object ReportReview {
         report.registryDoctors.sortedBy { it.id }.forEach { doctor ->
             add(doctor.id); add(doctor.fullName); add(doctor.clinicalRole.name)
             add(doctor.teamSupervisorId.orEmpty()); add(doctor.isDeleted.toString())
+            if (doctor.clinicalRole.canBeResident()) doctor.shortName?.let { add("assignment-short-name"); add(it) }
         }
     })
 
