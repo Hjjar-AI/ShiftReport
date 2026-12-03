@@ -15,6 +15,7 @@ import com.hos.rushdpatients.domain.task.PatientTasks
 import com.hos.rushdpatients.domain.report.ReportSummary
 import com.hos.rushdpatients.domain.report.ReportRosterLabel
 import com.hos.rushdpatients.ui.theme.LightClinicalColors
+import com.hos.rushdpatients.util.ShiftDate
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileOutputStream
@@ -101,10 +102,9 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
     ): Int {
         pageTotal = totalPages
         generatedLabel = PdfReportContext.createdAt(options)
-        shiftDateLabel = com.hos.rushdpatients.util.ShiftDate.arabicLabel(summary.shiftDate)
-        // Preserve the totals' bullet spacing in the single-line header.
-        indexSummaryLabel = "المرضى: ${summary.patientCount} (نفسي: ${summary.psychoCount})" +
-            " \u00a0•\u00a0مرافقون: ${summary.escortCount}"
+        shiftDateLabel = ShiftDate.arabicLabel(summary.shiftDate, includeWeekdaySeparator = false)
+        indexSummaryLabel = "المرضى: ${summary.patientCount} (نفسي ${summary.psychoCount})" +
+            "\u00a0•\u00a0مرافقون: ${summary.escortCount}"
         // A5 portrait is enforced here for every caller, independently of saved table options.
         palette = PdfPalette.resolve(options)
         body.color = palette.text

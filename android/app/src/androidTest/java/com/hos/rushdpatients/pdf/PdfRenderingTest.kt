@@ -249,11 +249,12 @@ class PdfRenderingTest {
                     val totalsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = PdfFonts(context).bold }
                     val datePaint = Paint(totalsPaint)
                     val totals = BidiFormatter.getInstance().unicodeWrap(
-                        "المرضى: $patientCount (نفسي: $patientCount) \u00a0•\u00a0مرافقون: 0",
+                        "المرضى: $patientCount (نفسي $patientCount)\u00a0•\u00a0مرافقون: 0",
                         TextDirectionHeuristics.FIRSTSTRONG_LTR
                     )
                     val dateText = "\u200F" + BidiFormatter.getInstance(true).unicodeWrap(
-                        ShiftDate.arabicLabel(date), TextDirectionHeuristics.FIRSTSTRONG_RTL
+                        "مناوبة ${ShiftDate.arabicWeekday(date)} \u2066$date\u2069",
+                        TextDirectionHeuristics.FIRSTSTRONG_RTL
                     )
                     val availableWidth = (right - left) / scale - 4f
                     // Measure tenths of a point independently of the renderer's binary search.

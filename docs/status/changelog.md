@@ -6,6 +6,7 @@
 
 | Date | Milestone |
 |---|---|
+| 4 Dec | Removed the weekday/date dot and the psychiatric count colon from the Android A5 card index. Reduced the space before the companion dot to one. |
 | 3 Dec | Android About and splash share the wordmark and credit layout, with the main developer prominent and credit titles fitted to one line where readable. The regular and round launcher artwork have a thicker white outline. |
 | 3 Dec | Android patient and resident assignment PDFs use Arabic filenames and repeat the captured weekday/date beside the title at 14/15 pt. The patient PDF omits empty supervisor columns, fits patient and supervisor names on one line at up to 12 pt, and uses 10.5 pt resident summaries. The resident export lists full names under active supervisors and saves the reviewed bytes. Both show the supervision credit at title size. |
 | 3 Dec | Android A5 card index date and totals share one measured line, using up to 15 pt for counts and a 1 pt smaller date. Updated the PDF and resident-roster test expectations. |

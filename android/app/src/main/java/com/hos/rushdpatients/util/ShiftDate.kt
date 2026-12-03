@@ -20,10 +20,15 @@ object ShiftDate {
         }
 
     /** Format an already selected display/report day without consulting the clock again. */
-    fun arabicLabel(date: LocalDate, includeShiftPrefix: Boolean = true): String {
+    fun arabicLabel(
+        date: LocalDate,
+        includeShiftPrefix: Boolean = true,
+        includeWeekdaySeparator: Boolean = true
+    ): String {
         // Keep ISO date groups in LTR order inside the surrounding Arabic label.
         val prefix = if (includeShiftPrefix) "مناوبة " else ""
-        return "$prefix${arabicWeekday(date)} • \u2066$date\u2069"
+        val separator = if (includeWeekdaySeparator) " • " else " "
+        return "$prefix${arabicWeekday(date)}$separator\u2066$date\u2069"
     }
 
     internal fun arabicWeekday(date: LocalDate): String = when (date.dayOfWeek) {
