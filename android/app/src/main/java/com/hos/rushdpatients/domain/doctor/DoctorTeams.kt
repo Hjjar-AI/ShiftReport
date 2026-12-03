@@ -4,6 +4,8 @@ import com.hos.rushdpatients.data.model.DoctorOptions
 import com.hos.rushdpatients.data.model.ClinicalRole
 import com.hos.rushdpatients.data.model.Doctor
 
+internal data class ResidentRosterGroup(val supervisorName: String?, val residentNames: List<String>)
+
 /** Shared one-supervisor membership, stored in the existing portable options set. */
 object DoctorTeams {
 
@@ -32,6 +34,19 @@ object DoctorTeams {
     fun isCrossTeamCover(resident: Doctor?, patientSupervisorId: String?): Boolean =
         resident?.teamSupervisorId != null && patientSupervisorId != null &&
             resident.teamSupervisorId != patientSupervisorId
+
+    internal fun residentRoster(doctors: List<Doctor>): List<ResidentRosterGroup> {
+        val active = doctors.filterNot(Doctor::isDeleted)
+        val supervisors = active.filter { it.clinicalRole.canBeSupervisor() }
+            .sortedWith(compareBy(Doctor::fullName, Doctor::id))
+        val supervisorIds = supervisors.mapTo(mutableSetOf(), Doctor::id)
+        val residents = active.filter { it.clinicalRole.canBeResident() }.sortedBy(Doctor::fullName)
+            .groupBy { doctor -> doctor.teamSupervisorId?.takeIf(supervisorIds::contains) }
+        val teams = supervisors.mapNotNull { supervisor ->
+            residents[supervisor.id]?.let { team -> ResidentRosterGroup(supervisor.fullName, team.map(Doctor::fullName)) }
+        }
+        return teams + listOfNotNull(residents[null]?.let { ResidentRosterGroup(null, it.map(Doctor::fullName)) })
+    }
 
     fun sharedOptions(local: Set<String>, incoming: Doctor): Set<String> =
         DoctorOptions.from(DoctorOptions.from(local).withSharedTeam(incoming.options))

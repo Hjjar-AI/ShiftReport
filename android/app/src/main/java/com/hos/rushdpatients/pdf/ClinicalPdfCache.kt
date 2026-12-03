@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.io.File
+import java.security.MessageDigest
 
 /** Private temporary files only; explicit user exports are never removed here. */
 internal object ClinicalPdfCache {
@@ -21,5 +22,18 @@ internal object ClinicalPdfCache {
 
     fun delete(files: List<File>) {
         if (files.isNotEmpty()) scope.launch { files.forEach { file -> runCatching { file.delete() } } }
+    }
+
+    fun digest(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { stream ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
     }
 }

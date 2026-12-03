@@ -5,6 +5,7 @@ object Routes {
     const val WARD = "ward"
     const val PATIENT_ASSIGNMENTS = "patientAssignments/{shiftId}"
     const val RESIDENT_ASSIGNMENTS = "residentAssignments"
+    const val RESIDENT_ASSIGNMENTS_EXPORT = "residentAssignmentsExport"
     const val ASSIGNMENTS = "assignments/{shiftId}"
     const val REPORT_PREVIEW = "report/{shiftId}"
     const val DELIVERY_HISTORY = "deliveryHistory/{shiftId}"

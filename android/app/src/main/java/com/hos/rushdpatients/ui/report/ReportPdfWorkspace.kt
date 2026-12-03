@@ -62,14 +62,7 @@ internal class ReportPdfWorkspace(
 
     fun pdfKey(supervisorId: String?) = supervisorId?.let { "supervisor:$it" } ?: "general"
 
-    fun pdfDigest(file: File): String {
-        val digest = java.security.MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { stream ->
-            val buffer = ByteArray(8192)
-            while (true) { val count = stream.read(buffer); if (count < 0) break; digest.update(buffer, 0, count) }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-    }
+    fun pdfDigest(file: File): String = com.hos.rushdpatients.pdf.ClinicalPdfCache.digest(file)
 
     suspend fun checkedPdf(built: BuiltReport, supervisorId: String? = null): File =
         checkedExportPdf(built, pdfKey(supervisorId), draft = false)

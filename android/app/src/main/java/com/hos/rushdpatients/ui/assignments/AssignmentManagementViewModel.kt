@@ -33,9 +33,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-internal enum class AssignmentKind(val title: Int, val unassigned: Int) {
-    PATIENTS(R.string.assignment_manage_patients, R.string.assignment_no_supervisor),
-    RESIDENTS(R.string.assignment_manage_residents, R.string.ui_team_management_dialog_001)
+internal enum class AssignmentKind(
+    val title: Int, val unassigned: Int, val exportTitle: Int, val exportHelp: Int, val exportPreview: Int
+) {
+    PATIENTS(R.string.assignment_manage_patients, R.string.assignment_no_supervisor,
+        R.string.assignments_export_title, R.string.assignments_export_help, R.string.assignments_export_preview),
+    RESIDENTS(R.string.assignment_manage_residents, R.string.ui_team_management_dialog_001,
+        R.string.resident_assignments_export_title, R.string.resident_assignments_export_help,
+        R.string.resident_assignments_export_preview)
 }
 
 internal data class AssignmentMember(val id: String, val name: String, val supervisorId: String?)

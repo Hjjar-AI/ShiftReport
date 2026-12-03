@@ -22,6 +22,7 @@ import com.hos.rushdpatients.ui.about.IntroAboutScreen
 import com.hos.rushdpatients.ui.guide.GuideScreen
 import com.hos.rushdpatients.ui.doctors.DoctorsScreen
 import com.hos.rushdpatients.ui.assignments.AssignmentManagementScreen
+import com.hos.rushdpatients.ui.assignments.ResidentAssignmentsExportScreen
 import com.hos.rushdpatients.ui.report.ReportDeliveryHistoryScreen
 import com.hos.rushdpatients.ui.report.ReportPreviewScreen
 import com.hos.rushdpatients.ui.report.AssignmentsExportScreen
@@ -122,7 +123,14 @@ fun WardNavHost(
         }
         composable(Routes.RESIDENT_ASSIGNMENTS) {
             AdminRoute(session.isAdmin, { navController.popBackStack() }) {
-                AssignmentManagementScreen(onBack = { navController.popBackStack() })
+                AssignmentManagementScreen(onBack = { navController.popBackStack() }, onOpenExport = {
+                    navController.navigate(Routes.RESIDENT_ASSIGNMENTS_EXPORT) { launchSingleTop = true }
+                })
+            }
+        }
+        composable(Routes.RESIDENT_ASSIGNMENTS_EXPORT) {
+            AdminRoute(session.isAdmin, { navController.popBackStack() }) {
+                ResidentAssignmentsExportScreen(onBack = { navController.popBackStack() })
             }
         }
 

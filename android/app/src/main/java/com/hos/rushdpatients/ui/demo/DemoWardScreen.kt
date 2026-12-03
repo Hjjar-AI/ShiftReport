@@ -21,6 +21,7 @@ import com.hos.rushdpatients.ui.assignments.AssignmentKind
 import com.hos.rushdpatients.ui.assignments.AssignmentMember
 import com.hos.rushdpatients.ui.assignments.AssignmentPageData
 import com.hos.rushdpatients.ui.assignments.AssignmentWorkspace
+import com.hos.rushdpatients.ui.assignments.ResidentAssignmentsExportWorkspace
 import com.hos.rushdpatients.ui.assignments.residentAssignmentMembers
 import com.hos.rushdpatients.ui.report.ReportDeliveryHistoryWorkspace
 import com.hos.rushdpatients.ui.report.ReportWorkspace
@@ -92,7 +93,7 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
     }
     val assignmentPage = tab == DemoDestination.PATIENT_ASSIGNMENTS || tab == DemoDestination.RESIDENT_ASSIGNMENTS
     BackHandler(enabled = !busy && viewModel.editor.dialog == null && !assignmentPage &&
-        tab != DemoDestination.REPORT && tab != DemoDestination.ASSIGNMENTS) {
+        tab != DemoDestination.REPORT && tab != DemoDestination.ASSIGNMENTS && tab != DemoDestination.RESIDENT_ASSIGNMENTS_EXPORT) {
         if (main && tab == DemoDestination.PATIENTS) {
             if (reviewPatientIds != null) { reviewPatientIds = null; openReport() } else showExit = true
         } else tab = DemoDestination.PATIENTS
@@ -139,6 +140,10 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
                 tab == DemoDestination.ASSIGNMENTS -> pages.SaveableStateProvider("assignments-${state.shiftId}") {
                     AssignmentsExportWorkspace(onBack = { tab = DemoDestination.PATIENT_ASSIGNMENTS }, controller = viewModel.report)
                 }
+                tab == DemoDestination.RESIDENT_ASSIGNMENTS_EXPORT -> ResidentAssignmentsExportWorkspace(onBack = {
+                    viewModel.residentAssignmentsExport.clear()
+                    tab = DemoDestination.RESIDENT_ASSIGNMENTS
+                }, export = viewModel.residentAssignmentsExport)
                 assignmentPage -> {
                     val kind = if (tab == DemoDestination.PATIENT_ASSIGNMENTS) AssignmentKind.PATIENTS else AssignmentKind.RESIDENTS
                     val members = if (kind == AssignmentKind.PATIENTS) state.patients.map {
@@ -150,7 +155,10 @@ fun DemoWardScreen(onExit: () -> Unit, viewModel: DemoWardViewModel = hiltViewMo
                         onBack = { tab = DemoDestination.PATIENTS },
                         onSave = { expected, moves -> viewModel.saveAssignments(kind, expected, moves) },
                         onReviewPublication = { viewModel.reviewAssignmentPublication(kind) },
-                        onOpenExport = if (kind == AssignmentKind.PATIENTS) ({ navigation.onOpenAssignments(state.shiftId) }) else null,
+                        onOpenExport = {
+                            if (kind == AssignmentKind.PATIENTS) navigation.onOpenAssignments(state.shiftId)
+                            else tab = DemoDestination.RESIDENT_ASSIGNMENTS_EXPORT
+                        },
                         simulation = true)
                 }
                 tab == DemoDestination.ABOUT -> IntroAboutScreen(splash = false,

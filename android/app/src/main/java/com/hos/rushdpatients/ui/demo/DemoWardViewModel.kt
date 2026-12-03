@@ -24,12 +24,15 @@ import com.hos.rushdpatients.ui.assignments.AssignmentDraft
 import com.hos.rushdpatients.ui.assignments.AssignmentKind
 import com.hos.rushdpatients.ui.assignments.AssignmentPublication
 import com.hos.rushdpatients.ui.assignments.AssignmentPublicationReview
+import com.hos.rushdpatients.ui.assignments.ResidentAssignmentsExport
+import com.hos.rushdpatients.ui.assignments.ResidentRosterSnapshot
 import com.hos.rushdpatients.domain.report.ReportSummary
 import com.hos.rushdpatients.domain.sort.PatientComparators
 import com.hos.rushdpatients.domain.sort.SortSpec
 import com.hos.rushdpatients.domain.task.PatientTasks
 import com.hos.rushdpatients.pdf.PdfReportExporter
 import com.hos.rushdpatients.sync.KnownShiftSnapshot
+import com.hos.rushdpatients.ui.theme.AppThemePreset
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -93,6 +96,20 @@ class DemoWardViewModel @Inject constructor(
 
     internal val report = DemoReportController(context, uiText, viewModelScope, repository,
         pdfExporter, assignmentRenderer, mediaStoreSaver, textReportBuilder, ::selectDoctors, ::sort)
+    internal val residentAssignmentsExport = ResidentAssignmentsExport(context, uiText, viewModelScope,
+        assignmentRenderer, mediaStoreSaver, simulation = true) {
+        val ward = _state.value
+        val shiftId = ward.shiftId
+        val actorId = ward.actorId
+        val groups = DoctorTeams.residentRoster(ward.doctors)
+        val accent = appearanceState.value?.accent ?: AppThemePreset.VANILLA
+        ResidentRosterSnapshot(groups, accent) {
+            val current = _state.value
+            current.shiftId == shiftId && current.actorId == actorId &&
+                DoctorTeams.residentRoster(current.doctors) == groups &&
+                (appearanceState.value?.accent ?: AppThemePreset.VANILLA) == accent
+        }
+    }
     internal val doctors = DemoDoctorsController(repository, viewModelScope, uiText)
     internal val busy get() = report.busy && !report.state.value.loading
     private var pendingPublication: DemoWardState? = null
@@ -115,7 +132,11 @@ class DemoWardViewModel @Inject constructor(
             }
         }
     }
-    override fun onCleared() { report.reset(); super.onCleared() }
+    override fun onCleared() {
+        residentAssignmentsExport.clear()
+        report.reset()
+        super.onCleared()
+    }
     internal fun refreshDayLabel() { dayLabel.value = com.hos.rushdpatients.util.ShiftDate.current() }
 
     internal fun setDemoAppearance(value: com.hos.rushdpatients.ui.theme.AppAppearance) =
@@ -261,6 +282,7 @@ class DemoWardViewModel @Inject constructor(
             publication.dismissReview()
             publication.clearFeedback()
         }
+        residentAssignmentsExport.clear()
         report.reset(); repository.reset(); doctors.reset()
     }
     internal fun reset() {

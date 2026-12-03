@@ -13,6 +13,7 @@ import com.hos.rushdpatients.data.model.Patient
 import com.hos.rushdpatients.data.model.Doctor
 import com.hos.rushdpatients.data.model.ClinicalRole
 import com.hos.rushdpatients.domain.doctor.DoctorTeams
+import com.hos.rushdpatients.domain.doctor.ResidentRosterGroup
 import com.hos.rushdpatients.domain.report.ReportSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -26,9 +27,11 @@ import javax.inject.Inject
 class PdfAssignmentRenderer @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
+    private data class Name(val text: String, val number: Int? = null, val highlighted: Boolean = false)
+    private data class Group(val supervisor: String, val members: List<Name>, val residentSummary: String? = null)
     private data class Row(val lines: List<String>, val height: Float, val number: Int? = null, val highlighted: Boolean = false)
-    private data class Team(val supervisor: Row, val residents: Row, val patients: List<Row>) {
-        val height: Float get() = supervisor.height + residents.height + patients.sumOf { it.height.toDouble() }.toFloat()
+    private data class Team(val supervisor: Row, val residentSummary: Row?, val members: List<Row>) {
+        val height: Float get() = supervisor.height + (residentSummary?.height ?: 0f) + members.sumOf { it.height.toDouble() }.toFloat()
     }
 
     suspend fun export(
@@ -37,6 +40,42 @@ class PdfAssignmentRenderer @Inject constructor(
     ): File = withContext(Dispatchers.IO) {
         DoctorTeams.validate(registry)
         require(patients.isNotEmpty()) { "لا يوجد مرضى لتصدير توزيعهم" }
+        var number = 1
+        val teams = patients.groupBy { it.responsibleSpecialistId }.toMutableMap()
+        registry.filter { !it.isDeleted && it.clinicalRole == ClinicalRole.SUPERVISOR }.forEach { teams.getOrPut(it.id) { emptyList() } }
+        val groups = teams.map { (supervisorId, members) ->
+            coroutineContext.ensureActive()
+            val supervisor = supervisorId?.let { doctorNames[it] ?: "مشرف محفوظ" } ?: "بدون مشرف"
+            val residents = registry.filter { !it.isDeleted && it.clinicalRole == ClinicalRole.RESIDENT &&
+                    supervisorId != null && it.teamSupervisorId == supervisorId }
+                .joinToString("، ") { it.assignmentRosterName }.ifBlank { "لم يُحدد مقيم في الفريق" }
+            Group(supervisor, members.map { patient ->
+                Name(patient.displayName, number++, PatientAssignmentChange.highlighted(patient, summary.shiftDate))
+            }, residents)
+        }
+        val reportContext = if (summary.shiftDate != com.hos.rushdpatients.util.ShiftDate.current()) {
+            "مناوبة محفوظة • الفرق حسب السجل الحالي\n" +
+                PdfReportContext.lines(summary, includeShiftDate = false).joinToString("\n")
+        } else null
+        render(groups, "توزيع المرضى حسب المشرف", options, outputFile, documentLabel, reportContext,
+            context.getString(R.string.pdf_assignment_highlight_legend))
+    }
+
+    internal suspend fun exportResidentRoster(
+        roster: List<ResidentRosterGroup>, options: PdfExportOptions, outputFile: File, documentLabel: String?
+    ): File = withContext(Dispatchers.IO) {
+        require(roster.isNotEmpty()) { context.getString(R.string.resident_assignments_export_empty) }
+        val groups = roster.map { team ->
+            Group(team.supervisorName ?: context.getString(R.string.ui_team_management_dialog_001),
+                team.residentNames.map { Name(it) })
+        }
+        render(groups, context.getString(R.string.resident_assignments_pdf_title), options, outputFile, documentLabel)
+    }
+
+    private suspend fun render(
+        groups: List<Group>, title: String, options: PdfExportOptions, outputFile: File, documentLabel: String?,
+        contextText: String? = null, legendText: String? = null
+    ): File {
         val width = PdfPaperSize.A5.widthPoints
         val height = PdfPaperSize.A5.heightPoints
         val columnsPerRow = 3 // Three RTL team columns; long names wrap at the retained 11pt size.
@@ -54,8 +93,7 @@ class PdfAssignmentRenderer @Inject constructor(
         val fonts = PdfFonts(context)
         val bidi = BidiFormatter.getInstance()
         val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.regular; textSize = 10f; textAlign = Paint.Align.RIGHT; color = palette.text }
-        val patientPaint = Paint(body).apply { textSize = 11f; typeface = fonts.bold }
-        val highlightedPatient = Paint(patientPaint).apply { typeface = fonts.bold }
+        val memberPaint = Paint(body).apply { textSize = 11f; typeface = fonts.bold }
         val heading = Paint(body).apply { textSize = 11f; typeface = fonts.bold }
         val residentPaint = Paint(body).apply { textSize = 9.5f; typeface = fonts.bold }
         val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = palette.ruleWidth; color = palette.ruleColor }
@@ -64,48 +102,39 @@ class PdfAssignmentRenderer @Inject constructor(
             val lines = PdfTextWrapper.wrap(text, paint, availableWidth - 2 * padding)
             return Row(lines, lines.size * PdfTextWrapper.lineHeight(paint) + 2 * padding, number, highlighted)
         }
-        val rosterNote = if (summary.shiftDate != com.hos.rushdpatients.util.ShiftDate.current())
-            "مناوبة محفوظة • الفرق حسب السجل الحالي\n" else ""
         val documentTitlePaint = Paint(heading).apply { textSize = 13f; textAlign = Paint.Align.CENTER; color = palette.titleHeader }
-        val documentTitle = row("توزيع المرضى حسب المشرف", documentTitlePaint, contentWidth)
+        val documentTitle = row(title, documentTitlePaint, contentWidth)
         val legendPaint = Paint(body).apply { textSize = 7.5f }
-        val legend = row(context.getString(R.string.pdf_assignment_highlight_legend), legendPaint, contentWidth)
-        val reportContext = row(rosterNote +
-            PdfReportContext.lines(summary, includeShiftDate = false).joinToString("\n"), body, contentWidth)
-        val contextHeight = if (rosterNote.isBlank()) 0f else reportContext.height
+        val legend = legendText?.let { row(it, legendPaint, contentWidth) }
+        val reportContext = contextText?.let { row(it, body, contentWidth) }
+        val contextHeight = reportContext?.height ?: 0f
         val timestampPaint = Paint(body).apply { textSize = 7f }
         val timestampGap = 4f
         val timestampSpace = timestampGap + PdfTextWrapper.lineHeight(timestampPaint)
-        val tableTop = top + documentTitle.height + contextHeight + legend.height + headerGap
+        val tableTop = top + documentTitle.height + contextHeight + (legend?.height ?: 0f) + headerGap
         val maxTableHeight = height - tableTop - bottomMargin - timestampSpace
         val fragments = mutableListOf<Team>()
-        var number = 1
-        val teams = patients.groupBy { it.responsibleSpecialistId }.toMutableMap()
-        registry.filter { !it.isDeleted && it.clinicalRole == ClinicalRole.SUPERVISOR }.forEach { teams.getOrPut(it.id) { emptyList() } }
-        teams.entries.forEach { (supervisorId, members) ->
+        groups.forEach { group ->
             coroutineContext.ensureActive()
-            val supervisor = row(supervisorId?.let { doctorNames[it] ?: "مشرف محفوظ" } ?: "بدون مشرف", heading, tableWidth)
-            val residents = registry.filter { !it.isDeleted && it.clinicalRole == ClinicalRole.RESIDENT &&
-                    supervisorId != null && it.teamSupervisorId == supervisorId }
-                .joinToString("، ") { it.assignmentRosterName }.ifBlank { "لم يُحدد مقيم في الفريق" }
-            val residentRow = row(residents, residentPaint, tableWidth)
-            require(supervisor.height + residentRow.height <= maxTableHeight) { "أسماء الفريق أطول من مساحة جدول A5" }
+            val supervisor = row(group.supervisor, heading, tableWidth)
+            val residentRow = group.residentSummary?.let { row(it, residentPaint, tableWidth) }
+            val headingHeight = supervisor.height + (residentRow?.height ?: 0f)
+            require(headingHeight <= maxTableHeight) { "أسماء الفريق أطول من مساحة جدول A5" }
             var rows = mutableListOf<Row>()
-            var used = supervisor.height + residentRow.height
-            members.forEach { patient ->
-                val highlighted = PatientAssignmentChange.highlighted(patient, summary.shiftDate)
-                val patientRow = row(patient.displayName, if (highlighted) highlightedPatient else patientPaint,
-                    tableWidth - numberWidth, number++, highlighted)
-                require(supervisor.height + residentRow.height + patientRow.height <= maxTableHeight) {
-                    "اسم المريض أو أسماء الفريق أطول من مساحة جدول A5؛ راجع الأسماء قبل التصدير"
+            var used = headingHeight
+            group.members.forEach { member ->
+                val memberWidth = if (member.number == null) tableWidth else tableWidth - numberWidth
+                val memberRow = row(member.text, memberPaint, memberWidth, member.number, member.highlighted)
+                require(headingHeight + memberRow.height <= maxTableHeight) {
+                    context.getString(R.string.pdf_assignment_name_too_long)
                 }
-                if (used + patientRow.height > maxTableHeight && rows.isNotEmpty()) {
+                if (used + memberRow.height > maxTableHeight && rows.isNotEmpty()) {
                     fragments += Team(supervisor, residentRow, rows.toList())
                     rows = mutableListOf()
-                    used = supervisor.height + residentRow.height
+                    used = headingHeight
                 }
-                rows += patientRow
-                used += patientRow.height
+                rows += memberRow
+                used += memberRow.height
             }
             fragments += Team(supervisor, residentRow, rows.toList())
         }
@@ -143,12 +172,12 @@ class PdfAssignmentRenderer @Inject constructor(
                     baseline += PdfTextWrapper.lineHeight(documentTitlePaint)
                 }
                 baseline = top + documentTitle.height + padding - body.fontMetrics.top
-                (if (contextHeight > 0f) reportContext.lines else emptyList()).forEach { line ->
+                reportContext?.lines?.forEach { line ->
                     page.canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR), width - margin, baseline, body)
                     baseline += PdfTextWrapper.lineHeight(body)
                 }
                 baseline = top + documentTitle.height + contextHeight + padding - legendPaint.fontMetrics.top
-                legend.lines.forEach { line ->
+                legend?.lines?.forEach { line ->
                     page.canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR),
                         width - margin, baseline, legendPaint)
                     baseline += PdfTextWrapper.lineHeight(legendPaint)
@@ -186,7 +215,7 @@ class PdfAssignmentRenderer @Inject constructor(
                                 baseline += PdfTextWrapper.lineHeight(p)
                             }
                             value.number?.let { n ->
-                                val numberPaint = Paint(patientPaint).apply { textAlign = Paint.Align.CENTER }
+                                val numberPaint = Paint(memberPaint).apply { textAlign = Paint.Align.CENTER }
                                 canvas.drawText(com.hos.rushdpatients.util.ArabicNumbers.toAscii(n.toString()), x + tableWidth - numberWidth / 2f,
                                     cellY + padding - numberPaint.fontMetrics.top, numberPaint)
                             }
@@ -194,14 +223,14 @@ class PdfAssignmentRenderer @Inject constructor(
                             cellY += value.height
                         }
                         draw(team.supervisor, heading, palette.titleHeader, Color.WHITE)
-                        draw(team.residents, residentPaint, palette.teamSubheader, palette.text)
-                        team.patients.forEachIndexed { i, patient ->
-                            draw(patient, if (patient.highlighted) highlightedPatient else patientPaint, if (options.rowShading == PdfRowShading.NONE || i % 2 == 0) palette.pageBackground else palette.zebra, palette.text)
+                        team.residentSummary?.let { draw(it, residentPaint, palette.teamSubheader, palette.text) }
+                        team.members.forEachIndexed { i, member ->
+                            draw(member, memberPaint, if (options.rowShading == PdfRowShading.NONE || i % 2 == 0) palette.pageBackground else palette.zebra, palette.text)
                         }
-                        var fillerIndex = team.patients.size
+                        var fillerIndex = team.members.size
                         while (cellY < y + rowHeight - .01f) {
-                            val fillerHeight = minOf(PdfTextWrapper.lineHeight(patientPaint) + 2 * padding, y + rowHeight - cellY)
-                            draw(Row(emptyList(), fillerHeight), patientPaint,
+                            val fillerHeight = minOf(PdfTextWrapper.lineHeight(memberPaint) + 2 * padding, y + rowHeight - cellY)
+                            draw(Row(emptyList(), fillerHeight), memberPaint,
                                 if (options.rowShading == PdfRowShading.NONE || fillerIndex++ % 2 == 0) palette.pageBackground else palette.zebra, palette.text)
                         }
                     }
@@ -215,7 +244,7 @@ class PdfAssignmentRenderer @Inject constructor(
             openPage = null
             outputFile.parentFile?.mkdirs()
             FileOutputStream(outputFile).use { document.writeTo(it) }
-            outputFile
+            return outputFile
         } finally {
             openPage?.let { document.finishPage(it) }
             document.close()

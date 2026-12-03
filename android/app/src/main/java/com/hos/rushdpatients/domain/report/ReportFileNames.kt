@@ -7,7 +7,11 @@ import java.time.format.DateTimeFormatter
 object ReportFileNames {
     fun pdf(date: LocalDate, route: String = "general", draft: Boolean = false,
         supervisorName: String? = null, demo: Boolean = false): String = buildString {
-        append(if (route == "assignments") "Assignments" else "Report")
+        append(when (route) {
+            "assignments" -> "Assignments"
+            "resident-assignments" -> "ResidentAssignments"
+            else -> "Report"
+        })
         append('_').append(date.format(DateTimeFormatter.BASIC_ISO_DATE))
         when {
             route == "unassigned" -> append("_Unassigned")

@@ -180,7 +180,7 @@ internal fun AssignmentWorkspace(
                 if (onOpenExport != null && moves.isEmpty() && !draft.saving) {
                     AppOutlinedButton(onClick = onOpenExport, enabled = !dragging && !busy,
                         modifier = Modifier.fillMaxWidth()) {
-                        AppText(text(R.string.assignments_export_title))
+                        AppText(text(kind.exportTitle))
                     }
                 } else {
                     LoadingButton(text = text(R.string.ui_save), loading = draft.saving,
