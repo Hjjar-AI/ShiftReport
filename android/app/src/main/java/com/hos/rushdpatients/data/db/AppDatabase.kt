@@ -60,7 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        private fun build(context: Context): AppDatabase {
+        internal fun build(context: Context): AppDatabase {
             System.loadLibrary("sqlcipher")
             val factory = SupportOpenHelperFactory(
                 DatabaseKeyProvider(context).getOrCreatePassphrase()

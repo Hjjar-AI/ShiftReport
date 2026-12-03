@@ -18,10 +18,10 @@ class LocalDownloadUndoTest : ClinicalRepositoryFixture() {
         val before = Patient(id = "p", name = "شاي", labs = "old", revision = 3,
             admittanceNumber = "1", admittanceDate = java.time.LocalDate.of(2020, 1, 1),
             birthDate = java.time.LocalDate.of(1990, 1, 1), initialDiagnosis = "تشخيص تجريبي",
-            treatmentPlan = "خطة تجريبية", followUp = "متابعة تجريبية")
+            treatmentPlan = "خطة تجريبية", followUp = "متابعة تجريبية", otherNotes = "ملاحظة قبل الجلب\nسطر آخر")
         patients.upsert(before, "shift-1")
         val snapshot = ShiftCsvSnapshot(requireNotNull(shifts.getById("shift-1")), patients.getForShift("shift-1"))
-        patients.upsert(before.copy(labs = "downloaded", revision = 4), "shift-1")
+        patients.upsert(before.copy(labs = "downloaded", otherNotes = "بعد الجلب", revision = 4), "shift-1")
         undo().record(listOf(snapshot), listOf("shift-1"), beforeDoctors = doctors.getAll(), afterDoctors = doctors.getAll())
         return requireNotNull(patients.getById("p"))
     }
@@ -31,6 +31,7 @@ class LocalDownloadUndoTest : ClinicalRepositoryFixture() {
         assertEquals("shift-1", undo().undo()) // New coordinator instance reads persisted undo.
         val restored = requireNotNull(patients.getById("p"))
         assertEquals("old", restored.labs)
+        assertEquals("ملاحظة قبل الجلب\nسطر آخر", restored.otherNotes)
         assertTrue(restored.revision > downloaded.revision)
         assertFalse(undo().available.first())
         assertTrue(PatientPublicationStatus(shifts, patients, doctors, settings, dispatchers).hasPending())

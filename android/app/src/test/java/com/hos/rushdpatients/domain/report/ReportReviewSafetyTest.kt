@@ -42,6 +42,7 @@ class ReportReviewSafetyTest {
             patient.copy(hasCompanion = true), patient.copy(diagnosisType = DiagnosisType.DUAL),
             patient.copy(initialDiagnosis = "تشخيص آخر"), patient.copy(treatmentPlan = "خطة أخرى"),
             patient.copy(followUp = "متابعة أخرى"), patient.copy(labs = "Na=140"),
+            patient.copy(otherNotes = "ملاحظة أولى\nملاحظة ثانية"),
             patient.copy(badges = listOf(PatientBadge("تنبيه تجريبي"))),
             patient.copy(isPriority = true), patient.copy(sortOrder = 2)
         )
@@ -115,6 +116,11 @@ class ReportReviewSafetyTest {
         assertEquals(ReportReview.fingerprint(original), ReportReview.fingerprint(changed))
         assertEquals(ReportReview.supervisorFingerprint(original, supervisor.id),
             ReportReview.supervisorFingerprint(changed, supervisor.id))
+        val named = original.copy(registryDoctors = original.registryDoctors.map {
+            if (it.id == actor.id) it.copy(extraOptions = it.options.withShortName("أبو أرز")) else it
+        })
+        assertEquals(ReportReview.fingerprint(original), ReportReview.fingerprint(named))
+        assertNotEquals(ReportReview.exportFingerprint(original), ReportReview.exportFingerprint(named))
     }
 
     @Test fun `device secrets usernames and timestamps do not invalidate either fingerprint`() {

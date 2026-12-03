@@ -40,7 +40,7 @@ class PatientFormStateTest {
     }
     @Test fun `draft round trip retains structured tasks badges and unfinished labs`() {
         val draft = PatientDraft(name = "شاي", treatmentItems = listOf("خطة"), treatmentDraft = "مسودة",
-            followUpItems = listOf("متابعة"), followUpDraft = "مسودة متابعة",
+            followUpItems = listOf("متابعة"), followUpDraft = "مسودة متابعة", otherNotes = "ملاحظة\nمتعددة",
             labItems = listOf("نتيجة"), labDraft = "مسودة تحاليل", tasks = listOf(Fixtures.task()),
             badges = listOf(PatientBadgeDraft("تنبيه", "HIGH")), badgeDraftText = "تنبيه آخر",
             residentId = "resident", specialistId = "supervisor", isPriority = true)
@@ -50,6 +50,11 @@ class PatientFormStateTest {
         assertEquals("نتيجة\nمسودة تحاليل", com.hos.rushdpatients.data.model.PatientLabGroups.text(state.labGroups))
         assertEquals("خطة\nمسودة", state.treatmentText)
         assertEquals("متابعة\nمسودة متابعة", state.followUpText)
+        assertFalse(state.otherNotesExpanded)
+        assertEquals(draft.otherNotes, state.otherNotesText)
+        state.otherNotesExpanded = true
+        state.otherNotesExpanded = false
+        assertEquals(draft.otherNotes, state.snapshot().otherNotesText)
         assertEquals(draft.badgeDraftText, state.badgeDraftText)
         assertTrue(state.isPriority)
     }
@@ -57,7 +62,7 @@ class PatientFormStateTest {
         assertTrue(PatientDraft().isEmpty)
         listOf(PatientDraft(name = "شاي"), PatientDraft(labDraft = "نتيجة"),
             PatientDraft(labItems = listOf("نتيجة")), PatientDraft(treatmentDraft = "خطة"),
-            PatientDraft(followUpDraft = "متابعة"), PatientDraft(tasks = listOf(Fixtures.task())),
+            PatientDraft(followUpDraft = "متابعة"), PatientDraft(otherNotes = "ملاحظة"), PatientDraft(tasks = listOf(Fixtures.task())),
             PatientDraft(badgeDraftText = "تنبيه"), PatientDraft(badges = listOf(PatientBadgeDraft("تنبيه"))))
             .forEach { assertFalse(it.isEmpty) }
     }

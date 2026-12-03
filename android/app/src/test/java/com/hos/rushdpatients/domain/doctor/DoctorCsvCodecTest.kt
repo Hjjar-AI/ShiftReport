@@ -10,9 +10,19 @@ import java.time.LocalDate
 class DoctorCsvCodecTest {
     private fun decode(vararg doctors: Doctor) = DoctorCsvCodec.decode(DoctorCsvCodec.encode(doctors.toList()))
     @Test fun `portable round trip retains team and strips local secrets`() {
-        val doctor = Fixtures.doctor().copy(extraOptions = setOf("pin:synthetic", "teamSupervisor:s", "display"))
+        val doctor = Fixtures.doctor().copy(extraOptions = setOf("pin:synthetic", "teamSupervisor:s", "display", "shortName:أبو أرز"))
         val decoded = decode(doctor)
-        assertEquals(doctor.copy(extraOptions = setOf("teamSupervisor:s", "display")), decoded.doctors.single())
+        assertEquals(doctor.copy(extraOptions = setOf("teamSupervisor:s", "display", "shortName:أبو أرز")), decoded.doctors.single())
+        assertTrue(decoded.hasShortNamesColumn)
+        assertEquals("أبو أرز", decoded.doctors.single().shortName)
+        val csv = DoctorCsvCodec.encode(listOf(doctor))
+        assertEquals("short_name", csv.lineSequence().first().substringAfterLast(','))
+        assertEquals(1, Regex("أبو أرز").findAll(csv).count())
+        val legacy = csv.trimEnd().lineSequence().joinToString("\n") { it.substringBeforeLast(',') }
+        assertFalse(DoctorCsvCodec.decode(legacy).hasShortNamesColumn)
+        val cleared = decode(doctor.copy(extraOptions = doctor.options.withShortName(null)))
+        assertTrue(cleared.hasShortNamesColumn)
+        assertNull(cleared.doctors.single().shortName)
         assertEquals(1, decoded.activeCount)
         assertEquals(0, decoded.adminCount)
     }

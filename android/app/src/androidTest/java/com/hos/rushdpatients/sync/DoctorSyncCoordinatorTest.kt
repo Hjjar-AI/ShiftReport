@@ -13,14 +13,21 @@ class DoctorSyncCoordinatorTest : SyncFixture() {
     @Test fun fullRegistryPullPreservesLocalPinAndRecordsBaseline() = runBlocking<Unit> {
         doctors.upsert(admin.copy(telegramId = 123, extraOptions = setOf("pin:local-test-hash")))
         admin = requireNotNull(doctors.getById(admin.id))
-        val incoming = listOf(admin.copy(customTitle = "لقب منشور"), doctor("new"))
+        val incoming = listOf(admin.copy(customTitle = "لقب منشور"),
+            doctor("new").copy(extraOptions = setOf("shortName:بلوط")))
         settings.putBoolean(AppConstants.SETTING_DOCTORS_SYNC_PENDING, false)
         settings.put(AppConstants.SETTING_DOCTORS_BASE_REGISTRY, DoctorsRegistryCodec.encode(doctors.getAll()))
         wire.state = wire.state.copy(doctorsFileId = wire.registry(DoctorsRegistryCodec.encode(incoming)), doctorsMessageId = 10)
         assertEquals(2, doctorSync.fetchAndApplyLatestDoctors().getOrThrow())
         assertTrue("pin:local-test-hash" in requireNotNull(doctors.getById(admin.id)).extraOptions)
         assertEquals("لقب منشور", doctors.getById(admin.id)?.customTitle)
-        assertNotNull(doctors.getById("new"))
+        assertEquals("بلوط", doctors.getById("new")?.shortName)
+        assertFalse(doctors.hasPendingSharedChanges())
+        val cleared = DoctorsRegistryCodec.encode(incoming.map { it.copy(extraOptions = it.options.withShortName(null)) })
+        wire.state = wire.state.copy(doctorsFileId = wire.registry(cleared), doctorsMessageId = 11)
+        assertEquals(2, doctorSync.fetchAndApplyLatestDoctors().getOrThrow())
+        assertNull(doctors.getById("new")?.shortName)
+        assertEquals("local-test-hash", doctors.getById(admin.id)?.options?.pinHash)
         assertFalse(doctors.hasPendingSharedChanges())
     }
     @Test fun pendingLocalRegistryChangesAreReplacedWithLocalUndo() = runBlocking<Unit> {
@@ -49,6 +56,13 @@ class DoctorSyncCoordinatorTest : SyncFixture() {
         admin = requireNotNull(doctors.getById(admin.id)); login(admin)
         wire.state = wire.state.copy(doctorsFileId = wire.registry(DoctorsRegistryCodec.encode(listOf(admin))))
         assertEquals(admin, doctorSync.requirePublishedAdmin(wire.state))
+        assertTrue(doctorSync.hasPublishedAdminAccess(wire.state, admin))
+        val successor = doctor("successor", "صفصاف", 2).copy(isPermanentAdmin = true, telegramId = 999005)
+        val demoted = admin.copy(isPermanentAdmin = false, rank = 0)
+        wire.state = wire.state.copy(doctorsFileId = wire.registry(DoctorsRegistryCodec.encode(listOf(demoted, successor))))
+        assertEquals(admin, doctorSync.requirePublishedClinician(wire.state))
+        assertFalse(doctorSync.hasPublishedAdminAccess(wire.state, admin))
+        rejected { doctorSync.requirePublishedAdmin(wire.state) }
         wire.state = wire.state.copy(doctorsFileId = wire.registry(DoctorsRegistryCodec.encode(listOf(admin.copy(telegramId = 456)))))
         rejected { doctorSync.requirePublishedAdmin(wire.state) }
         rejected { doctorSync.requirePublishedClinician(wire.state) }

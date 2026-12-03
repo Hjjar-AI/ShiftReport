@@ -15,19 +15,23 @@ class TextReportBuilderTest {
         val patient = Fixtures.patient(name = "شاي *تجريبي*", hasCompanion = true,
             labs = "Na=140 [تجريبي]", responsibleResidentId = "r", responsibleSpecialistId = "s")
             .copy(tasks = listOf(Fixtures.task().copy(description = "فحص [تجريبي]")),
-                badges = listOf(PatientBadge("تنبيه!", PatientBadgePriority.HIGH)))
+                badges = listOf(PatientBadge("تنبيه!", PatientBadgePriority.HIGH)),
+                otherNotes = "ملاحظة [الأولى]\nملاحظة *ثانية*")
         val block = builder.buildPatientBlock(patient, mapOf("r" to "أرز"), mapOf("s" to "بلوط"))
         listOf(patient.name, patient.initialDiagnosis, patient.treatmentPlan, patient.followUp,
-            patient.labs, patient.tasks.single().description, "تنبيه!", "أرز", "بلوط").forEach {
+            patient.labs, patient.otherNotes, patient.tasks.single().description, "تنبيه!", "أرز", "بلوط").forEach {
             assertTrue("Missing $it", block.contains(Markdown.escape(it)))
         }
+        assertTrue(block.contains("ملاحظات أخرى"))
         assertTrue(block.contains("مرافق"))
     }
     @Test fun `missing assignments are readable and optional empty sections omitted`() {
-        val block = builder.buildPatientBlock(Fixtures.patient(treatmentPlan = "", followUp = ""), emptyMap(), emptyMap())
+        val patient = Fixtures.patient(treatmentPlan = "", followUp = "").copy(otherNotes = " \n ")
+        val block = builder.buildPatientBlock(patient, emptyMap(), emptyMap())
         assertTrue(block.contains("مقيم غير محدد"))
         assertTrue(block.contains("اختصاصي غير محدد"))
-        listOf("الخطة العلاجية", "المتابعة", "التحاليل", "المهام").forEach { assertFalse(block.contains(it)) }
+        listOf("الخطة العلاجية", "المتابعة", "التحاليل", "المهام", "ملاحظات أخرى")
+            .forEach { assertFalse(block.contains(it)) }
     }
     @Test fun `follow up text never creates inferred structured tasks`() {
         val block = builder.buildPatientBlock(Fixtures.patient(followUp = "إجراء فحص غداً"), emptyMap(), emptyMap())

@@ -1,6 +1,8 @@
 package com.hos.rushdpatients.sync
 
 import com.hos.rushdpatients.data.model.Gender
+import com.hos.rushdpatients.data.model.ClinicalRole
+import org.junit.Assert.assertNull
 import com.hos.rushdpatients.testutil.Fixtures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,8 +27,9 @@ class DoctorsRegistryCodecTest {
     @Test
     fun `round trip preserves names and ranks`() {
         val doctors = listOf(
-            Fixtures.doctor(id = "a", fullName = "د. أحمد", rank = 1),
-            Fixtures.doctor(id = "b", fullName = "د. سارة", rank = 2, isPermanentAdmin = true),
+            Fixtures.doctor(id = "a", fullName = "د. أحمد", rank = 1).copy(extraOptions = setOf("shortName:أحمد")),
+            Fixtures.doctor(id = "b", fullName = "د. سارة", rank = 2, isPermanentAdmin = true).copy(
+                clinicalRole = ClinicalRole.SUPERVISOR, extraOptions = setOf("supervisorTopicId:77", "shortName:سارة")),
             Fixtures.doctor(id = "c", fullName = "د. ليلى", rank = 0)
         )
         val text = DoctorsRegistryCodec.encode(doctors)
@@ -43,6 +46,15 @@ class DoctorsRegistryCodecTest {
 
         val laila = decoded.doctors.first { it.fullName == "د. ليلى" }
         assertEquals(0, laila.rank)
+        assertTrue(text.substringBefore('|').endsWith(",supervisorTopicId,shortName"))
+        assertEquals("أحمد", ahmed.assignmentRosterName)
+        assertEquals("سارة", sara.shortName)
+        assertEquals(77L, sara.supervisorTopicId)
+        assertEquals(laila.fullName, laila.assignmentRosterName)
+        val cleared = DoctorsRegistryCodec.encode(doctors.map { it.copy(extraOptions = it.options.withShortName(null)) })
+        assertFalse(cleared.substringBefore('|').contains("shortName"))
+        assertEquals(77L, DoctorsRegistryCodec.decode(cleared).doctors.single { it.id == "b" }.supervisorTopicId)
+        DoctorsRegistryCodec.decode(cleared).doctors.forEach { assertNull(it.shortName) }
     }
 
     @Test

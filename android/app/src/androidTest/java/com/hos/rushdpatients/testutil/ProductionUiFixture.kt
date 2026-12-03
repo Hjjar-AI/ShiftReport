@@ -27,6 +27,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.domain.auth.*
+import com.hos.rushdpatients.data.repository.PatientAssignmentRepository
+import com.hos.rushdpatients.ui.assignments.AssignmentManagementViewModel
 import com.hos.rushdpatients.domain.backup.EncryptedBackupManager
 import com.hos.rushdpatients.domain.export.*
 import com.hos.rushdpatients.domain.report.*
@@ -150,6 +152,12 @@ abstract class ProductionUiFixture {
                                 when (destination.route) {
                                     Routes.WARD -> ward = get(store) { wardModel() }
                                     Routes.REPORT_PREVIEW, Routes.ASSIGNMENTS -> report = get(store) { reportModel(arguments?.getString("shiftId").orEmpty()) }
+                                    Routes.PATIENT_ASSIGNMENTS, Routes.RESIDENT_ASSIGNMENTS -> get(store) {
+                                        val handle = SavedStateHandle(mapOf("shiftId" to arguments?.getString("shiftId")))
+                                        AssignmentManagementViewModel(handle, client.doctors, client.patients,
+                                            PatientAssignmentRepository(client.db, client.shifts, client.patients,
+                                                client.doctors, client.authorizer, client.dispatchers), client.doctorMutations)
+                                    }
                                     Routes.DOCTORS -> doctorVm = get(store) { doctorsModel() }
                                     Routes.SETTINGS, Routes.SETTINGS_DETAIL, Routes.PROJECT_SETTINGS, Routes.DATA_MANAGEMENT, Routes.DIAGNOSTICS -> {
                                         settingsVm = get(store) { settingsModel() }

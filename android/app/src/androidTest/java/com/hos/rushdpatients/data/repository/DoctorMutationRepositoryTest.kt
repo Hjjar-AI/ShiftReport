@@ -82,13 +82,21 @@ class DoctorMutationRepositoryTest : ClinicalRepositoryFixture() {
     }
     @Test fun importPreservesLocalIdentityAndPinButIgnoresImportedSecrets() = runBlocking<Unit> {
         val target = target()
-        doctors.upsert(target.copy(telegramId = 123, extraOptions = setOf("pin:local-hash")))
+        doctors.upsert(target.copy(telegramId = 123, extraOptions = setOf("pin:local-hash", "shortName:بلوط")))
         val incoming = target.copy(id = "portable-id", telegramId = 123,
             extraOptions = setOf("pin:untrusted-hash"))
-        assertEquals(1, mutations.importRegistry(mutations.prepareImport(listOf(incoming))))
+        val codec = com.hos.rushdpatients.domain.doctor.DoctorCsvCodec
+        val csv = codec.encode(listOf(incoming))
+        val legacy = codec.decode(csv.trimEnd().lineSequence().joinToString("\n") { it.substringBeforeLast(',') })
+        assertEquals(1, mutations.importRegistry(mutations.prepareImport(legacy.doctors, legacy.hasShortNamesColumn)))
+        assertEquals("بلوط", doctors.getById(target.id)?.shortName)
+        val blank = codec.decode(csv)
+        val untrusted = blank.doctors.single().copy(extraOptions = incoming.extraOptions)
+        assertEquals(1, mutations.importRegistry(mutations.prepareImport(listOf(untrusted), blank.hasShortNamesColumn)))
         val saved = requireNotNull(doctors.getById(target.id))
         assertTrue("pin:local-hash" in saved.extraOptions)
         assertFalse(saved.extraOptions.any { "untrusted" in it })
+        assertNull(saved.shortName)
         assertNull(doctors.getById(incoming.id))
     }
     @Test fun changedTelegramIdentityInvalidatesOldPinOnImport() = runBlocking<Unit> {

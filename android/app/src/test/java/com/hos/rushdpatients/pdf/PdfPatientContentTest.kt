@@ -10,9 +10,11 @@ import java.time.LocalDate
 class PdfPatientContentTest {
     @Test fun `notes preserve followup labs and tasks but omit routine labels and last editor`() {
         val patient = Fixtures.patient(followUp = "متابعة كاملة", labs = "CBC synthetic").copy(
-            tasks = listOf(Fixtures.task().copy(description = "مهمة كاملة")), lastEditedByName = "اسم المحرر")
+            tasks = listOf(Fixtures.task().copy(description = "مهمة كاملة")), lastEditedByName = "اسم المحرر",
+            otherNotes = "ملاحظة أولى\nملاحظة ثانية")
         val notes = PdfPatientContent.buildNotesCell(patient)
-        listOf(patient.followUp, patient.labs, "مهمة كاملة").forEach { assertTrue(notes.contains(it)) }
+        listOf(patient.followUp, patient.labs, "مهمة كاملة", patient.otherNotes).forEach { assertTrue(notes.contains(it)) }
+        assertFalse(PdfPatientContent.buildNotesCell(patient.copy(otherNotes = " ")).contains("ملاحظات أخرى"))
         listOf("غير معيّنة", "أولوية عادية", "اسم المحرر").forEach { assertFalse(notes.contains(it)) }
     }
     @Test fun `diagnosis retains category clinical text and every badge`() {

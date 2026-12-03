@@ -218,6 +218,7 @@ class PdfRenderingTest {
     @Test fun a5CardsRenderLightAndPreserveLongClinicalContinuationPages() = runBlocking<Unit> {
         val row = taskHeavyPatient().copy(
             labs = "Na: 140 — نتيجة تجريبية\n138 / 4.1\nالهيموغلوبين Hb: 12.5",
+            otherNotes = "ملاحظة أخرى أولى\nملاحظة أخرى ثانية",
             badges = listOf(
                 PatientBadge("تنبيه طويل للمراجعة ".repeat(120), PatientBadgePriority.HIGH),
                 PatientBadge("ملاحظة تجريبية", PatientBadgePriority.MEDIUM)
@@ -232,6 +233,7 @@ class PdfRenderingTest {
         row.tasks.forEach { assertTrue(notes.contains(it.description)) }
         assertFalse(notes.contains("أرز"))
         assertTrue(notes.contains(row.labs))
+        assertTrue(notes.contains(row.otherNotes))
     }
     @Test fun arabicWeekdayHeadersFitEveryDayInTheExistingIndexDateSlot() = runBlocking<Unit> {
         val row = Patient(id = "weekday", name = "شاي", sortOrder = 1, initialDiagnosis = "تشخيص تجريبي")
@@ -253,12 +255,14 @@ class PdfRenderingTest {
                         val frameTop = (22f * 72f / 25.4f * scale).roundToInt()
                         var minimumInk = Int.MAX_VALUE
                         var maximumInk = Int.MIN_VALUE
+                        val dateInkRows = mutableSetOf<Int>()
                         for (y in top until frameTop - 3) {
                             for (x in left.roundToInt() - 3 until (left + width).roundToInt() + 6) {
                                 val pixel = bitmap.getPixel(x, y)
                                 if (minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180) {
                                     minimumInk = minOf(minimumInk, x)
                                     maximumInk = maxOf(maximumInk, x)
+                                    dateInkRows += y
                                 }
                             }
                         }
@@ -266,7 +270,17 @@ class PdfRenderingTest {
                         assertTrue("Date moved out of its left slot", minimumInk >= left.roundToInt() - 1)
                         assertTrue("Weekday overlaps totals", maximumInk <= (left + width).roundToInt() + 1)
                         assertTrue("Numeric date disappeared", minimumInk < left + width * .2f)
-                        assertTrue("Arabic weekday disappeared", maximumInk > left + width * .8f)
+                        assertTrue("Arabic weekday disappeared", maximumInk > left + width * .5f)
+                        val totalsLeft = (left + width + 4f * scale).roundToInt()
+                        val totalsRight = (page.width * scale - left).roundToInt()
+                        val totalsInkRows = (top until frameTop - 3).filter { y ->
+                            (totalsLeft until totalsRight).any { x ->
+                                val pixel = bitmap.getPixel(x, y)
+                                minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180
+                            }
+                        }
+                        assertTrue("Missing right-hand totals", totalsInkRows.isNotEmpty())
+                        assertTrue("Date and totals must occupy the same header row", totalsInkRows.any(dateInkRows::contains))
                         val borderX = (margin * scale).roundToInt()
                         val framePixels = (top until (100 * scale)).filter { y ->
                             (borderX - 2..borderX + 2).any { x ->

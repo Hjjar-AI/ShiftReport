@@ -63,10 +63,15 @@ class CsvCodecTest {
     @Test
     fun `round trip preserves newlines`() {
         val shift = Fixtures.shift()
-        val patient = Fixtures.patient(treatmentPlan = "line1\nline2")
+        val patient = Fixtures.patient(treatmentPlan = "line1\nline2").copy(otherNotes = "ملاحظة، \"أولى\"\nثانية")
         val csv = CsvCodec.encode(shift, listOf(patient))
         val parsed = CsvCodec.decode(csv)
         assertEquals("line1\nline2", parsed.patients.first().treatmentPlan)
+        assertEquals(patient.otherNotes, parsed.patients.single().otherNotes)
+        assertTrue(csv.lineSequence().drop(1).first().endsWith(",otherNotes"))
+        val legacy = CsvCodec.encode(shift, listOf(patient.copy(otherNotes = "")))
+        assertFalse(legacy.lineSequence().drop(1).first().contains("otherNotes"))
+        assertEquals("", CsvCodec.decode(legacy).patients.single().otherNotes)
     }
 
     @Test

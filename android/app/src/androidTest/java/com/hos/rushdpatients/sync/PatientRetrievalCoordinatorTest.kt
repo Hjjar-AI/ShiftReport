@@ -62,6 +62,7 @@ class PatientRetrievalCoordinatorTest : SyncFixture() {
         assertTrue(retrieval.fetchLatestCsv().isFailure)
         assertNull(patients.getById("p"))
         assertNull(cursors.lastMessageId(SyncChannel.CSV))
+        assertNull(settings.get(AppConstants.SETTING_PATIENT_DOWNLOAD_AT_PREFIX + "today"))
         assertTrue(db.auditDao().getRecent(10).isEmpty())
     }
     @Test fun currentPinReplacesHigherKnownDocumentId() = runBlocking<Unit> {
@@ -70,6 +71,7 @@ class PatientRetrievalCoordinatorTest : SyncFixture() {
         assertTrue(retrieval.fetchLatestCsv().isSuccess)
         assertTrue("getFile" in wire.methods)
         assertEquals(10L, cursors.lastMessageId(SyncChannel.CSV))
+        assertTrue(settings.getLong(AppConstants.SETTING_PATIENT_DOWNLOAD_AT_PREFIX + "today", 0L) > 0L)
         assertNotNull(patients.getById("p"))
     }
     @Test fun currentPinReplacesBaselineWithoutOlderMessageApproval() = runBlocking<Unit> {

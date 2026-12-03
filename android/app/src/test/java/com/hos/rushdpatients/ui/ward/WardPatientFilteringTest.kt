@@ -9,8 +9,9 @@ class WardPatientFilteringTest {
         options: WardFilterOptions = WardFilterOptions(), pins: Set<String> = emptySet()) =
         filterWardPatients(patients, options, "doctor", java.time.LocalDate.of(2026, 10, 26), pins, wardSearchIndex(patients)).map { it.id }
     @Test fun `search covers all saved clinical text and task descriptions`() {
-        val patients = listOf(Fixtures.patient().copy(tasks = listOf(Fixtures.task().copy(description = "تصوير تجريبي")), labs = "بوتاسيوم"))
-        listOf("شاي", "تشخيص", "خطة", "متابعة", "بوتاسيوم", "تصوير", "1").forEach {
+        val patients = listOf(Fixtures.patient().copy(tasks = listOf(Fixtures.task().copy(description = "تصوير تجريبي")), labs = "بوتاسيوم",
+            otherNotes = "مراجعة التغذية"))
+        listOf("شاي", "تشخيص", "خطة", "متابعة", "بوتاسيوم", "تصوير", "التغذية", "1").forEach {
             assertEquals(listOf("p-1"), filter(patients, WardFilterOptions(searchQuery = it)))
         }
         assertTrue(filter(patients, WardFilterOptions(searchQuery = "لا يوجد")).isEmpty())

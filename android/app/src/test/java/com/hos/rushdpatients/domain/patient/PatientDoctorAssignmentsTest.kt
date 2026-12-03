@@ -11,7 +11,16 @@ class PatientDoctorAssignmentsTest {
     private val registry = listOf(resident, supervisor).associateBy { it.id }
     @Test fun `optional assignments and correctly typed active assignments are accepted`() {
         PatientDoctorAssignments.requireValid(Fixtures.patient(), emptyMap())
-        PatientDoctorAssignments.requireValid(Fixtures.patient(responsibleResidentId = "r", responsibleSpecialistId = "s"), registry)
+        val assigned = Fixtures.patient(responsibleResidentId = "r", responsibleSpecialistId = "s")
+            .copy(otherNotes = "ملاحظة تجريبية")
+        PatientDoctorAssignments.requireValid(assigned, registry)
+        assertEquals(assigned, PatientDoctorAssignments.keepEligible(assigned, registry))
+        assertEquals(assigned.copy(responsibleResidentId = null),
+            PatientDoctorAssignments.keepEligible(assigned, mapOf(supervisor.id to supervisor)))
+        assertEquals(assigned.copy(responsibleSpecialistId = null),
+            PatientDoctorAssignments.keepEligible(assigned, mapOf(resident.id to resident)))
+        assertEquals(assigned.copy(responsibleResidentId = null, responsibleSpecialistId = null),
+            PatientDoctorAssignments.keepEligible(assigned, emptyMap()))
     }
     @Test fun `wrong missing and deleted responsible doctors are rejected`() {
         for (patient in listOf(Fixtures.patient(responsibleResidentId = "s"), Fixtures.patient(responsibleSpecialistId = "r"),

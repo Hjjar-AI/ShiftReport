@@ -75,6 +75,11 @@ class ProductionAdaptiveScreensTest : ProductionUiFixture() {
             }
         }
         compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
+        listOf(R.string.assignment_manage_patients, R.string.assignment_manage_residents).forEach { resource ->
+            val shortcut = compose.onNode(hasText(label(resource)) and hasClickAction())
+            shortcut.performScrollTo().assertIsDisplayed()
+            minimumTarget(shortcut)
+        }
         compose.onNodeWithText(label(R.string.drawer_settings_administration)).performScrollTo().performClick()
         compose.onNodeWithText(label(R.string.ui_ward_drawer_018)).performScrollTo().assertIsDisplayed().performClick()
         compose.waitUntil(10000) { route == Routes.SETTINGS && settingsVm.state.value.doctorName.isNotEmpty() }

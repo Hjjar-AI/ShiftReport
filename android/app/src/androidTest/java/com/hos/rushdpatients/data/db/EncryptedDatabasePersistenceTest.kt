@@ -1,6 +1,8 @@
 package com.hos.rushdpatients.data.db
 
 import androidx.room.Room
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.hos.rushdpatients.config.AppConstants
 import com.hos.rushdpatients.data.db.entity.SettingEntity
@@ -64,8 +66,8 @@ class EncryptedDatabasePersistenceTest {
     @Test fun initialSchemaRetainsGroupedLabsTasksAndNonUniqueLabelsOnReopen() = runBlocking<Unit> {
         val key = DatabaseKeyProvider(context).getOrCreatePassphrase()
         try {
-            var db = open(key.copyOf())
-            assertEquals(1, AppConstants.DATABASE_VERSION)
+            var db = AppDatabase.build(context).also { database = it }
+            assertEquals(2, AppConstants.DATABASE_VERSION)
             assertEquals(AppConstants.DATABASE_VERSION, db.openHelper.writableDatabase.version)
             val date = java.time.LocalDate.of(2026, 1, 1)
             val ward = ShiftMapper.toEntity(Shift(id = "initial-ward", date = date, doctorIds = listOf("cedar")))
@@ -80,13 +82,60 @@ class EncryptedDatabasePersistenceTest {
             db.doctorDao().upsert(doctor)
             db.doctorDao().upsert(doctor.copy(id = "same-name", telegramId = null))
             db.patientDao().upsert(patient)
+            db.settingDao().put(SettingEntity("migration-fixture", "preserved"))
+            // Version 1 differed only by the absent Other Notes column.
+            val fixture = db.openHelper.writableDatabase
+            fixture.beginTransaction()
+            try {
+                fixture.execSQL("ALTER TABLE patients DROP COLUMN otherNotes")
+                fixture.execSQL("DELETE FROM room_master_table")
+                fixture.version = 1
+                fixture.setTransactionSuccessful()
+            } finally {
+                fixture.endTransaction()
+            }
             db.close()
-            db = open(key.copyOf())
-            assertEquals(patient, db.patientDao().getById(patient.id))
+
+            val header = ByteArray(16)
+            context.getDatabasePath(AppDatabase.DATABASE_NAME).inputStream().use { stream ->
+                assertEquals(header.size, stream.read(header))
+            }
+            assertFalse(header.toString(Charsets.US_ASCII).startsWith("SQLite format 3"))
+            val config = SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(AppDatabase.DATABASE_NAME)
+                .callback(object : SupportSQLiteOpenHelper.Callback(1) {
+                    override fun onCreate(db: SupportSQLiteDatabase) = error("Expected the existing encrypted v1 fixture")
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) =
+                        error("Legacy fixture verification must not migrate the database")
+                }).build()
+            SupportOpenHelperFactory(key.copyOf()).create(config).use { legacy ->
+                val readOnly = legacy.readableDatabase
+                assertEquals(1, readOnly.version)
+                readOnly.query("PRAGMA table_info(patients)").use { columns ->
+                    val name = columns.getColumnIndexOrThrow("name")
+                    val fieldNames = buildSet {
+                        while (columns.moveToNext()) add(columns.getString(name))
+                    }
+                    assertTrue("followUp" in fieldNames)
+                    assertFalse("otherNotes" in fieldNames)
+                }
+            }
+
+            db = AppDatabase.build(context).also { database = it }
+            assertEquals(2, db.openHelper.writableDatabase.version)
+            val restored = requireNotNull(db.patientDao().getById(patient.id))
+            assertEquals(patient, restored)
+            assertEquals("", PatientMapper.fromEntity(restored).otherNotes)
             assertEquals(ward, db.shiftDao().getById(ward.id))
             assertNotNull(db.shiftDao().getById("same-date"))
             assertNotNull(db.doctorDao().getById("same-name"))
+            assertEquals("preserved", db.settingDao().get("migration-fixture"))
             db.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
+
+            db.patientDao().upsert(restored.copy(otherNotes = "ملاحظة أولى\nملاحظة ثانية"))
+            db.close()
+            db = AppDatabase.build(context).also { database = it }
+            assertEquals(restored.copy(otherNotes = "ملاحظة أولى\nملاحظة ثانية"), db.patientDao().getById(patient.id))
         } finally { key.fill(0) }
     }
 }

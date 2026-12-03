@@ -33,7 +33,8 @@ class EncryptedBackupManagerTest : DatabaseFixture() {
         seedShift("current", ShiftDate.current())
         patients().upsert(Patient(id = "a", name = "شاي", admittanceNumber = "1",
             admittanceDate = ShiftDate.current(), birthDate = java.time.LocalDate.of(1990, 1, 1),
-            initialDiagnosis = "تجريبي", treatmentPlan = "خطة تجريبية", followUp = "متابعة تجريبية"), "current")
+            initialDiagnosis = "تجريبي", treatmentPlan = "خطة تجريبية", followUp = "متابعة تجريبية",
+            otherNotes = "ملاحظة تجريبية\nسطر ثان"), "current")
     }
     private fun file(bytes: ByteArray): Uri {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -68,12 +69,13 @@ class EncryptedBackupManagerTest : DatabaseFixture() {
         seedCurrent()
         val exported = manager().prepareExport("synthetic-password".toCharArray())
         val saved = requireNotNull(patients().getById("a"))
-        patients().upsert(saved.copy(labs = "changed after export"), "current")
+        patients().upsert(saved.copy(labs = "changed after export", otherNotes = "changed note after export"), "current")
         assertEquals(1, manager().restore(file(exported.bytes), "synthetic-password".toCharArray()))
         val restored = requireNotNull(patients().getById("a"))
         assertEquals(saved.initialDiagnosis, restored.initialDiagnosis)
         assertEquals(saved.followUp, restored.followUp)
         assertEquals(saved.labs, restored.labs)
+        assertEquals(saved.otherNotes, restored.otherNotes)
     }
     @Test fun restorePreservesHistoricalAssignmentDateInsteadOfMarkingToday() = runBlocking<Unit> {
         seedCurrent()

@@ -71,12 +71,13 @@ class DemoWorkflowDeviceTest {
 
     @Test fun doctorEntryDiscardsPinTelegramAndCustomTitleWhileRetainingClinicalRole() {
         main { vm.doctors.addDoctor(DoctorEditInput("دردار", "شجرة", Gender.MALE,
-            ClinicalRole.RESIDENT, "2468", "legacy title", 456), {}) }
+            ClinicalRole.RESIDENT, "2468", "legacy title", 456, shortName = "دردار"), {}) }
         val doctor = vm.state.value.doctors.single { it.firstName == "دردار" }
         assertNull(doctor.telegramId)
         assertNull(doctor.customTitle)
         assertTrue(doctor.extraOptions.none { it.startsWith("pin:") })
         assertEquals(ClinicalRole.RESIDENT, doctor.clinicalRole)
+        assertEquals("دردار", doctor.shortName)
         assertTrue(context.filesDir.listFiles().orEmpty().isEmpty())
     }
 
@@ -150,7 +151,44 @@ class DemoWorkflowDeviceTest {
         val file = File(artifacts, "DEMO-assignments-empty-roster.pdf").apply { writeBytes(bytes(uri)) }
         renderEveryPage(file, expectHighlight = true)
         assertNull(vm.report.state.value.summary)
+
+        val leadingSupervisor = requireNotNull(vm.state.value.ordered.first().responsibleSpecialistId)
+        val resident = vm.state.value.doctors.first { it.teamSupervisorId == leadingSupervisor }
+        assertEquals(resident.fullName, resident.assignmentRosterName)
+        main {
+            val current = repository.state.value
+            repository.state.value = current.copy(doctors = current.doctors.map {
+                if (it.id == resident.id) it.copy(extraOptions = it.options.withShortName("دردار")) else it
+            })
+            vm.report.load()
+        }
+        val renamedUri = preview("assignments", false)
+        val renamed = File.createTempFile("assignment-short-name-", ".pdf", context.cacheDir)
+        try {
+            renamed.writeBytes(bytes(renamedUri))
+            assertFalse("The rendered roster still displays the fallback name",
+                firstAssignmentHeader(file).contentEquals(firstAssignmentHeader(renamed)))
+        } finally {
+            renamed.delete()
+        }
     }
+
+    private fun firstAssignmentHeader(file: File): IntArray =
+        PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
+            pdf.openPage(0).use { page ->
+                val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
+                try {
+                    bitmap.eraseColor(Color.WHITE)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val rows = minOf(page.height, 96)
+                    IntArray(page.width * rows).also { pixels ->
+                        bitmap.getPixels(pixels, 0, page.width, 0, 0, page.width, rows)
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
+            }
+        }
 
     private suspend fun verifyExplicitLocalCopy(expected: ByteArray) {
         if (android.os.Build.VERSION.SDK_INT >= 29) {

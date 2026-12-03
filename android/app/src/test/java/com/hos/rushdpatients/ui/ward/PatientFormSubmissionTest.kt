@@ -12,7 +12,7 @@ class PatientFormSubmissionTest {
     private fun submit(initial: Patient?) = patientForSubmission(initial,
         " 42 ", LocalDate.of(2026, 1, 1), Gender.FEMALE, " قهوة ", LocalDate.of(1990, 1, 1),
         true, DiagnosisType.PSYCHIATRIC, " تشخيص ", " خطة\nثانية ", " متابعة ", " تحاليل ",
-        "resident", "supervisor", badges, tasks, true)
+        "resident", "supervisor", badges, tasks, true, otherNotes = "ملاحظة أولى\nملاحظة ثانية")
     @Test fun `edit retains identity revision ordering and provenance`() {
         val initial = Fixtures.patient().copy(revision = 17, sortOrder = 9,
             lastEditedByDoctorId = "actor", lastEditedByName = "أرز")
@@ -36,6 +36,7 @@ class PatientFormSubmissionTest {
         assertEquals("تشخيص", saved.initialDiagnosis)
         assertEquals("خطة\nثانية", saved.treatmentPlan)
         assertEquals("متابعة", saved.followUp)
+        assertEquals("ملاحظة أولى\nملاحظة ثانية", saved.otherNotes)
         assertEquals(" تحاليل ", saved.labs)
         assertEquals("resident", saved.responsibleResidentId)
         assertEquals("supervisor", saved.responsibleSpecialistId)

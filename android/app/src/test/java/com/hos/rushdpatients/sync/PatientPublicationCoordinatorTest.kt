@@ -2,6 +2,7 @@ package com.hos.rushdpatients.sync
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.hos.rushdpatients.R
 import com.hos.rushdpatients.data.db.AppDatabase
 import com.hos.rushdpatients.config.*
 import com.hos.rushdpatients.data.repository.*
@@ -23,6 +24,7 @@ import org.junit.Test
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
+import java.time.Duration
 
 class PatientPublicationCoordinatorTest {
     private val directory = Files.createTempDirectory("publication_test_").toFile()
@@ -30,6 +32,7 @@ class PatientPublicationCoordinatorTest {
         every { cacheDir } returns directory
         every { getString(any()) } returns "synthetic review"
         every { getString(any(), *anyVararg()) } returns "synthetic review"
+        every { getString(R.string.patients_recent_fetch_required) } returns "synthetic recent Fetch required"
     }
     private val telegram = mockk<TelegramClient>()
     private val topics = mockk<Topics> { every { chatId } returns -100; every { threadId(Topic.CSV) } returns 3 }
@@ -48,6 +51,7 @@ class PatientPublicationCoordinatorTest {
         doctors, cursors, settings, audit, dispatchers, remote, doctorSync, reports, database)
     private val shift = Fixtures.shift(date = ShiftDate.current())
     private val actor = Fixtures.doctor(telegramId = 123)
+    private var fetchedAt = System.currentTimeMillis()
     private var rows = listOf(Fixtures.patient())
     private var source = SyncState(doctorsFileId = "registry", doctorsMessageId = 1)
     private fun built() = BuiltReport(shift, rows, listOf(actor), mapOf(actor.id to actor.fullName),
@@ -62,6 +66,8 @@ class PatientPublicationCoordinatorTest {
         coEvery { patients.getForShift(shift.id) } answers { rows }
         coEvery { doctors.getAllIncludingDeleted() } returns listOf(actor)
         coEvery { doctors.pendingSharedChangesSummary() } returns null
+        coEvery { settings.getLong(AppConstants.SETTING_PATIENT_DOWNLOAD_AT_PREFIX + shift.id, 0L) } answers { fetchedAt }
+        coEvery { doctorSync.hasPublishedAdminAccess(any(), any()) } returns false
         coEvery { settings.get(AppConstants.SETTING_DEVICE_ID) } returns "synthetic-device"
         coEvery { remote.readState() } answers { source }
         coEvery { remote.updateState(any()) } coAnswers {
@@ -74,6 +80,13 @@ class PatientPublicationCoordinatorTest {
     }
     @After fun cleanup() { unmockkObject(ShiftDate); unmockkStatic("androidx.room.RoomDatabaseKt"); directory.deleteRecursively() }
     @Test fun `reviewed upload publishes exact local bundle and records confirmed cursor`() = runBlocking<Unit> {
+        fetchedAt = 0L
+        val missing = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { coordinator.prepareCsvPublication(shift.id) }
+        }
+        assertEquals("synthetic recent Fetch required", missing.message)
+        coVerify(exactly = 0) { telegram.sendDocument(any(), any(), any(), any(), any(), any(), any()) }
+        fetchedAt = System.currentTimeMillis() - Duration.ofHours(31).plusMinutes(59).toMillis()
         // Upload IDs can be lower even when this index write succeeds last.
         source = source.copy(publicationJournal = listOf(PublicationJournalEntry("prior", fileId = "prior-file",
             messageId = 20, at = 90, deviceId = "synthetic")))
@@ -96,9 +109,10 @@ class PatientPublicationCoordinatorTest {
         assertTrue(directory.listFiles().orEmpty().isEmpty())
     }
     @Test fun `reviewedSnapshotPublishesWithoutDroppingLaterLocalEdits`() = runBlocking<Unit> {
+        rows = listOf(rows.single().copy(otherNotes = "ملاحظة أولى\nملاحظة ثانية"))
         val reviewedRows = rows
         val review = coordinator.prepareCsvPublication(shift.id)
-        rows = listOf(rows.single().copy(labs = "later local edit"))
+        rows = listOf(rows.single().copy(labs = "later local edit", otherNotes = "ملاحظة محلية أحدث"))
         var uploaded = ""
         coEvery { telegram.sendDocument(any(), any(), any(), any(), any(), any(), any()) } answers {
             uploaded = secondArg<File>().readText()
@@ -107,9 +121,11 @@ class PatientPublicationCoordinatorTest {
         assertTrue(coordinator.uploadReviewedCsv(review).isSuccess)
         assertEquals(reviewedRows.single().labs, CsvBundleCodec.decode(uploaded).single().patients.single().labs)
         val published = CsvBundleCodec.decode(uploaded).single()
+        assertEquals(reviewedRows.single().otherNotes, published.patients.single().otherNotes)
         val changes = KnownShiftSnapshot.changes(shift, rows, CsvCodec.encode(shift, published.patients))
         assertEquals(KnownShiftState.CHANGED, changes.state)
         assertEquals("later local edit", rows.single().labs)
+        assertEquals("ملاحظة محلية أحدث", rows.single().otherNotes)
     }
     @Test fun `changing saved sort after data review requires confirmation of a fresh snapshot`() = runBlocking<Unit> {
         val reviewed = coordinator.prepareCsvPublication(shift.id)
@@ -129,6 +145,14 @@ class PatientPublicationCoordinatorTest {
     }
     @Test fun `liveAssignmentRevocationOrActorChangeBlocksReviewedPublication`() = runBlocking<Unit> {
         val review = coordinator.prepareCsvPublication(shift.id)
+        fetchedAt = System.currentTimeMillis() - Duration.ofHours(32).plusMinutes(1).toMillis()
+        assertEquals("synthetic recent Fetch required", coordinator.uploadReviewedCsv(review).exceptionOrNull()?.message)
+        val reuse = assertThrows(IllegalArgumentException::class.java) {
+            runBlocking { coordinator.validatePublishedReport(built(), actor.id, actor.telegramId) }
+        }
+        assertEquals("synthetic recent Fetch required", reuse.message)
+        fetchedAt = System.currentTimeMillis()
+        coordinator.validatePublishedReport(built(), actor.id, actor.telegramId)
         coEvery { doctorSync.requirePublishedAssignments(any(), any(), any()) } throws IllegalArgumentException("synthetic assignment revoked")
         assertTrue(coordinator.uploadReviewedCsv(review).isFailure)
         coEvery { doctorSync.requirePublishedAssignments(any(), any(), any()) } returns Unit
@@ -179,6 +203,10 @@ class PatientPublicationCoordinatorTest {
         assertTrue(directory.listFiles().orEmpty().isEmpty())
     }
     @Test fun `displayDayChangingDoesNotInvalidateReviewedContinuousSection`() = runBlocking<Unit> {
+        val admin = actor.copy(rank = 1)
+        coEvery { doctorSync.requirePublishedClinician(any()) } returns admin
+        coEvery { doctorSync.hasPublishedAdminAccess(any(), admin) } returns true
+        fetchedAt = 0L
         val review = coordinator.prepareCsvPublication(shift.id)
         mockkObject(ShiftDate)
         every { ShiftDate.current(any()) } returns shift.date.plusDays(1)

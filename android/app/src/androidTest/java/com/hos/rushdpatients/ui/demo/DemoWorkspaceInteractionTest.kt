@@ -1,5 +1,6 @@
 package com.hos.rushdpatients.ui.demo
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -8,6 +9,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hos.rushdpatients.R
+import com.hos.rushdpatients.data.model.ClinicalRole
 import com.hos.rushdpatients.domain.report.TextReportBuilder
 import com.hos.rushdpatients.pdf.*
 import com.hos.rushdpatients.testutil.*
@@ -108,7 +110,33 @@ class DemoWorkspaceInteractionTest {
     }
 
     @Test fun sharedAssignmentsDrawerRouteOpensLocalPreviewWithoutReportRoster() {
-        main { repository.state.value = repository.state.value.copy(shiftDoctorIds = emptyList()) }
+        val original = repository.state.value
+        val resident = original.doctors.first { it.clinicalRole == ClinicalRole.RESIDENT }
+        val supervisor = original.doctors.first { it.clinicalRole == ClinicalRole.SUPERVISOR }
+        val patient = original.patients.first().copy(
+            responsibleResidentId = resident.id,
+            responsibleSpecialistId = supervisor.id
+        )
+        main {
+            repository.state.value = original.copy(doctors = listOf(resident, supervisor),
+                patients = listOf(patient), actorId = resident.id, shiftDoctorIds = emptyList())
+        }
+        drawer()
+        drawerButton(text(R.string.assignment_manage_patients)).performScrollTo().performClick()
+        val handle = compose.onNodeWithContentDescription(text(R.string.assignment_move_member, patient.displayName))
+            .assertIsDisplayed()
+        val emptyGroup = compose.onNodeWithText(text(R.string.assignment_no_supervisor)).assertIsDisplayed()
+        val distance = emptyGroup.fetchSemanticsNode().boundsInRoot.center.y -
+            handle.fetchSemanticsNode().boundsInRoot.center.y
+        handle.performTouchInput { swipe(center, center + Offset(0f, distance), durationMillis = 450) }
+        val save = compose.onNodeWithText(text(R.string.ui_save)).assertIsEnabled()
+        assertEquals(supervisor.id, repository.state.value.patients.single().responsibleSpecialistId)
+        save.performClick()
+        compose.waitUntil(10000) { repository.state.value.patients.single().responsibleSpecialistId == null }
+        assertEquals(resident.id, repository.state.value.patients.single().responsibleResidentId)
+        assertTrue(context.filesDir.listFiles().orEmpty().isEmpty())
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        main { repository.state.value = original.copy(shiftDoctorIds = emptyList()) }
         drawer()
         drawerButton(text(R.string.assignments_export_title)).performScrollTo().performClick()
         compose.onNodeWithText(text(R.string.assignments_export_title)).assertExists()

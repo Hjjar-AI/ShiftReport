@@ -21,7 +21,7 @@ class PatientCardExpansionTest {
     private var individual by mutableStateOf(false)
     private fun show() {
         val patient = Patient(name = "شاي", initialDiagnosis = "تشخيص تجريبي", treatmentPlan = "خطة تجريبية",
-            followUp = "متابعة تجريبية", labs = "نتائج تجريبية")
+            followUp = "متابعة تجريبية", labs = "نتائج تجريبية", otherNotes = "نص ملاحظات تجريبي")
         compose.setContent {
             RushdPatientsTheme(uiPreferences = UiPreferences()) {
                 CompositionLocalProvider(LocalUiStyle provides LocalUiStyle.current.copy(expandMillis = 400, collapseMillis = 400)) {
@@ -57,6 +57,13 @@ class PatientCardExpansionTest {
         compose.mainClock.advanceTimeBy(600)
         assertTrue(immediate > collapsed)
         assertEquals("Bulk expansion must remain immediate", immediate, height(), .5f)
+        compose.onNodeWithText("نص ملاحظات تجريبي").assertDoesNotExist()
+        compose.onNodeWithText("ملاحظات أخرى").assertExists().performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("نص ملاحظات تجريبي").assertExists()
+        compose.onNodeWithText("ملاحظات أخرى").performClick()
+        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithText("نص ملاحظات تجريبي").assertDoesNotExist()
     }
     @Test fun individualCollapseAnimatesAndFollowingBulkExpansionIsImmediate() {
         show()

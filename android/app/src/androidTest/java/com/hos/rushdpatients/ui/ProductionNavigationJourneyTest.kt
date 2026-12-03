@@ -93,7 +93,30 @@ class ProductionNavigationJourneyTest : ProductionUiFixture() {
         compose.onNodeWithText(label(R.string.ui_project_setup_screen_039)).assertIsDisplayed().performClick()
         compose.waitUntil(15000) { client.projects.current().initialized || setup.state.value.error != null }
         assertNull("Protected join failed", setup.state.value.error)
-        loginThroughUi(); editLabs("نتيجة رحلة تجريبية", recreate = true)
+        loginThroughUi()
+        for ((assignmentRoute, title) in listOf(
+            Routes.PATIENT_ASSIGNMENTS to R.string.assignment_manage_patients,
+            Routes.RESIDENT_ASSIGNMENTS to R.string.assignment_manage_residents
+        )) {
+            compose.onNodeWithContentDescription(label(R.string.ui_ward_navigation_chrome_004)).performClick()
+            val inDrawer = hasAnyAncestor(SemanticsMatcher.keyIsDefined(SemanticsProperties.PaneTitle))
+            compose.onNode(hasText(label(title)) and hasClickAction() and inDrawer).performScrollTo().performClick()
+            compose.waitUntil(15000) { route == assignmentRoute }
+            compose.onNodeWithText(label(title)).assertIsDisplayed()
+            scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            awaitWard()
+        }
+        onMain { nav.navigate(Routes.DOCTORS) }
+        compose.waitUntil(15000) { route == Routes.DOCTORS && !doctorVm.state.value.loading }
+        compose.onNodeWithText(label(R.string.ui_doctors_secondary_tools)).performScrollTo().performClick()
+        compose.onNode(hasText(label(R.string.ui_team_management_dialog_002)) and hasClickAction())
+            .performScrollTo().performClick()
+        compose.onNodeWithText(label(R.string.ui_team_management_dialog_003)).assertIsDisplayed()
+        androidx.test.espresso.Espresso.pressBack()
+        compose.onNodeWithText(label(R.string.ui_team_management_dialog_003)).assertDoesNotExist()
+        onMain { nav.popBackStack() }
+        awaitWard()
+        editLabs("نتيجة رحلة تجريبية", recreate = true)
         openReportFromWard(); reviewAndOpenConfirmation()
         compose.onNode(hasText(label(R.string.ui_report_send_confirmation_008)) and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
         compose.waitUntil(20000) { !report.state.value.sending && report.state.value.deliveryOutcome == ReportStepOutcome.CONFIRMED }
