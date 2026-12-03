@@ -2,6 +2,7 @@ package com.hos.rushdpatients.ui.about
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,8 +22,11 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.sp
 import com.hos.rushdpatients.BuildConfig
 import com.hos.rushdpatients.R
 import com.hos.rushdpatients.ui.components.AppBrandMark
@@ -117,9 +121,9 @@ private fun AboutCredits(modifier: Modifier) {
             border = null
         ) {
             Column(cardInsets, verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
-                AppText(stringResource(R.string.about_supervisor_role),
+                CreditTitle(stringResource(R.string.about_supervisor_role),
                     modifier = Modifier.semantics { heading() }, style = typography.labelLarge)
-                AppText(stringResource(R.string.about_supervisor_name), style = typography.titleLarge)
+                CreditTitle(stringResource(R.string.about_supervisor_name), style = typography.titleLarge)
                 AppText(stringResource(R.string.about_development_note), style = typography.bodySmall)
             }
         }
@@ -143,7 +147,31 @@ private fun AboutCredits(modifier: Modifier) {
 @Composable
 private fun CreditSection(title: String, names: String) {
     Column(verticalArrangement = Arrangement.spacedBy(UiSpacing.tiny)) {
-        AppText(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        CreditTitle(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         AppText(names, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CreditTitle(text: String, style: TextStyle, modifier: Modifier = Modifier) {
+    val title = text.lineSequence().joinToString(" ")
+    val directedStyle = style.copy(textDirection = TextDirection.ContentOrRtl)
+    val measurer = rememberTextMeasurer()
+
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val availableWidth = constraints.maxWidth
+        val fittedSize = (style.fontSize.value.toInt() downTo 11).firstOrNull { size ->
+            measurer.measure(
+                title, style = directedStyle.copy(fontSize = size.sp), softWrap = false, maxLines = 1
+            ).size.width <= availableWidth
+        }
+        // Keep full text readable if even the smallest title cannot fit.
+        AppText(
+            title,
+            modifier = modifier.fillMaxWidth(),
+            style = fittedSize?.let { directedStyle.copy(fontSize = it.sp) } ?: directedStyle,
+            softWrap = fittedSize == null,
+            maxLines = if (fittedSize == null) Int.MAX_VALUE else 1
+        )
     }
 }

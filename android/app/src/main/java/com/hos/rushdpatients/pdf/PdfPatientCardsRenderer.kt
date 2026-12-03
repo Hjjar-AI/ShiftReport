@@ -467,26 +467,16 @@ internal class PdfPatientCardsRenderer(private val fonts: PdfFonts) {
             val totalsText = directed(indexSummaryLabel)
             val dateText = clinicalRtl(shiftDateLabel)
             val headerWidth = right - left - gap
-            val minimumDateSize = 10f
-            val dateBasePaint = Paint(heading).apply {
-                textSize = minimumDateSize
-                textAlign = Paint.Align.LEFT
+            val dateSizeDifference = 1f
+            val datePaint = Paint(heading).apply { textAlign = Paint.Align.LEFT }
+            val totalsBasePaint = Paint(heading).apply { textSize = 15f }
+            val totalsPaint = PdfTextFitter.fit(totalsBasePaint, minimumSize = 2f) { paint ->
+                datePaint.textSize = paint.textSize - dateSizeDifference
+                paint.measureText(totalsText) + datePaint.measureText(dateText) <= headerWidth
             }
-            val totalsWidth = headerWidth - dateBasePaint.measureText(dateText)
-            val totalsPaint = PdfTextFitter.singleLine(
-                totalsText, Paint(heading).apply { textSize = 17f }, totalsWidth, minimumSize = 1f
-            )
-            dateBasePaint.textSize = 15f
-            val dateWidth = headerWidth - totalsPaint.measureText(totalsText)
-            val datePaint = PdfTextFitter.singleLine(
-                dateText, dateBasePaint, dateWidth, minimumSize = minimumDateSize
-            )
+            datePaint.textSize = totalsPaint.textSize - dateSizeDifference
             // Center both labels on a shared baseline in the existing header space.
-            val metrics = if (totalsPaint.textSize >= datePaint.textSize) {
-                totalsPaint.fontMetrics
-            } else {
-                datePaint.fontMetrics
-            }
+            val metrics = totalsPaint.fontMetrics
             pageTop = maxOf(pageTop, metrics.bottom - metrics.top + titlePadding)
             val baseline = topMargin + (pageTop - metrics.top - metrics.bottom) / 2f
             pageTop += topMargin

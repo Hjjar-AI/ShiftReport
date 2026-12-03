@@ -173,8 +173,9 @@ class DemoWorkflowDeviceTest {
         val renamed = File.createTempFile("assignment-short-name-", ".pdf", context.cacheDir)
         try {
             renamed.writeBytes(bytes(renamedUri))
+            val rosterFill = PdfPalette.resolve(vm.report.state.value.pdfOptions).teamSubheader
             assertFalse("The rendered roster still displays the fallback name",
-                firstAssignmentHeader(file).contentEquals(firstAssignmentHeader(renamed)))
+                firstAssignmentRoster(file, rosterFill).contentEquals(firstAssignmentRoster(renamed, rosterFill)))
         } finally {
             renamed.delete()
         }
@@ -271,8 +272,8 @@ class DemoWorkflowDeviceTest {
                     }
                     val metadataTop = (page.height - 6 + footerPaint.fontMetrics.top).roundToInt()
                     val credit = context.getString(R.string.pdf_assignment_supervision_credit)
-                    val creditPaint = Paint(footerPaint).apply { textSize = 13f }
-                    assertFooterLine("13 pt supervision credit", credit, creditPaint, (metadataTop - 25) until metadataTop)
+                    val creditPaint = Paint(footerPaint).apply { textSize = 15f }
+                    assertFooterLine("15 pt supervision credit", credit, creditPaint, (metadataTop - 25) until metadataTop)
                     val demoLabel = context.getString(R.string.demo_document_label)
                     assertFooterLine("DEMO label and page number", "$demoLabel • 1", footerPaint, metadataTop until page.height)
                 } finally {
@@ -282,16 +283,19 @@ class DemoWorkflowDeviceTest {
         }
     }
 
-    private fun firstAssignmentHeader(file: File): IntArray =
+    private fun firstAssignmentRoster(file: File, rosterFill: Int): IntArray =
         PdfRenderer(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)).use { pdf ->
             pdf.openPage(0).use { page ->
                 val bitmap = Bitmap.createBitmap(page.width, page.height, Bitmap.Config.ARGB_8888)
                 try {
                     bitmap.eraseColor(Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    val rows = minOf(page.height, 96)
-                    IntArray(page.width * rows).also { pixels ->
-                        bitmap.getPixels(pixels, 0, page.width, 0, 0, page.width, rows)
+                    val rosterRows = (0 until page.height).filter { y ->
+                        (0 until page.width).count { x -> bitmap.getPixel(x, y) == rosterFill } >= page.width / 10
+                    }
+                    assertTrue("The patient assignment has no visible resident rows", rosterRows.isNotEmpty())
+                    IntArray(page.width * rosterRows.size) { i ->
+                        bitmap.getPixel(i % page.width, rosterRows[i / page.width])
                     }
                 } finally {
                     bitmap.recycle()

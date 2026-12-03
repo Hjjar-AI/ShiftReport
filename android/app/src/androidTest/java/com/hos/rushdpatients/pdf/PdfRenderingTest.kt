@@ -1,6 +1,7 @@
 package com.hos.rushdpatients.pdf
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfRenderer
@@ -245,41 +246,59 @@ class PdfRenderingTest {
                     val top = (12f * 72f / 25.4f * scale).roundToInt()
                     val frameTop = (22f * 72f / 25.4f * scale).roundToInt()
                     val headerRows = top until frameTop - 3
-                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        typeface = PdfFonts(context).bold
-                        textSize = 17f
-                    }
+                    val totalsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = PdfFonts(context).bold }
+                    val datePaint = Paint(totalsPaint)
                     val totals = BidiFormatter.getInstance().unicodeWrap(
                         "المرضى: $patientCount (نفسي: $patientCount) \u00a0•\u00a0مرافقون: 0",
                         TextDirectionHeuristics.FIRSTSTRONG_LTR
                     )
-                    val totalsLeft = right - paint.measureText(totals) * scale
                     val dateText = "\u200F" + BidiFormatter.getInstance(true).unicodeWrap(
                         ShiftDate.arabicLabel(date), TextDirectionHeuristics.FIRSTSTRONG_RTL
                     )
-                    paint.textSize = 10f
-                    assertTrue("Fixture should leave room for 17 pt totals and a 10 pt date",
-                        left + paint.measureText(dateText) * scale + 4 * scale <= totalsLeft)
-                    paint.textSize = 15f
-                    val expectedDateWidth = minOf(paint.measureText(dateText) * scale, totalsLeft - left - 4 * scale)
+                    val availableWidth = (right - left) / scale - 4f
+                    // Measure tenths of a point independently of the renderer's binary search.
+                    val totalsSize = (150 downTo 110).first { tenths ->
+                        totalsPaint.textSize = tenths / 10f
+                        datePaint.textSize = totalsPaint.textSize - 1f
+                        totalsPaint.measureText(totals) + datePaint.measureText(dateText) <= availableWidth
+                    } / 10f
+                    val totalsLeft = right - totalsPaint.measureText(totals) * scale
                     val split = (totalsLeft - 2 * scale).roundToInt()
-                    fun headerInk(xs: IntRange, ys: IntRange): Boolean = ys.any { y -> xs.any { x ->
-                        val pixel = bitmap.getPixel(x, y)
+                    val dateRange = 0 until split
+                    val totalsRange = split until bitmap.width
+                    fun headerInk(raster: Bitmap, xs: IntRange, ys: IntRange): Boolean = ys.any { y -> xs.any { x ->
+                        val pixel = raster.getPixel(x, y)
                         minOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel)) < 180
                     } }
-                    val dateColumns = (0 until split).filter { x -> headerInk(x..x, headerRows) }
-                    val totalsColumns = (split until bitmap.width).filter { x -> headerInk(x..x, headerRows) }
+                    val dateColumns = dateRange.filter { x -> headerInk(bitmap, x..x, headerRows) }
+                    val totalsColumns = totalsRange.filter { x -> headerInk(bitmap, x..x, headerRows) }
                     assertTrue("Missing one or both index labels on $date", dateColumns.isNotEmpty() && totalsColumns.isNotEmpty())
-                    assertEquals("Date begins at the left inset", left, dateColumns.first().toFloat(), 3f * scale)
-                    val dateInkWidth = (dateColumns.last() - dateColumns.first() + 1).toFloat()
-                    assertEquals("Complete date uses the available width", expectedDateWidth, dateInkWidth, 5f * scale)
-                    assertEquals("Totals fill their right-hand area at 17 pt", totalsLeft, totalsColumns.first().toFloat(), 3f * scale)
-                    assertEquals("Totals end at the right inset", right, totalsColumns.last().toFloat(), 3f * scale)
-                    // Glyph bearings and antialiasing can shift the visible edges by a few pixels.
+                    // Compare visible glyph edges. Layout advance also includes blank space and glyph bearings.
+                    val reference = Bitmap.createBitmap(bitmap.width, 28 * scale, Bitmap.Config.ARGB_8888)
+                    try {
+                        reference.eraseColor(Color.WHITE)
+                        val referenceCanvas = Canvas(reference)
+                        referenceCanvas.scale(scale.toFloat(), scale.toFloat())
+                        val baseline = 1f - totalsPaint.fontMetrics.top
+                        totalsPaint.textAlign = Paint.Align.RIGHT
+                        referenceCanvas.drawText(dateText, left / scale, baseline, datePaint)
+                        referenceCanvas.drawText(totals, right / scale, baseline, totalsPaint)
+                        val referenceRows = 0 until reference.height
+                        fun assertGlyphEdges(label: String, xs: IntRange, observed: List<Int>) {
+                            val expected = xs.filter { x -> headerInk(reference, x..x, referenceRows) }
+                            assertTrue("Missing reference glyphs for $label", expected.isNotEmpty())
+                            assertEquals("$label left edge", expected.first().toFloat(), observed.first().toFloat(), 3f * scale)
+                            assertEquals("$label right edge", expected.last().toFloat(), observed.last().toFloat(), 3f * scale)
+                        }
+                        assertGlyphEdges("Date at ${totalsSize - 1f} pt", dateRange, dateColumns)
+                        assertGlyphEdges("Totals at $totalsSize pt", totalsRange, totalsColumns)
+                    } finally {
+                        reference.recycle()
+                    }
                     assertTrue("Date and totals need a clear gap", totalsColumns.first() - dateColumns.last() - 1 >= 4 * scale - 3)
                     assertTrue("Date and totals must occupy the same header row", headerRows.any { y ->
-                        headerInk(dateColumns.first()..dateColumns.last(), y..y) &&
-                            headerInk(totalsColumns.first()..totalsColumns.last(), y..y)
+                        headerInk(bitmap, dateColumns.first()..dateColumns.last(), y..y) &&
+                            headerInk(bitmap, totalsColumns.first()..totalsColumns.last(), y..y)
                     })
                     val borderX = (margin * scale).roundToInt()
                     val actualTop = (top until 100 * scale).firstOrNull { y ->

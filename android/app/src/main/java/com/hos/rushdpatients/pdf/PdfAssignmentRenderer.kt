@@ -31,7 +31,10 @@ class PdfAssignmentRenderer @Inject constructor(
 ) {
     private data class Name(val text: String, val number: Int? = null, val highlighted: Boolean = false)
     private data class Group(val supervisor: String, val members: List<Name>, val residentSummary: String? = null)
-    private data class Row(val lines: List<String>, val height: Float, val number: Int? = null, val highlighted: Boolean = false)
+    private data class Row(
+        val lines: List<String>, val height: Float, val number: Int? = null, val highlighted: Boolean = false,
+        val fittedTextSize: Float? = null
+    )
     private data class Team(val supervisor: Row, val residentSummary: Row?, val members: List<Row>) {
         val height: Float get() = supervisor.height + (residentSummary?.height ?: 0f) + members.sumOf { it.height.toDouble() }.toFloat()
     }
@@ -54,7 +57,7 @@ class PdfAssignmentRenderer @Inject constructor(
             }, residents)
         }
         render(groups, "توزيع المرضى حسب المشرف", summary.shiftDate, options, outputFile, documentLabel,
-            context.getString(R.string.pdf_assignment_highlight_legend))
+            patientAssignments = true, legendText = context.getString(R.string.pdf_assignment_highlight_legend))
     }
 
     internal suspend fun exportResidentRoster(
@@ -66,16 +69,16 @@ class PdfAssignmentRenderer @Inject constructor(
             Group(team.supervisorName, team.residentNames.map { Name(it) })
         }
         render(groups, context.getString(R.string.resident_assignments_pdf_title), reportDate,
-            options, outputFile, documentLabel)
+            options, outputFile, documentLabel, patientAssignments = false)
     }
 
     private suspend fun render(
         groups: List<Group>, title: String, reportDate: LocalDate, options: PdfExportOptions,
-        outputFile: File, documentLabel: String?, legendText: String? = null
+        outputFile: File, documentLabel: String?, patientAssignments: Boolean, legendText: String? = null
     ): File {
         val width = PdfPaperSize.A5.widthPoints
         val height = PdfPaperSize.A5.heightPoints
-        val columnsPerRow = 3 // Three RTL team columns; long names wrap at the retained 11pt size.
+        val columnsPerRow = 3
         val margin = 10f
         val contentWidth = width - 2 * margin
         val columnGap = 3f
@@ -89,30 +92,51 @@ class PdfAssignmentRenderer @Inject constructor(
         val fonts = PdfFonts(context)
         val bidi = BidiFormatter.getInstance()
         val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = fonts.regular; textSize = 10f; textAlign = Paint.Align.RIGHT; color = palette.text }
-        val memberPaint = Paint(body).apply { textSize = 11f; typeface = fonts.bold }
-        val heading = Paint(body).apply { textSize = 11f; typeface = fonts.bold }
-        val residentPaint = Paint(body).apply { textSize = 9.5f; typeface = fonts.bold }
+        val namePaint = Paint(body).apply {
+            textSize = if (patientAssignments) 12f else 11f
+            typeface = fonts.bold
+        }
+        val numberPaint = Paint(namePaint).apply { textSize = 11f; textAlign = Paint.Align.CENTER }
+        val residentPaint = Paint(namePaint).apply { textSize = 10.5f }
         val border = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = palette.ruleWidth; color = palette.ruleColor }
         val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        fun row(text: String, paint: Paint, availableWidth: Float, number: Int? = null, highlighted: Boolean = false): Row {
-            val lines = PdfTextWrapper.wrap(text, paint, availableWidth - 2 * padding)
+        fun row(
+            text: String, paint: Paint, availableWidth: Float, number: Int? = null,
+            highlighted: Boolean = false, fitOneLine: Boolean = false
+        ): Row {
+            val textWidth = availableWidth - 2 * padding
+            if (fitOneLine) {
+                val line = text.lineSequence().joinToString(" ").trim()
+                val directed = bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR)
+                val fitted = PdfTextFitter.singleLine(directed, paint, textWidth)
+                return Row(listOf(line), PdfTextWrapper.lineHeight(paint) + 2 * padding, number, highlighted, fitted.textSize)
+            }
+            val lines = PdfTextWrapper.wrap(text, paint, textWidth)
             return Row(lines, lines.size * PdfTextWrapper.lineHeight(paint) + 2 * padding, number, highlighted)
         }
-        val documentTitlePaint = Paint(heading).apply { textSize = 13f; textAlign = Paint.Align.CENTER; color = palette.titleHeader }
-        val documentTitle = row(title, documentTitlePaint, contentWidth)
+        val titleText = bidi.unicodeWrap(title, TextDirectionHeuristics.FIRSTSTRONG_LTR)
         val dateText = "\u200F" + BidiFormatter.getInstance(true).unicodeWrap(
             ShiftDate.arabicLabel(reportDate, includeShiftPrefix = false), TextDirectionHeuristics.FIRSTSTRONG_RTL
         )
-        val datePaint = Paint(documentTitlePaint).apply {
+        val headerTextGap = 6f
+        val dateSizeDifference = 1f
+        val headerPaint = Paint(namePaint).apply {
             textSize = 15f
-            textAlign = Paint.Align.LEFT
+            textAlign = Paint.Align.RIGHT
+            color = palette.titleHeader
         }
-        val dateTop = top + documentTitle.height
-        val legendTop = dateTop + PdfTextWrapper.lineHeight(datePaint) + padding
-        val legendPaint = Paint(heading).apply { color = Color.BLACK }
+        val datePaint = Paint(headerPaint).apply { textAlign = Paint.Align.LEFT }
+        val titlePaint = PdfTextFitter.fit(headerPaint, minimumSize = 2f) { paint ->
+            datePaint.textSize = paint.textSize - dateSizeDifference
+            paint.measureText(titleText) + datePaint.measureText(dateText) + headerTextGap <= contentWidth
+        }
+        datePaint.textSize = titlePaint.textSize - dateSizeDifference
+        val headerBaseline = top + padding - titlePaint.fontMetrics.top
+        val legendTop = top + PdfTextWrapper.lineHeight(titlePaint) + 2 * padding
+        val legendPaint = Paint(namePaint).apply { textSize = 11f; color = Color.BLACK }
         val legend = legendText?.let { row(it, legendPaint, contentWidth) }
         val footer = Paint(body).apply { textSize = 6.5f; textAlign = Paint.Align.CENTER }
-        val footerCreditPaint = Paint(footer).apply { textSize = documentTitlePaint.textSize }
+        val footerCreditPaint = Paint(footer).apply { textSize = titlePaint.textSize }
         val footerCredit = context.getString(R.string.pdf_assignment_supervision_credit)
         val footerGap = 2f
         val footerBaseline = height - 6f
@@ -123,7 +147,7 @@ class PdfAssignmentRenderer @Inject constructor(
         val fragments = mutableListOf<Team>()
         groups.forEach { group ->
             coroutineContext.ensureActive()
-            val supervisor = row(group.supervisor, heading, tableWidth)
+            val supervisor = row(group.supervisor, namePaint, tableWidth, fitOneLine = patientAssignments)
             val residentRow = group.residentSummary?.let { row(it, residentPaint, tableWidth) }
             val headingHeight = supervisor.height + (residentRow?.height ?: 0f)
             require(headingHeight <= maxTableHeight) { "أسماء الفريق أطول من مساحة جدول A5" }
@@ -131,7 +155,8 @@ class PdfAssignmentRenderer @Inject constructor(
             var used = headingHeight
             group.members.forEach { member ->
                 val memberWidth = if (member.number == null) tableWidth else tableWidth - numberWidth
-                val memberRow = row(member.text, memberPaint, memberWidth, member.number, member.highlighted)
+                val memberRow = row(member.text, namePaint, memberWidth, member.number, member.highlighted,
+                    fitOneLine = patientAssignments)
                 require(headingHeight + memberRow.height <= maxTableHeight) {
                     context.getString(R.string.pdf_assignment_name_too_long)
                 }
@@ -173,13 +198,9 @@ class PdfAssignmentRenderer @Inject constructor(
                 val page = document.startPage(PdfDocument.PageInfo.Builder(width, height, pageNumber).create())
                 openPage = page
                 page.canvas.drawColor(palette.pageBackground)
-                var baseline = top + padding - documentTitlePaint.fontMetrics.top
-                documentTitle.lines.forEach { line ->
-                    page.canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR), width / 2f, baseline, documentTitlePaint)
-                    baseline += PdfTextWrapper.lineHeight(documentTitlePaint)
-                }
-                page.canvas.drawText(dateText, margin, dateTop - datePaint.fontMetrics.top, datePaint)
-                baseline = legendTop + padding - legendPaint.fontMetrics.top
+                page.canvas.drawText(titleText, width - margin, headerBaseline, titlePaint)
+                page.canvas.drawText(dateText, margin, headerBaseline, datePaint)
+                var baseline = legendTop + padding - legendPaint.fontMetrics.top
                 legend?.lines?.forEach { line ->
                     page.canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR),
                         width - margin, baseline, legendPaint)
@@ -211,30 +232,35 @@ class PdfAssignmentRenderer @Inject constructor(
                                 fill.color = Color.rgb(255, 244, 184)
                                 canvas.drawRect(x, cellY, x + tableWidth - numberWidth, cellY + value.height, fill)
                             }
-                            val p = Paint(paint).apply { color = textColor; if (value.number == null) textAlign = Paint.Align.CENTER }
-                            var baseline = cellY + padding - p.fontMetrics.top
+                            val p = Paint(paint).apply {
+                                color = textColor
+                                value.fittedTextSize?.let { textSize = it }
+                                if (value.number == null) textAlign = Paint.Align.CENTER
+                            }
+                            val lineHeight = PdfTextWrapper.lineHeight(p)
+                            var baseline = cellY + (value.height - value.lines.size * lineHeight) / 2f - p.fontMetrics.top
                             value.lines.forEach { line ->
                                 canvas.drawText(bidi.unicodeWrap(line, TextDirectionHeuristics.FIRSTSTRONG_LTR),
                                     if (value.number == null) x + tableWidth / 2f else x + tableWidth - numberWidth - padding, baseline, p)
-                                baseline += PdfTextWrapper.lineHeight(p)
+                                baseline += lineHeight
                             }
                             value.number?.let { n ->
-                                val numberPaint = Paint(memberPaint).apply { textAlign = Paint.Align.CENTER }
                                 canvas.drawText(com.hos.rushdpatients.util.ArabicNumbers.toAscii(n.toString()), x + tableWidth - numberWidth / 2f,
-                                    cellY + padding - numberPaint.fontMetrics.top, numberPaint)
+                                    cellY + (value.height - PdfTextWrapper.lineHeight(numberPaint)) / 2f - numberPaint.fontMetrics.top,
+                                    numberPaint)
                             }
                             canvas.drawLine(x, cellY + value.height, x + tableWidth, cellY + value.height, border)
                             cellY += value.height
                         }
-                        draw(team.supervisor, heading, palette.titleHeader, Color.WHITE)
+                        draw(team.supervisor, namePaint, palette.titleHeader, Color.WHITE)
                         team.residentSummary?.let { draw(it, residentPaint, palette.teamSubheader, palette.text) }
                         team.members.forEachIndexed { i, member ->
-                            draw(member, memberPaint, if (options.rowShading == PdfRowShading.NONE || i % 2 == 0) palette.pageBackground else palette.zebra, palette.text)
+                            draw(member, namePaint, if (options.rowShading == PdfRowShading.NONE || i % 2 == 0) palette.pageBackground else palette.zebra, palette.text)
                         }
                         var fillerIndex = team.members.size
                         while (cellY < y + rowHeight - .01f) {
-                            val fillerHeight = minOf(PdfTextWrapper.lineHeight(memberPaint) + 2 * padding, y + rowHeight - cellY)
-                            draw(Row(emptyList(), fillerHeight), memberPaint,
+                            val fillerHeight = minOf(PdfTextWrapper.lineHeight(namePaint) + 2 * padding, y + rowHeight - cellY)
+                            draw(Row(emptyList(), fillerHeight), namePaint,
                                 if (options.rowShading == PdfRowShading.NONE || fillerIndex++ % 2 == 0) palette.pageBackground else palette.zebra, palette.text)
                         }
                     }
