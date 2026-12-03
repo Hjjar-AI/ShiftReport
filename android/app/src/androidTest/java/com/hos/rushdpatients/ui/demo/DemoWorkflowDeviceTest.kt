@@ -205,7 +205,7 @@ class DemoWorkflowDeviceTest {
         assertResidentColumns(file, PdfPalette.resolve(PdfExportOptions(appTheme = accent)))
         main { export.previewOpened(preview) }
         assertTrue(export.state.value.reviewed)
-        val filenamePattern = "ResidentAssignments_%_DEMO.pdf"
+        val filenamePattern = "توزيع الأطباء المقيمين %_DEMO.pdf"
         verifyExplicitLocalCopy(reviewed, save = export::save, waitUntilIdle = ::awaitExport,
             currentError = { export.state.value.error }, filenamePattern = filenamePattern)
 

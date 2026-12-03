@@ -21,17 +21,17 @@ object ShiftDate {
 
     /** Format an already selected display/report day without consulting the clock again. */
     fun arabicLabel(date: LocalDate): String {
-        val dayOfWeek: DayOfWeek = date.dayOfWeek
-        val weekday = when (dayOfWeek) {
-            DayOfWeek.SUNDAY -> "الأحد"
-            DayOfWeek.MONDAY -> "الاثنين"
-            DayOfWeek.TUESDAY -> "الثلاثاء"
-            DayOfWeek.WEDNESDAY -> "الأربعاء"
-            DayOfWeek.THURSDAY -> "الخميس"
-            DayOfWeek.FRIDAY -> "الجمعة"
-            DayOfWeek.SATURDAY -> "السبت"
-        }
         // Keep ISO date groups in LTR order inside the surrounding Arabic label.
-        return "مناوبة $weekday • \u2066$date\u2069"
+        return "مناوبة ${arabicWeekday(date)} • \u2066$date\u2069"
+    }
+
+    internal fun arabicWeekday(date: LocalDate): String = when (date.dayOfWeek) {
+        DayOfWeek.SUNDAY -> "الأحد"
+        DayOfWeek.MONDAY -> "الاثنين"
+        DayOfWeek.TUESDAY -> "الثلاثاء"
+        DayOfWeek.WEDNESDAY -> "الأربعاء"
+        DayOfWeek.THURSDAY -> "الخميس"
+        DayOfWeek.FRIDAY -> "الجمعة"
+        DayOfWeek.SATURDAY -> "السبت"
     }
 }
