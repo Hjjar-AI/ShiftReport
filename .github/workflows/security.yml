@@ -42,7 +42,7 @@ jobs:
       if: ${{ matrix.language == 'java-kotlin' }}
       uses: ./.github/actions/setup-android
     - name: Initialize CodeQL
-      uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066
+      uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934
       with:
         languages: ${{ matrix.language }}
         build-mode: ${{ matrix.build-mode }}
@@ -52,7 +52,7 @@ jobs:
       if: ${{ matrix.language == 'java-kotlin' }}
       run: python3 .github/scripts/hosted-android.py codeql
     - name: Analyze and upload security results
-      uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066
+      uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934
       with:
         category: /language:${{ matrix.language }}
         output: ci-output/codeql/sarif
